@@ -57,11 +57,25 @@ public class RitmoTest {
         // Mede até a face próxima, deixando a mira na altura dos olhos.
         double y = pos.getY() + 0.5 - mob.getEyeHeight();
         mob.snapTo(pos.getX() - 4.6, y, pos.getZ() + 0.5, 0, 0);
-        teste.assertTrue(!CortarMadeira.aoAlcance(mundo, mob, pos), "Cortaria a 4,6 blocos");
+        teste.assertTrue(CortarMadeira.pontoDeCorte(mundo, mob, pos) == null, "Cortaria a 4,6 blocos");
         mob.snapTo(pos.getX() - 4.4, y, pos.getZ() + 0.5, 0, 0);
-        teste.assertTrue(CortarMadeira.aoAlcance(mundo, mob, pos), "Face visível a 4,4 blocos fora do alcance");
+        teste.assertTrue(CortarMadeira.pontoDeCorte(mundo, mob, pos) != null, "Face visível a 4,4 blocos fora do alcance");
         teste.setBlock(4, 2, 4, Blocks.STONE);
-        teste.assertTrue(!CortarMadeira.aoAlcance(mundo, mob, pos), "Atravessou uma parede");
+        teste.assertTrue(CortarMadeira.pontoDeCorte(mundo, mob, pos) == null, "Atravessou uma parede");
+        teste.succeed();
+    }
+
+    @GameTest
+    public void enxergarBaseDePerto(GameTestHelper teste) {
+        piso(teste);
+        var mob = teste.spawn(EntityTypes.EVOKER, 3, 1, 4);
+        Bot.prepararCorpo(mob);
+        teste.setBlock(4, 1, 4, Blocks.OAK_LOG);
+        teste.setBlock(4, 2, 4, Blocks.OAK_LOG);
+        var base = teste.absolutePos(new BlockPos(4, 1, 4));
+        mob.snapTo(base.getX() - 0.31, base.getY(), base.getZ() + 0.5, 0, 0);
+        teste.assertTrue(CortarMadeira.pontoDeCorte(teste.getLevel(), mob, base) != null,
+            "O tronco de cima escondeu a face visível do tronco de baixo");
         teste.succeed();
     }
 
@@ -84,13 +98,22 @@ public class RitmoTest {
 
     @GameTest(maxTicks = 100)
     public void ritmoComMachadoDeFerro(GameTestHelper teste) {
+        medirCortes(teste, new ItemStack(Items.IRON_AXE), 10);
+    }
+
+    @GameTest(maxTicks = 250)
+    public void ritmoSemMachado(GameTestHelper teste) {
+        medirCortes(teste, ItemStack.EMPTY, 60);
+    }
+
+    private static void medirCortes(GameTestHelper teste, ItemStack ferramenta, long duracao) {
         piso(teste);
         for (int y = 1; y <= 3; y++) teste.setBlock(4, y, 4, Blocks.OAK_LOG);
         teste.setBlock(4, 4, 4, Blocks.OAK_LEAVES);
         var mob = teste.spawn(EntityTypes.EVOKER, 2, 1, 4);
         Bot.prepararCorpo(mob);
         var bot = new Bot(mob);
-        bot.receberMachado(new ItemStack(Items.IRON_AXE));
+        if (!ferramenta.isEmpty()) bot.receberMachado(ferramenta);
         var tarefa = new CortarMadeira(mob, new ArrayList<>(), 3);
         List<Long> tempos = new ArrayList<>();
         teste.onEachTick(() -> {
@@ -98,8 +121,9 @@ public class RitmoTest {
             tarefa.tick();
             if (tarefa.juntados() > tempos.size()) tempos.add(teste.getTick() - 4);
             if (tempos.size() == 3) {
-                System.out.println("RITMO cortes com ferro (ticks): " + tempos);
-                teste.assertTrue(tempos.equals(List.of(10L, 26L, 42L)), "Intervalos de corte incorretos: " + tempos);
+                System.out.println("RITMO cortes com " + ferramenta + " (ticks): " + tempos);
+                var esperado = List.of(duracao, 2 * duracao + 6, 3 * duracao + 12);
+                teste.assertTrue(tempos.equals(esperado), "Intervalos de corte incorretos: " + tempos);
                 teste.succeed();
             }
         });

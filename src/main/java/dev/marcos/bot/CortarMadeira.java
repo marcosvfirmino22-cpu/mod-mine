@@ -57,10 +57,6 @@ final class CortarMadeira {
 
     Estado tick() {
         ServerLevel mundo = (ServerLevel) corpo.level();
-        if (pedido == 2 && corpo.tickCount % 25 == 0) {
-            System.out.println("RITMO diagnóstico: " + corpo.tickCount + " posição " + corpo.position() + " alvo " + alvo
-                + " no chão=" + corpo.onGround() + " progresso=" + progresso + " juntados=" + juntados);
-        }
         if (juntados >= pedido) return Estado.TERMINOU;
 
         if (pausa > 0) {
@@ -76,7 +72,8 @@ final class CortarMadeira {
             if (alvo == null) return Estado.SEM_ARVORE;
         }
 
-        if (!aoAlcance(mundo, corpo, alvo)) {
+        Vec3 mira = pontoDeCorte(mundo, corpo, alvo);
+        if (mira == null) {
             limparRachadura(mundo);
             progresso = 0;
             if (tentando % 10 == 0) {
@@ -87,25 +84,38 @@ final class CortarMadeira {
                 alvo = null;
             }
         } else {
-            cortar(mundo);
+            cortar(mundo, mira);
         }
         return Estado.TRABALHANDO;
     }
 
     /** Mede até a face visível atingida pelo raio, sem atravessar uma parede. */
-    static boolean aoAlcance(ServerLevel mundo, Mob corpo, BlockPos pos) {
+    static Vec3 pontoDeCorte(ServerLevel mundo, Mob corpo, BlockPos pos) {
         Vec3 olho = corpo.getEyePosition();
         Vec3 centro = Vec3.atCenterOf(pos);
-        if (olho.distanceToSqr(centro) > (ALCANCE + 1) * (ALCANCE + 1)) return false;
-        var hit = mundo.clip(new ClipContext(olho, centro, ClipContext.Block.OUTLINE,
-            ClipContext.Fluid.NONE, corpo));
-        return hit.getType() == HitResult.Type.BLOCK && pos.equals(hit.getBlockPos())
-            && olho.distanceToSqr(hit.getLocation()) <= ALCANCE * ALCANCE;
+        if (olho.distanceToSqr(centro) > (ALCANCE + 1) * (ALCANCE + 1)) return null;
+        Vec3 mira = atingir(mundo, corpo, pos, olho, centro);
+        if (mira != null) return mira;
+
+        // Encostado na árvore, o bloco de cima pode esconder o centro do de baixo.
+        // Tenta a face mais próxima e exige a mesma linha de visão desobstruída.
+        Vec3 face = new Vec3(
+            Math.clamp(olho.x, pos.getX() + 0.0001, pos.getX() + 0.9999),
+            Math.clamp(olho.y, pos.getY() + 0.01, pos.getY() + 0.99),
+            Math.clamp(olho.z, pos.getZ() + 0.0001, pos.getZ() + 0.9999));
+        return atingir(mundo, corpo, pos, olho, face);
     }
 
-    private void cortar(ServerLevel mundo) {
+    private static Vec3 atingir(ServerLevel mundo, Mob corpo, BlockPos pos, Vec3 olho, Vec3 ponto) {
+        var hit = mundo.clip(new ClipContext(olho, ponto, ClipContext.Block.OUTLINE,
+            ClipContext.Fluid.NONE, corpo));
+        if (hit.getType() != HitResult.Type.BLOCK || !pos.equals(hit.getBlockPos())) return null;
+        return olho.distanceToSqr(hit.getLocation()) <= ALCANCE * ALCANCE ? hit.getLocation() : null;
+    }
+
+    private void cortar(ServerLevel mundo, Vec3 mira) {
         corpo.getNavigation().stop();
-        corpo.getLookControl().setLookAt(alvo.getX() + 0.5, alvo.getY() + 0.5, alvo.getZ() + 0.5);
+        corpo.getLookControl().setLookAt(mira.x, mira.y, mira.z);
 
         BlockState bloco = mundo.getBlockState(alvo);
         ItemStack ferramenta = corpo.getMainHandItem();
