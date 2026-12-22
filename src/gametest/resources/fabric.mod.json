@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "name": "Testes do Bot Ajudante",
   "entrypoints": {
-    "fabric-gametest": ["dev.marcos.bot.ProtecaoGolemTest"]
+    "fabric-gametest": ["dev.marcos.bot.ProtecaoGolemTest", "dev.marcos.bot.MadeiraTest"]
   }
 }
