@@ -11,7 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Mob;
 
-/** O bot: por enquanto usa o corpo de um golem de ferro, sem as vontades próprias dele. */
+/** O bot: por enquanto usa o corpo de um Invocador, sem os ataques e feitiços dele. */
 final class Bot {
     private static final double VELOCIDADE = 1.3;
     private final Mob corpo;
@@ -25,7 +25,7 @@ final class Bot {
     static Bot criar(ServerPlayer dono) {
         ServerLevel mundo = dono.level();
         Entity entidade = BuiltInRegistries.ENTITY_TYPE
-            .getValue(Identifier.withDefaultNamespace("iron_golem"))
+            .getValue(Identifier.withDefaultNamespace("evoker"))
             .create(mundo, EntitySpawnReason.COMMAND);
         if (!(entidade instanceof Mob mob)) return null;
 

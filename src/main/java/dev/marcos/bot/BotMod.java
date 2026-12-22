@@ -36,7 +36,7 @@ public class BotMod implements ModInitializer {
             });
         });
 
-        // Remove os bots antes de o mundo ser salvo, para não sobrar um golem solto.
+        // Remove os bots antes de o mundo ser salvo, para não sobrar um Invocador solto.
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             BOTS.values().forEach(Bot::remover);
             BOTS.clear();
