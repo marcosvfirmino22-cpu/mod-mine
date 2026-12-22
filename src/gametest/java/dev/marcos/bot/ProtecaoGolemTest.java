@@ -4,8 +4,36 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.level.block.Blocks;
 
 public class ProtecaoGolemTest {
+    @GameTest(maxTicks = 120)
+    public void conviverComGolem(GameTestHelper teste) {
+        // Mantém os dois próximos, com a IA normal do golem ativa por cinco segundos.
+        for (int x = 1; x <= 6; x++) {
+            for (int z = 1; z <= 6; z++) {
+                teste.setBlock(x, 0, z, Blocks.STONE);
+                if (x == 1 || x == 6 || z == 1 || z == 6) {
+                    teste.setBlock(x, 1, z, Blocks.STONE);
+                    teste.setBlock(x, 2, z, Blocks.STONE);
+                }
+            }
+        }
+        var golem = teste.spawn(EntityTypes.IRON_GOLEM, 3, 1, 3);
+        var bot = teste.spawn(EntityTypes.EVOKER, 4, 1, 3);
+        Bot.prepararCorpo(bot);
+        float vida = bot.getHealth();
+        teste.onEachTick(() -> {
+            teste.assertTrue(golem.isAlive() && bot.isAlive(), "Uma das criaturas desapareceu");
+            teste.assertTrue(golem.getTargetUnchecked() != bot, "O golem perseguiu o bot");
+            teste.assertTrue(bot.getHealth() == vida, "O bot sofreu dano ao lado do golem");
+        });
+        teste.runAfterDelay(100, () -> {
+            teste.assertTrue(golem.tickCount >= 90 && !golem.isNoAi(), "A IA do golem não foi exercitada");
+            teste.succeed();
+        });
+    }
+
     @GameTest
     public void protegerApenasAjudante(GameTestHelper teste) {
         var golem = teste.spawn(EntityTypes.IRON_GOLEM, 1, 1, 1);
