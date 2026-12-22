@@ -46,7 +46,7 @@ public class BotMod implements ModInitializer {
                     bot.devolverTudo(item -> Block.popResource(bot.corpo().level(), bot.corpo().blockPosition(), item));
                     return true;
                 }
-                if (dono != null) {
+                if (dono != null && dono.isAlive()) { // dono morto perderia os itens
                     bot.tick(dono, item -> dar(dono, item),
                         texto -> dono.sendSystemMessage(Component.literal(texto)));
                 }

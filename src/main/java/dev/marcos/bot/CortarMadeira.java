@@ -121,7 +121,7 @@ final class CortarMadeira {
     private BlockPos procurar(ServerLevel mundo) {
         BlockPos centro = corpo.blockPosition();
         List<BlockPos> troncos = new ArrayList<>();
-        for (BlockPos pos : BlockPos.betweenClosed(centro.offset(-RAIO, -4, -RAIO), centro.offset(RAIO, 6, RAIO))) {
+        for (BlockPos pos : BlockPos.betweenClosed(centro.offset(-RAIO, -4, -RAIO), centro.offset(RAIO, 5, RAIO))) {
             if (!ignorados.contains(pos) && mundo.getBlockState(pos).is(BlockTags.LOGS)) {
                 troncos.add(pos.immutable());
             }
