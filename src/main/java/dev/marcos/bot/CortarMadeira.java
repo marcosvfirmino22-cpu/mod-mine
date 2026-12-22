@@ -1,14 +1,23 @@
 package dev.marcos.bot;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -22,7 +31,8 @@ final class CortarMadeira {
     enum Estado { TRABALHANDO, TERMINOU, SEM_ARVORE }
 
     private static final int RAIO = 24;
-    private static final double ALCANCE = 5.0;
+    private static final double ALCANCE = Player.DEFAULT_BLOCK_INTERACTION_RANGE;
+    private static final int PAUSA_ENTRE_BLOCOS = 6;
     private static final int PACIENCIA = 200; // 10 segundos tentando chegar em um tronco
 
     private final Mob corpo;
@@ -32,7 +42,8 @@ final class CortarMadeira {
     private int juntados = 0;
     private BlockPos alvo;
     private int tentando = 0;
-    private int cortando = 0;
+    private double progresso;
+    private int pausa;
 
     CortarMadeira(Mob corpo, List<ItemStack> mochila, int pedido) {
         this.corpo = corpo;
@@ -48,18 +59,22 @@ final class CortarMadeira {
         ServerLevel mundo = (ServerLevel) corpo.level();
         if (juntados >= pedido) return Estado.TERMINOU;
 
+        if (pausa > 0) {
+            pausa--;
+            return Estado.TRABALHANDO;
+        }
+
         if (alvo == null || !mundo.getBlockState(alvo).is(BlockTags.LOGS)) {
             limparRachadura(mundo);
             alvo = procurar(mundo);
             tentando = 0;
-            cortando = 0;
+            progresso = 0;
             if (alvo == null) return Estado.SEM_ARVORE;
         }
 
-        double alcance = corpo.getEyePosition().distanceToSqr(alvo.getX() + 0.5, alvo.getY() + 0.5, alvo.getZ() + 0.5);
-        if (alcance > ALCANCE * ALCANCE) {
+        if (!aoAlcance(mundo, corpo, alvo)) {
             limparRachadura(mundo);
-            cortando = 0;
+            progresso = 0;
             if (tentando % 10 == 0) {
                 corpo.getNavigation().moveTo(alvo.getX() + 0.5, alvo.getY(), alvo.getZ() + 0.5, Bot.PASSO);
             }
@@ -73,28 +88,60 @@ final class CortarMadeira {
         return Estado.TRABALHANDO;
     }
 
+    /** Mede até a face visível atingida pelo raio, sem atravessar uma parede. */
+    static boolean aoAlcance(ServerLevel mundo, Mob corpo, BlockPos pos) {
+        Vec3 olho = corpo.getEyePosition();
+        Vec3 centro = Vec3.atCenterOf(pos);
+        if (olho.distanceToSqr(centro) > (ALCANCE + 1) * (ALCANCE + 1)) return false;
+        var hit = mundo.clip(new ClipContext(olho, centro, ClipContext.Block.OUTLINE,
+            ClipContext.Fluid.NONE, corpo));
+        return hit.getType() == HitResult.Type.BLOCK && pos.equals(hit.getBlockPos())
+            && olho.distanceToSqr(hit.getLocation()) <= ALCANCE * ALCANCE;
+    }
+
     private void cortar(ServerLevel mundo) {
         corpo.getNavigation().stop();
         corpo.getLookControl().setLookAt(alvo.getX() + 0.5, alvo.getY() + 0.5, alvo.getZ() + 0.5);
 
         BlockState bloco = mundo.getBlockState(alvo);
         ItemStack ferramenta = corpo.getMainHandItem();
-        // Mesma conta do jogo para um jogador: a ferramenta certa acelera o corte.
-        float velocidade = Math.max(1.0F, ferramenta.getDestroySpeed(bloco));
-        int duracao = Math.max(1, (int) Math.ceil(bloco.getDestroySpeed(mundo, alvo) * 30 / velocidade));
-
-        cortando++;
-        mundo.destroyBlockProgress(corpo.getId(), alvo, cortando * 10 / duracao);
-        if (cortando < duracao) return;
-
-        for (ItemStack item : Block.getDrops(bloco, mundo, alvo, null, corpo, ferramenta)) {
-            juntados += item.getCount();
-            guardar(item);
+        double velocidade = ferramenta.getDestroySpeed(bloco);
+        if (velocidade > 1 && ferramenta.isEnchanted()) {
+            var eficiencia = mundo.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.EFFICIENCY);
+            int nivel = ferramenta.getEnchantments().getLevel(eficiencia);
+            if (nivel > 0) velocidade += nivel * nivel + 1;
         }
+        if (!corpo.onGround()) velocidade /= 5;
+        if (corpo.isEyeInFluid(FluidTags.WATER)) velocidade /= 5;
+
+        // Cada tick contribui com a velocidade válida naquele instante.
+        double resistencia = bloco.getDestroySpeed(mundo, alvo) * 30.0;
+        progresso += velocidade;
+        corpo.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+        if (progresso + 1e-7 < resistencia) {
+            mundo.destroyBlockProgress(corpo.getId(), alvo, (int) (10 * progresso / resistencia));
+            return;
+        }
+
+        var itens = Block.getDrops(bloco, mundo, alvo, null, corpo, ferramenta);
         limparRachadura(mundo);
-        mundo.destroyBlock(alvo, false);
-        if (!ferramenta.isEmpty()) ferramenta.hurtAndBreak(1, corpo, EquipmentSlot.MAINHAND);
+        if (mundo.destroyBlock(alvo, false)) {
+            for (ItemStack item : itens) {
+                juntados += item.getCount();
+                guardar(item);
+            }
+            if (!ferramenta.isEmpty()) ferramenta.hurtAndBreak(1, corpo, EquipmentSlot.MAINHAND);
+            if (velocidade < resistencia) pausa = PAUSA_ENTRE_BLOCOS;
+        } else {
+            ignorados.add(alvo);
+        }
         alvo = null;
+    }
+
+    void reiniciarCorte() {
+        limparRachadura((ServerLevel) corpo.level());
+        progresso = 0;
     }
 
     private void guardar(ItemStack novo) {

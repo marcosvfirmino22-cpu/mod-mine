@@ -103,6 +103,7 @@ public final class Bot {
 
     /** Fica com o machado; devolve o que ele já segurava (vazio se não tinha). */
     ItemStack receberMachado(ItemStack machado) {
+        if (tarefa != null) tarefa.reiniciarCorte();
         ItemStack antigo = corpo.getMainHandItem().copy();
         corpo.setItemSlot(EquipmentSlot.MAINHAND, machado.copy());
         corpo.setGuaranteedDrop(EquipmentSlot.MAINHAND); // se o bot morrer, o machado cai
