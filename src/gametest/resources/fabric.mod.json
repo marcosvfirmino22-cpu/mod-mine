@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "botmod-testes",
+  "version": "1.0.0",
+  "name": "Testes do Bot Ajudante",
+  "entrypoints": {
+    "fabric-gametest": ["dev.marcos.bot.ProtecaoGolemTest"]
+  }
+}

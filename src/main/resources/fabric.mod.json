@@ -1,11 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "botmod",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "Bot Ajudante",
   "description": "Um bot que ajuda no seu mundo.",
   "environment": "*",
   "entrypoints": { "main": ["dev.marcos.bot.BotMod"] },
+  "mixins": ["botmod.mixins.json"],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "~26.4",
