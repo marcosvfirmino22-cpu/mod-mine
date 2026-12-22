@@ -3,7 +3,6 @@ package dev.marcos.bot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
@@ -84,7 +83,6 @@ final class CortarMadeira {
         float velocidade = Math.max(1.0F, ferramenta.getDestroySpeed(bloco));
         int duracao = Math.max(1, (int) Math.ceil(bloco.getDestroySpeed(mundo, alvo) * 30 / velocidade));
 
-        if (cortando % 5 == 0) corpo.swing(InteractionHand.MAIN_HAND);
         cortando++;
         mundo.destroyBlockProgress(corpo.getId(), alvo, cortando * 10 / duracao);
         if (cortando < duracao) return;
