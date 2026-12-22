@@ -5,13 +5,15 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -21,7 +23,7 @@ import java.util.function.Consumer;
 /** O bot: por enquanto usa o corpo de um Invocador, sem os ataques e feitiços dele. */
 public final class Bot {
     private static final String MARCA = "botmod:ajudante";
-    private static final double VELOCIDADE = 1.3;
+    static final double PASSO = 1.0;
     private final Mob corpo;
     private boolean seguindo = true;
     private int espera = 0;
@@ -45,6 +47,10 @@ public final class Bot {
 
     static void prepararCorpo(Mob mob) {
         mob.addTag(MARCA);
+        var jogador = DefaultAttributes.getSupplier(EntityTypes.PLAYER);
+        for (var atributo : List.of(Attributes.MOVEMENT_SPEED, Attributes.STEP_HEIGHT, Attributes.JUMP_STRENGTH)) {
+            mob.getAttribute(atributo).setBaseValue(jogador.getBaseValue(atributo));
+        }
         mob.removeAllGoals(goal -> true); // quem decide o que fazer é o nosso código
         mob.setCustomName(Component.literal("Bot"));
         mob.setCustomNameVisible(true);
@@ -80,15 +86,13 @@ public final class Bot {
             entregando = false;
             seguindo = true;
         }
-        if (--espera > 0) return; // recalcula o caminho a cada meio segundo
-        espera = 10;
-
-        if (distancia > 24 * 24 && (dono.onGround() || entregando)) {
-            corpo.teleportTo(dono.getX(), dono.getY(), dono.getZ()); // ficou muito para trás
-        } else if (distancia > 3 * 3) {
-            corpo.getNavigation().moveTo(dono, VELOCIDADE);
-        } else {
+        // Para assim que chegar, mesmo entre dois cálculos de caminho.
+        if (distancia <= 3 * 3) {
             corpo.getNavigation().stop();
+            espera = 0;
+        } else if (--espera <= 0) {
+            corpo.getNavigation().moveTo(dono, PASSO);
+            espera = 10;
         }
     }
 

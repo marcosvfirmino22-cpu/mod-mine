@@ -61,7 +61,7 @@ final class CortarMadeira {
             limparRachadura(mundo);
             cortando = 0;
             if (tentando % 10 == 0) {
-                corpo.getNavigation().moveTo(alvo.getX() + 0.5, alvo.getY(), alvo.getZ() + 0.5, 1.2);
+                corpo.getNavigation().moveTo(alvo.getX() + 0.5, alvo.getY(), alvo.getZ() + 0.5, Bot.PASSO);
             }
             if (++tentando > PACIENCIA) { // não dá para chegar: tenta outro
                 ignorados.add(alvo);
