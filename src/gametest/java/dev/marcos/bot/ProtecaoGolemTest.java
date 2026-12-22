@@ -27,10 +27,11 @@ public class ProtecaoGolemTest {
             teste.assertTrue(golem.isAlive() && bot.isAlive(), "Uma das criaturas desapareceu");
             teste.assertTrue(golem.getTargetUnchecked() != bot, "O golem perseguiu o bot");
             teste.assertTrue(bot.getHealth() == vida, "O bot sofreu dano ao lado do golem");
-        });
-        teste.runAfterDelay(100, () -> {
-            teste.assertTrue(golem.tickCount >= 90 && !golem.isNoAi(), "A IA do golem não foi exercitada");
-            teste.succeed();
+            // Só encerra após a última leitura, pois succeed() já remove as criaturas.
+            if (teste.getTick() >= 100) {
+                teste.assertTrue(golem.tickCount >= 90 && !golem.isNoAi(), "A IA do golem não foi exercitada");
+                teste.succeed();
+            }
         });
     }
 
