@@ -2,6 +2,7 @@
 | Etapa | Objetivo | Responsável | Estado |
 |---|---|---|---|
 | 1 | Aparecer e seguir | Claude | pronto, testado no jogo |
+| 1.1 | Golens de ferro ignoram o bot invocador | ChatGPT | implementado, validar na vila |
 | 2 | Pegar madeira | | |
 | 3 | Fabricar e usar ferramentas | | |
 | 4 | Sobreviver e lutar | | |

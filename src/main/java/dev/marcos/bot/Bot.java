@@ -9,10 +9,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 
 /** O bot: por enquanto usa o corpo de um Invocador, sem os ataques e feitiços dele. */
-final class Bot {
+public final class Bot {
+    private static final String MARCA = "botmod:ajudante";
     private static final double VELOCIDADE = 1.3;
     private final Mob corpo;
     private boolean seguindo = true;
@@ -30,11 +32,21 @@ final class Bot {
         if (!(entidade instanceof Mob mob)) return null;
 
         mob.snapTo(dono.getX(), dono.getY(), dono.getZ(), dono.getYRot(), 0.0F);
+        prepararCorpo(mob);
+        return mundo.addFreshEntity(mob) ? new Bot(mob) : null;
+    }
+
+    static void prepararCorpo(Mob mob) {
+        mob.addTag(MARCA);
         mob.removeAllGoals(goal -> true); // quem decide o que fazer é o nosso código
         mob.setCustomName(Component.literal("Bot"));
         mob.setCustomNameVisible(true);
         mob.setPersistenceRequired();
-        return mundo.addFreshEntity(mob) ? new Bot(mob) : null;
+    }
+
+    /** A marca acompanha o corpo mesmo se o nome mudar ou a região for recarregada. */
+    public static boolean ehAjudante(Entity alvo) {
+        return alvo != null && alvo.getType() == EntityType.EVOKER && alvo.entityTags().contains(MARCA);
     }
 
     void tick(ServerPlayer dono) {
