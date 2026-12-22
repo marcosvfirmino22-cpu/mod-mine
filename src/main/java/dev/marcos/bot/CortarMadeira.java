@@ -140,9 +140,10 @@ final class CortarMadeira {
 
     /**
      * Árvore natural tem folhas que não foram colocadas por um jogador encostadas nos troncos.
-     * Assim o bot não desmonta casas de madeira.
+     * Só percorre a coluna da mesma madeira para não incluir pilares vizinhos.
      */
     private static boolean ehArvore(ServerLevel mundo, BlockPos inicio, Set<BlockPos> vistos) {
+        Block tipo = mundo.getBlockState(inicio).getBlock();
         ArrayDeque<BlockPos> fila = new ArrayDeque<>();
         fila.add(inicio);
         vistos.add(inicio);
@@ -151,7 +152,10 @@ final class CortarMadeira {
             for (BlockPos vizinho : BlockPos.betweenClosed(atual.offset(-1, -1, -1), atual.offset(1, 1, 1))) {
                 BlockState bloco = mundo.getBlockState(vizinho);
                 if (bloco.getBlock() instanceof LeavesBlock && !bloco.getValue(LeavesBlock.PERSISTENT)) return true;
-                if (bloco.is(BlockTags.LOGS) && vistos.add(vizinho.immutable())) fila.add(vizinho.immutable());
+                if (vizinho.getX() == inicio.getX() && vizinho.getZ() == inicio.getZ()
+                        && bloco.is(tipo) && vistos.add(vizinho.immutable())) {
+                    fila.add(vizinho.immutable());
+                }
             }
         }
         return false;
