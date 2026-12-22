@@ -57,6 +57,10 @@ final class CortarMadeira {
 
     Estado tick() {
         ServerLevel mundo = (ServerLevel) corpo.level();
+        if (pedido == 2 && corpo.tickCount % 25 == 0) {
+            System.out.println("RITMO diagnóstico: " + corpo.tickCount + " posição " + corpo.position() + " alvo " + alvo
+                + " no chão=" + corpo.onGround() + " progresso=" + progresso + " juntados=" + juntados);
+        }
         if (juntados >= pedido) return Estado.TERMINOU;
 
         if (pausa > 0) {

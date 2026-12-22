@@ -1,11 +1,17 @@
 package dev.marcos.bot;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class RitmoTest {
     private static void piso(GameTestHelper teste) {
@@ -24,7 +30,7 @@ public class RitmoTest {
         System.out.println("RITMO base=" + base + " alcance=" + jogador.blockInteractionRange());
         teste.assertTrue(Math.abs(mob.getAttributeBaseValue(Attributes.MOVEMENT_SPEED) - base) < 1.0e-6,
             "Atributo de velocidade diferente do jogador");
-        var fim = teste.absolutePos(new net.minecraft.core.BlockPos(7, 1, 4));
+        var fim = teste.absolutePos(new BlockPos(7, 1, 4));
         teste.runAfterDelay(3, () -> {
             mob.getNavigation().moveTo(fim.getX() + 0.5, fim.getY(), fim.getZ() + 0.5, Bot.PASSO);
         });
@@ -36,6 +42,66 @@ public class RitmoTest {
                 teste.assertTrue(Math.abs(velocidade - 4.317) < 0.10, "Caminhada fora do padrão: " + velocidade);
                 teste.succeed();
             });
+        });
+    }
+
+    @GameTest
+    public void alcanceEObstaculos(GameTestHelper teste) {
+        piso(teste);
+        var mob = teste.spawn(EntityTypes.EVOKER, 1, 1, 4);
+        Bot.prepararCorpo(mob);
+        var tronco = new BlockPos(6, 2, 4);
+        teste.setBlock(tronco, Blocks.OAK_LOG);
+        var pos = teste.absolutePos(tronco);
+        var mundo = teste.getLevel();
+        // Mede até a face próxima, deixando a mira na altura dos olhos.
+        double y = pos.getY() + 0.5 - mob.getEyeHeight();
+        mob.snapTo(pos.getX() - 4.6, y, pos.getZ() + 0.5, 0, 0);
+        teste.assertTrue(!CortarMadeira.aoAlcance(mundo, mob, pos), "Cortaria a 4,6 blocos");
+        mob.snapTo(pos.getX() - 4.4, y, pos.getZ() + 0.5, 0, 0);
+        teste.assertTrue(CortarMadeira.aoAlcance(mundo, mob, pos), "Face visível a 4,4 blocos fora do alcance");
+        teste.setBlock(4, 2, 4, Blocks.STONE);
+        teste.assertTrue(!CortarMadeira.aoAlcance(mundo, mob, pos), "Atravessou uma parede");
+        teste.succeed();
+    }
+
+    @GameTest
+    public void seguirSemTeletransporte(GameTestHelper teste) {
+        piso(teste);
+        var mob = teste.spawn(EntityTypes.EVOKER, 1, 1, 4);
+        Bot.prepararCorpo(mob);
+        var bot = new Bot(mob);
+        var dono = teste.makeMockPlayer(GameType.SURVIVAL);
+        dono.snapTo(mob.getX() + 26, mob.getY(), mob.getZ(), 0, 0);
+        dono.setOnGround(true);
+        var inicio = mob.position();
+        bot.tick(dono, item -> {}, texto -> {});
+        teste.assertTrue(inicio.distanceTo(mob.position()) < 0.01, "O bot se teleportou ao seguir");
+        bot.setSeguindo(false);
+        teste.assertTrue(mob.getNavigation().isDone(), "Parar não interrompeu a caminhada");
+        teste.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void ritmoComMachadoDeFerro(GameTestHelper teste) {
+        piso(teste);
+        for (int y = 1; y <= 3; y++) teste.setBlock(4, y, 4, Blocks.OAK_LOG);
+        teste.setBlock(4, 4, 4, Blocks.OAK_LEAVES);
+        var mob = teste.spawn(EntityTypes.EVOKER, 2, 1, 4);
+        Bot.prepararCorpo(mob);
+        var bot = new Bot(mob);
+        bot.receberMachado(new ItemStack(Items.IRON_AXE));
+        var tarefa = new CortarMadeira(mob, new ArrayList<>(), 3);
+        List<Long> tempos = new ArrayList<>();
+        teste.onEachTick(() -> {
+            if (teste.getTick() < 5) return;
+            tarefa.tick();
+            if (tarefa.juntados() > tempos.size()) tempos.add(teste.getTick() - 4);
+            if (tempos.size() == 3) {
+                System.out.println("RITMO cortes com ferro (ticks): " + tempos);
+                teste.assertTrue(tempos.equals(List.of(10L, 26L, 42L)), "Intervalos de corte incorretos: " + tempos);
+                teste.succeed();
+            }
         });
     }
 }
