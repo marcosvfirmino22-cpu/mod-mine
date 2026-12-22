@@ -3,15 +3,15 @@ package dev.marcos.bot;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 
 public class ProtecaoGolemTest {
     @GameTest
     public void protegerApenasAjudante(GameTestHelper teste) {
-        var golem = teste.spawn(EntityType.IRON_GOLEM, 1, 1, 1);
-        var bot = teste.spawn(EntityType.EVOKER, 2, 1, 1);
+        var golem = teste.spawn(EntityTypes.IRON_GOLEM, 1, 1, 1);
+        var bot = teste.spawn(EntityTypes.EVOKER, 2, 1, 1);
         Bot.prepararCorpo(bot);
-        var comum = teste.spawn(EntityType.EVOKER, 1, 1, 2);
+        var comum = teste.spawn(EntityTypes.EVOKER, 1, 1, 2);
         comum.setCustomName(Component.literal("Bot"));
 
         teste.assertTrue(!golem.canAttack(bot), "O golem aceitou o ajudante como inimigo");
@@ -29,7 +29,7 @@ public class ProtecaoGolemTest {
         golem.setTarget(null);
         teste.assertTrue(golem.getTargetUnchecked() == null, "O golem não pôde abandonar o alvo");
 
-        var zumbi = teste.spawn(EntityType.ZOMBIE, 2, 1, 2);
+        var zumbi = teste.spawn(EntityTypes.ZOMBIE, 2, 1, 2);
         zumbi.setTarget(bot);
         teste.assertTrue(zumbi.getTargetUnchecked() == bot, "A proteção afetou outro tipo de criatura");
         teste.succeed();

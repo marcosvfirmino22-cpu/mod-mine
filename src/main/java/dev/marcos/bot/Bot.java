@@ -2,14 +2,12 @@ package dev.marcos.bot;
 
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 
 /** O bot: por enquanto usa o corpo de um Invocador, sem os ataques e feitiços dele. */
@@ -26,10 +24,8 @@ public final class Bot {
 
     static Bot criar(ServerPlayer dono) {
         ServerLevel mundo = dono.level();
-        Entity entidade = BuiltInRegistries.ENTITY_TYPE
-            .getValue(Identifier.withDefaultNamespace("evoker"))
-            .create(mundo, EntitySpawnReason.COMMAND);
-        if (!(entidade instanceof Mob mob)) return null;
+        Mob mob = EntityTypes.EVOKER.create(mundo, EntitySpawnReason.COMMAND);
+        if (mob == null) return null;
 
         mob.snapTo(dono.getX(), dono.getY(), dono.getZ(), dono.getYRot(), 0.0F);
         prepararCorpo(mob);
@@ -46,7 +42,7 @@ public final class Bot {
 
     /** A marca acompanha o corpo mesmo se o nome mudar ou a região for recarregada. */
     public static boolean ehAjudante(Entity alvo) {
-        return alvo != null && alvo.getType() == EntityType.EVOKER && alvo.entityTags().contains(MARCA);
+        return alvo != null && alvo.getType() == EntityTypes.EVOKER && alvo.entityTags().contains(MARCA);
     }
 
     void tick(ServerPlayer dono) {
