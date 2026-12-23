@@ -21,6 +21,24 @@ fabricApi {
         createSourceSet = true
         modId = "botmod-testes"
         enableGameTests = true
-        enableClientGameTests = false
+        enableClientGameTests = true
+    }
+}
+
+// Na integração contínua, rode o cliente com monitor virtual e renderização local por software.
+if (System.getenv('GITHUB_ACTIONS') == 'true') {
+    def cliente = tasks.named('runClientGameTest')
+    tasks.named('check') { dependsOn cliente }
+    cliente.configure {
+        mustRunAfter('runGameTest')
+        environment 'DISPLAY', ':93'
+        environment 'LIBGL_ALWAYS_SOFTWARE', '1'
+        doFirst {
+            def monitor = new ProcessBuilder('Xvfb', ':93', '-screen', '0', '1280x720x24', '-nolisten', 'tcp').start()
+            for (int i=0;i<50 && !new File('/tmp/.X11-unix/X93').exists();i++) Thread.sleep(100)
+            if (!monitor.isAlive()) throw new GradleException('Falha ao iniciar a tela virtual')
+            ext.telaDeTeste = monitor
+        }
+        doLast { ext.telaDeTeste.destroy() }
     }
 }
