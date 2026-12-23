@@ -118,7 +118,8 @@ public class RitmoTest {
         List<Long> tempos = new ArrayList<>();
         teste.onEachTick(() -> {
             if (teste.getTick() < 5) return;
-            tarefa.tick();
+            var estado = tarefa.tick();
+            if (teste.getTick() % 50 == 0) System.out.println("RITMO " + teste.getTick() + " " + estado + " " + tarefa.descricao() + " chão " + mob.onGround());
             if (tarefa.juntados() > tempos.size()) tempos.add(teste.getTick() - 4);
             if (tempos.size() == 3) {
                 System.out.println("RITMO cortes com " + ferramenta + " (ticks): " + tempos);

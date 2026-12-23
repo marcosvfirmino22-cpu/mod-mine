@@ -86,6 +86,7 @@ public final class Bot {
         return menu;
     }
 
+    boolean bauNaArea(BlockPos p) { return bau != null && base.equals(dimensao()) && Escavar.contem(p, bau); }
     void marcarBau(BlockPos p) { bau = p; base = dimensao(); viagem = 0; espera = 0; }
 
     void tick(LivingEntity dono, Consumer<ItemStack> entregar, Consumer<String> falar) {
@@ -192,6 +193,7 @@ public final class Bot {
     void setSeguindo(boolean valor) {
         interromper();
         tarefa = null;
+        corpo.setNoGravity(false);
         seguindo = valor;
         pausado = entregando = false;
         motivo = "";
@@ -216,6 +218,7 @@ public final class Bot {
         bolsa.carregar(n);
         if (n.contains("bau")) { bau = BlockPos.of(n.getLongOr("bau", 0)); base = n.getStringOr("base", ""); }
         area = n.getStringOr("area", "");
+        if (n.contains("chunk")) tarefa = Escavar.restaurar(bolsa, n);
         if (n.contains("madeira")) tarefa = CortarMadeira.restaurar(bolsa, n);
         entregando = n.getBooleanOr("entrega", false);
         if (ocupado()) { seguindo = false; pausado = true; motivo = "Tarefa salva."; }
