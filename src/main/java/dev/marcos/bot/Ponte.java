@@ -52,7 +52,7 @@ final class Ponte {
     }
 
     private boolean livre(BlockPos p) {
-        if (!bolsa.podeQuebrar(mundo,p) || !mundo.getBlockState(p).isAir()
+        if (p.above().equals(Caminho.evitar(bolsa.corpo)) || !bolsa.podeQuebrar(mundo,p) || !mundo.getBlockState(p).isAir()
                 || !Caminho.livre(mundo,p.above()) || !Caminho.livre(mundo,p.above(2))) return false;
         for (var d : Direction.values()) {
             var v=p.relative(d);
@@ -77,7 +77,7 @@ final class Ponte {
                     (Caminho.seguro(mundo,p) && Caminho.livre(mundo,p.above(2))))) {
                 var chegada=Caminho.seguro(mundo,p.above()) ? p.above() : p;
                 // Nunca use o próprio minério como sustentação da margem de volta.
-                if (chegada.below().equals(alvo) || chegada.distSqr(alvo)>=borda.distSqr(alvo)
+                if (chegada.equals(Caminho.evitar(bolsa.corpo)) || chegada.below().equals(alvo) || chegada.distSqr(alvo)>=borda.distSqr(alvo)
                         || rede.containsKey(chegada)) return null;
                 return new Trecho(inicio,dir,primeiro,i,chegada);
             }
@@ -88,7 +88,7 @@ final class Ponte {
 
     private Trecho planejar(BlockPos de, BlockPos alvo) {
         if (!Caminho.seguro(mundo,de)) return null;
-        var rede=new Caminho(mundo,null,null).buscar(de,null,null);
+        var rede=new Caminho(mundo,null,null).buscar(de,null,Caminho.apoioPerigoso(bolsa.corpo));
         Trecho melhor=null;
         double custo=Double.MAX_VALUE;
         for (var p:rede.keySet()) {

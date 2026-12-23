@@ -176,4 +176,29 @@ public class PonteTest {
             } else if (b.bolsa.getItem(1).getCount()==9) t.setBlock(6,y,3,Blocks.AIR);
         });
     }
+
+    @GameTest(maxTicks=100)
+    public void lembrarLocalDoDano(GameTestHelper t) {
+        for (int x=1;x<=6;x++) for (int z=2;z<=4;z++) t.setBlock(x,1,z,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,3,2,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var acidente=mob.blockPosition();
+        mob.setHealth(mob.getHealth()-1);
+        b.tick(mob,s->{},s->{});
+        b.setSeguindo(false);
+        var inicio=acidente.west(2);
+        mob.snapTo(inicio.getX()+0.5,inicio.getY(),inicio.getZ()+0.5,0,0);
+        t.onEachTick(()->{
+            if (!mob.onGround()) return;
+            t.assertTrue(acidente.equals(Caminho.evitar(mob)),"Esqueceu o local do dano");
+            t.assertTrue(Caminho.andarAte(mob,acidente.east(3),0),"Não fez o desvio");
+            var trajeto=mob.getNavigation().getPath();
+            t.assertTrue(trajeto!=null,"Rota vazia");
+            for(int i=0;i<trajeto.getNodeCount();i++)
+                t.assertTrue(!acidente.equals(trajeto.getNodePos(i)),"Voltou pelo ponto perigoso");
+            b.remover();
+            t.succeed();
+        });
+    }
 }

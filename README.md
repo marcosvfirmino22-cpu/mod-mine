@@ -18,6 +18,16 @@ Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0
 
 O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta externa, porta HTTP ou celular físico. O painel antigo continua desligado por padrão.
 
+## Pontes e perigo no caminho
+
+1. Abra **Mochila** perto do bot e coloque pedregulho ou terra em um dos 36 espaços comuns. Para ferro, dê também uma picareta adequada. Em **Pedidos**, selecione o minério exposto.
+2. O bot procura um caminho a pé. Se ficar bloqueado em uma borda, verifica se há uma margem firme adiante. Pode construir uma ponte reta de até 16 blocos, com largura de um bloco. Quando o líquido está no nível da margem, o primeiro bloco serve de degrau em terra. Deixe espaço livre para subir.
+3. Acompanhe a construção na barra de status do celular. Se faltar material, reponha o que falta e escolha **Comandos → Continuar**. O bot reavalia o trecho restante. A ponte fica no mundo.
+
+A construção é automática durante pedidos, busca de madeira e entrega. O bot usa blocos comuns sem personalização que você deixou como provisão. Aceita pedregulho, pedregulho de ardósia, terra, pedra, andesito, granito, diorito, tufo, netherrack e pedra-negra. A carga coletada para entrega fica reservada. A ponte ocupa espaços de ar e conserva os líquidos. A escavação da chunk mantém a escada e as proteções existentes.
+
+O ajudante evita quedas de mais de um degrau, água, lava, magma e outros pisos perigosos. Se perder vida, pegar fogo ou entrar em líquido enquanto trabalha, pausa e avisa o motivo. Na navegação entre pontos, evita o último ponto onde tomou dano durante cerca de um minuto após sair dali. Na água ou lava tenta nadar até uma borda livre próxima. Correntes fortes, fogo e quedas ainda podem matá-lo. Confira a segurança antes de continuar.
+
 ## Busca e trabalho a distância
 
 O raio horizontal é medido a partir da posição do bot ao receber a tarefa. A busca inclui até 16 blocos acima e abaixo dessa altura, com preferência pelos candidatos próximos. Ela examina até 4096 posições por tick. Cada viagem usa trechos de caminho transitável. O alcance para quebrar um bloco continua em 4,5 blocos, com visão e ferramenta adequadas. O bot não escava túneis por conta própria para alcançar minérios escondidos.
@@ -89,7 +99,7 @@ O bot interrompe a escavação se encontrar líquidos, recipientes ou outros blo
 | `/bot chamar` | Traz o ajudante para perto e restaura a mochila e o destino. Confira o estado da tarefa e use `/bot continuar` na dimensão de origem. |
 | `/bot remover` | Devolve a mochila inteira, desvincula o baú e remove o bot. O que não couber no seu inventário cai aos seus pés. |
 
-Quando a mochila enche, o bot leva a coleta ao destino e retoma o trabalho. Ferramentas e provisões fornecidas ficam com ele. Se o baú encher, o restante da carga é preservado. Libere espaço ou vincule outro baú e use `/bot continuar`. O progresso fica salvo com o jogador. Após sair e entrar, use `/bot chamar`. Na morte do ajudante os itens caem no local, conforme as regras do mundo.
+Quando a mochila enche, o bot leva a coleta ao destino e retoma o trabalho. Ferramentas e provisões restantes ficam com ele. Se o baú encher, o restante da carga é preservado. Libere espaço ou vincule outro baú e use `/bot continuar`. O progresso fica salvo com o jogador. Após sair e entrar, use `/bot chamar`. Na morte do ajudante os itens caem no local, conforme as regras do mundo.
 
 ## Conferência antes de usar no mundo principal
 

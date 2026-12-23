@@ -124,6 +124,7 @@ public final class Bot {
     boolean marcarBau(BlockPos p) {
         if (p != null && tarefa instanceof Escavar esc && area.equals(dimensao())
                 && Deposito.ocupa((ServerLevel)corpo.level(), p, esc.canto)) return false;
+        retorno.limpar();
         bau = p;
         base = dimensao();
         viagem = espera = 0;
@@ -135,6 +136,7 @@ public final class Bot {
             boolean dano=corpo.getHealth()<ultimaVida;
             ultimaVida=corpo.getHealth();
             boolean liquido=corpo.isInWater() || corpo.isInLava();
+            if (dano) Caminho.lembrar(corpo);
             if ((liquido || corpo.isOnFire() || dano) && ocupado() && !pausado) {
                 String risco=corpo.isInLava() ? "lava" : corpo.isInWater() ? "água" :
                     corpo.isOnFire() ? "fogo" : "dano recebido";
