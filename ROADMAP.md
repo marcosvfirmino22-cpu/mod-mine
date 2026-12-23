@@ -13,6 +13,7 @@
 | 3.3 | 0.4.0 • Ajudante a pé, painel local, aparência e lista de coleta | ChatGPT | implementado no PR #8. Validar Wi-Fi e renderização no PC do jogador |
 | 3.4 | 0.5.0 • Celular no jogo, coleta distante e carregamento de chunks durante o trabalho | ChatGPT | implementado. Validar no mundo do jogador |
 | 3.5 | 0.5.1 • Não ficar para trás, ignorar troncos altos, salvar a mochila e não soltar totem | Claude | testado no servidor, conferir no jogo |
+| 3.6 | 0.6.0 • Segurança na travessia e pontes com provisões da mochila | ChatGPT | em desenvolvimento |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |
