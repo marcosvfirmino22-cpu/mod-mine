@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "name": "Testes do Bot Ajudante",
   "entrypoints": {
-    "fabric-gametest": ["dev.marcos.bot.ProtecaoGolemTest", "dev.marcos.bot.MadeiraTest", "dev.marcos.bot.CenariosMadeiraTest", "dev.marcos.bot.RitmoTest", "dev.marcos.bot.AutonomiaTest", "dev.marcos.bot.RevisaoTest", "dev.marcos.bot.PainelTest"]
+    "fabric-gametest": ["dev.marcos.bot.ProtecaoGolemTest", "dev.marcos.bot.MadeiraTest", "dev.marcos.bot.CenariosMadeiraTest", "dev.marcos.bot.RitmoTest", "dev.marcos.bot.AutonomiaTest", "dev.marcos.bot.RevisaoTest", "dev.marcos.bot.PainelTest", "dev.marcos.bot.NavegadorTest"]
   }
 }
