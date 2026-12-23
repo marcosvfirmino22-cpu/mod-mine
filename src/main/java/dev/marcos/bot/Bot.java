@@ -28,7 +28,7 @@ public final class Bot {
     static final double PASSO = 1.0;
     private final Mob corpo;
     final Mochila bolsa;
-    private boolean seguindo = true, entregando, pausado, menu, pousando;
+    private boolean seguindo = true, entregando, pausado, menu;
     private int espera, viagem;
     private Trabalho tarefa;
     private BlockPos bau;
@@ -100,10 +100,6 @@ public final class Bot {
     }
 
     void tick(LivingEntity dono, Consumer<ItemStack> entregar, Consumer<String> falar) {
-        if (pousando) {
-            corpo.fallDistance = 0;
-            if (corpo.onGround() || corpo.isNoGravity() || corpo.isInWater()) pousando = false;
-        }
         if (corpo.level() != dono.level() || menu || pausado) return;
         if (dono instanceof ServerPlayer jogador) bolsa.dono = jogador;
         if (tarefa != null && !entregando) {
@@ -128,10 +124,14 @@ public final class Bot {
         if (entregando) {
             if (bau != null && !base.equals(dimensao())) { pausar("O baú está em outra dimensão.", falar); return; }
             Vec3 pos = bau != null ? Vec3.atCenterOf(bau) : dono.position();
-            if (corpo.position().distanceToSqr(pos) > (bau == null ? 16 : 9)) {
-                if (++viagem > 1800) { pausar("Não alcancei o destino. Confira o caminho e o baú.", falar); return; }
+            boolean acessivel = bau == null ? corpo.hasLineOfSight(dono)
+                : Quebra.pontoDeCorte((ServerLevel)corpo.level(), corpo, bau) != null;
+            if (!corpo.onGround() || !acessivel || corpo.position().distanceToSqr(pos) > (bau == null ? 16 : 9)) {
+                if (++viagem > 600) { pausar("Não alcancei o destino. Confira o caminho e o baú.", falar); return; }
                 if (--espera <= 0) {
-                    corpo.getNavigation().moveTo(pos.x, pos.y, pos.z, PASSO);
+                    if (!Caminho.andarAte(corpo, BlockPos.containing(pos), 1)) {
+                        if (viagem > 60) { pausar("Sem caminho seguro ou visão até o destino.", falar); return; }
+                    }
                     espera = 10;
                 }
                 return;
@@ -212,7 +212,6 @@ public final class Bot {
     void setSeguindo(boolean valor) {
         interromper();
         tarefa = null;
-        if (corpo.isNoGravity()) pousando = true;
         corpo.setNoGravity(false);
         seguindo = valor;
         pausado = entregando = false;

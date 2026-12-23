@@ -113,7 +113,8 @@ public class RevisaoTest {
         var canto = Escavar.canto(corpo.getBlockX() >> 4, corpo.getBlockZ() >> 4);
         var p = canto.offset(7, mundo.getMaxY()-3, 7);
         mundo.setBlockAndUpdate(p, Blocks.OAK_FENCE.defaultBlockState());
-        corpo.snapTo(p.getX()+0.5, p.getY()+1.5, p.getZ()+0.5, 0, 0);
+        for (int i=1; i<=8; i++) mundo.setBlockAndUpdate(p.west(i).below(), Blocks.STONE.defaultBlockState());
+        corpo.snapTo(p.getX()-0.5, p.getY(), p.getZ()+0.5, 0, 0);
         a.bolsa.setItem(7, new ItemStack(Items.IRON_AXE));
         var esc = new Escavar(a.bolsa, canto, p.getY());
         t.onEachTick(() -> {
@@ -121,6 +122,7 @@ public class RevisaoTest {
             boolean quebrou = mundo.getBlockState(p).isAir();
             if (estado == Trabalho.Estado.PAUSADO || quebrou) {
                 mundo.removeBlock(p, false);
+                for (int i=1; i<=8; i++) mundo.removeBlock(p.west(i).below(), false);
                 corpo.discard();
                 t.assertTrue(quebrou && a.bolsa.copia().countItem(Items.OAK_FENCE) == 1,
                     "Não passou da cerca de 1,5 bloco. " + esc.bloqueio());
