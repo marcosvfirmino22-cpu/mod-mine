@@ -192,6 +192,19 @@ final class Escavar implements Trabalho {
             return Estado.TRABALHANDO;
         }
         if (navegando != 0 || !corpo.getNavigation().isDone()) cancelar();
+        // No fim de um passo, o centro pode ultrapassar a quina com um pé
+        // ainda apoiado. Recue para o centro do apoio antes de recalcular a rota.
+        if (entrou && corpo.onGround() && !Caminho.seguro(mundo,de)) {
+            cancelar();
+            alvo=null;
+            for (var vizinho:BlockPos.betweenClosed(de.offset(-1,0,-1),de.offset(1,0,1))) {
+                if (!Caminho.apoia(corpo,vizinho.below()) || !Caminho.seguro(mundo,vizinho)) continue;
+                corpo.getMoveControl().setWantedPosition(vizinho.getX()+0.5,de.getY(),vizinho.getZ()+0.5,Bot.PASSO);
+                passos++;
+                return Estado.TRABALHANDO;
+            }
+            return pausa("Sem apoio firme em " + de.toShortString() + ".");
+        }
         if (alvo == null && voltando == null && y >= fundo) {
             var opcoes = new ArrayList<BlockPos>();
             for (int camada=0; camada<4 && y>=fundo; camada++) {
@@ -253,8 +266,12 @@ final class Escavar implements Trabalho {
             passos++;
             return Estado.TRABALHANDO;
         }
-        if (!rota.voltarPossivel(de,alvo))
-            return pausa("Quebrar este bloco cortaria o caminho de saída. Confira a escada.");
+        if (!rota.voltarPossivel(de,alvo)) {
+            cancelar();
+            alvo=null;
+            passos++;
+            return Estado.TRABALHANDO;
+        }
         for (var jogador : mundo.players()) {
             if (!jogador.isSpectator() && jogador.blockPosition().below().equals(alvo))
                 return pausa("Há um jogador em cima de " + alvo.toShortString() + ". Saia da área.");

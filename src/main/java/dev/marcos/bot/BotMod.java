@@ -38,6 +38,8 @@ public class BotMod implements ModInitializer {
     private static final AttachmentType<CompoundTag> DADOS = AttachmentRegistry.create(
         Identifier.fromNamespaceAndPath("botmod", "ajudante"), b -> b.persistent(CompoundTag.CODEC).copyOnDeath());
 
+    private static final Painel painel = new Painel();
+
     @Override public void onInitialize() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> {
             var quantidade = Commands.argument("quantidade", IntegerArgument.integer(1, 4096))
@@ -53,8 +55,12 @@ public class BotMod implements ModInitializer {
                 oficina.then(ferramenta);
             }
             dispatcher.register(Commands.literal("bot")
-                .then(Commands.literal("chamar").executes(BotMod::chamar))
-                .then(Commands.literal("remover").executes(BotMod::remover))
+                .then(Commands.literal("painel").executes(c -> painel.abrir(c.getSource().getPlayerOrException(), 0))
+                    .then(Commands.literal("fechar").executes(c -> painel.fechar(c.getSource().getPlayerOrException())))
+                    .then(Commands.argument("rede", IntegerArgument.integer(1,32))
+                        .executes(c -> painel.abrir(c.getSource().getPlayerOrException(), IntegerArgument.getInteger(c,"rede")))))
+                .then(Commands.literal("chamar").executes(c -> acao(c, "chamar")))
+                .then(Commands.literal("remover").executes(c -> acao(c, "remover")))
                 .then(Commands.literal("seguir").executes(c -> acao(c, "seguir")))
                 .then(Commands.literal("parar").executes(c -> acao(c, "parar")))
                 .then(Commands.literal("cancelar").executes(c -> acao(c, "parar")))
@@ -86,6 +92,7 @@ public class BotMod implements ModInitializer {
             return InteractionResult.SUCCESS;
         });
 
+        ServerTickEvents.END_SERVER_TICK.register(server -> painel.verificar());
         ServerTickEvents.END_SERVER_TICK.register(server -> BOTS.entrySet().removeIf(entrada -> {
             Bot bot = entrada.getValue();
             var dono = server.getPlayerList().getPlayer(entrada.getKey());
@@ -106,8 +113,12 @@ public class BotMod implements ModInitializer {
                 if (bot != null && bot.vivo()) p.setAttached(DADOS, bot.salvar());
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((conexao, server) -> sair(conexao.getPlayer()));
+        ServerPlayConnectionEvents.DISCONNECT.register((conexao, server) -> {
+            painel.desconectar(conexao.getPlayer());
+            sair(conexao.getPlayer());
+        });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            painel.parar();
             server.getPlayerList().getPlayers().forEach(BotMod::sair);
             BOTS.clear();
         });
@@ -140,72 +151,113 @@ public class BotMod implements ModInitializer {
 
     static Bot atual(ServerPlayer p) { return BOTS.get(p.getUUID()); }
 
-    private static Bot obter(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        var p = c.getSource().getPlayerOrException();
-        var bot = atual(p);
-        if (p.isSpectator() || !p.isAlive()) Bot.avisar(c, "Você precisa estar vivo e fora do modo espectador.");
-        else if (bot == null || !bot.vivo() || bot.corpo().level() != p.level()) Bot.avisar(c, "Use /bot chamar nesta dimensão.");
-        else return bot;
-        return null;
+    private static int acao(CommandContext<CommandSourceStack> c, String nome) throws CommandSyntaxException {
+        return Bot.avisar(c, executar(c.getSource().getPlayerOrException(),nome));
+    }
+    private static int madeira(CommandContext<CommandSourceStack> c, Madeira tipo) throws CommandSyntaxException {
+        return acao(c,"madeira " + tipo.name() + " " + IntegerArgument.getInteger(c,"quantidade"));
+    }
+    private static int fabricar(CommandContext<CommandSourceStack> c, Oficina.Tipo tipo, Oficina.Material material)
+            throws CommandSyntaxException {
+        return acao(c,"fabricar " + tipo.name() + " " + material.name());
+    }
+    private static int selecionar(CommandContext<CommandSourceStack> c, boolean aqui) throws CommandSyntaxException {
+        return acao(c,aqui ? "aqui" : "selecionar " + IntegerArgument.getInteger(c,"x") + " " + IntegerArgument.getInteger(c,"z"));
+    }
+    private static int escavar(CommandContext<CommandSourceStack> c, boolean tudo) throws CommandSyntaxException {
+        return acao(c,tudo ? "iniciar" : "iniciar " + IntegerArgument.getInteger(c,"fundo"));
     }
 
-    private static int chamar(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        var p = c.getSource().getPlayerOrException();
-        if (p.isSpectator() || !p.isAlive()) return Bot.avisar(c, "Saia do modo espectador ou renasça primeiro.");
+    static int numero(String s,int min,int max) {
+        int n=Integer.parseInt(s);
+        if (n<min || n>max) throw new IllegalArgumentException();
+        return n;
+    }
+
+    /** Vocabulário fechado compartilhado com o chat. Não há acesso ao dispatcher de comandos. */
+    static String executar(ServerPlayer p, String texto) {
+        if (p.isSpectator() || !p.isAlive()) return "Você precisa estar vivo e fora do modo espectador.";
+        if (texto.equals("chamar")) return chamar(p);
+        var bot = atual(p);
+        if (bot==null || !bot.vivo() || bot.corpo().level()!=p.level()) return "Chame o bot nesta dimensão.";
+        var a=texto.split(" ",-1);
+        try {
+            if (a.length==1) return switch (texto) {
+                case "remover" -> remover(bot,p);
+                case "seguir","parar","inventario","status","pausar","continuar","desvincular","bau","machado" -> acao(bot,p,texto);
+                case "aqui" -> selecionar(bot,p,p.getBlockX()>>4,p.getBlockZ()>>4);
+                case "iniciar" -> escavar(bot,p,p.level().getMinY());
+                default -> "Ação desconhecida.";
+            };
+            if (a.length==2) return switch (a[0]) {
+                case "iniciar" -> escavar(bot,p,Integer.parseInt(a[1]));
+                case "visual" -> {
+                    bot.aparencia(Aparencia.valueOf(a[1]));
+                    yield "Aparência • " + bot.aparencia().nome;
+                }
+                case "lista" -> {
+                    if (bot.ocupado()) yield "Já tenho uma tarefa. Conclua ou cancele antes de enviar uma lista.";
+                    try { bot.iniciar(Pedido.ler(bot.bolsa,a[1])); }
+                    catch (NumberFormatException e) { yield "Quantidade inválida."; }
+                    catch (IllegalArgumentException e) { yield e.getMessage(); }
+                    yield bot.status();
+                }
+                default -> "Ação desconhecida.";
+            };
+            if (a.length==3) return switch (a[0]) {
+                case "madeira" -> madeira(bot,Madeira.valueOf(a[1]),numero(a[2],1,4096));
+                case "fabricar" -> fabricar(bot,Oficina.Tipo.valueOf(a[1]),Oficina.Material.valueOf(a[2]));
+                case "selecionar" -> selecionar(bot,p,numero(a[1],-1875000,1874999),numero(a[2],-1875000,1874999));
+                default -> "Ação desconhecida.";
+            };
+        } catch (IllegalArgumentException e) { return "Opção ou quantidade inválida."; }
+        return "Ação desconhecida.";
+    }
+
+    private static String chamar(ServerPlayer p) {
+        if (p.isSpectator() || !p.isAlive()) return "Saia do modo espectador ou renasça primeiro.";
         Bot antigo = BOTS.get(p.getUUID());
         if (antigo != null && !antigo.vivo()) { sair(p); antigo = null; }
         if (p.containerMenu instanceof MenuBot) p.closeContainer();
         Bot novo = Bot.criar(p);
-        if (novo == null) return Bot.avisar(c, "Não consegui criar o bot aqui.");
+        if (novo == null) return "Não consegui criar o bot aqui.";
         var salvo = antigo == null ? p.getAttached(DADOS) : antigo.salvar();
         if (salvo != null) novo.carregar(salvo);
         if (antigo != null) antigo.remover();
         BOTS.put(p.getUUID(), novo);
         p.setAttached(DADOS, novo.salvar());
-        return Bot.avisar(c, novo.ocupado() ? "Bot chamado. Confira /bot status e use /bot continuar." : "Bot chamado. Vou te seguir.");
+        return novo.ocupado() ? "Bot chamado. Confira /bot status e use /bot continuar." : "Bot chamado. Vou te seguir.";
     }
 
-    private static int remover(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        var bot = obter(c);
-        if (bot == null) return 0;
-        var p = c.getSource().getPlayerOrException();
+    private static String remover(Bot bot, ServerPlayer p) {
         if (p.containerMenu instanceof MenuBot) p.closeContainer();
         BOTS.remove(p.getUUID());
         p.removeAttached(DADOS);
         bot.devolverTudo(item -> dar(p, item));
         bot.remover();
-        return Bot.avisar(c, "Bot removido. Devolvi os itens.");
+        return "Bot removido. Devolvi os itens.";
     }
 
-    private static int madeira(CommandContext<CommandSourceStack> c, Madeira tipo) throws CommandSyntaxException {
-        var bot = obter(c);
-        if (bot == null) return 0;
-        if (bot.ocupado()) return Bot.avisar(c, "Já tenho uma tarefa. Use /bot status ou /bot cancelar.");
-        bot.iniciar(new CortarMadeira(bot.bolsa, IntegerArgument.getInteger(c, "quantidade"), tipo));
-        return Bot.avisar(c, bot.status());
+    private static String madeira(Bot bot, Madeira tipo, int quantidade) {
+        if (bot.ocupado()) return "Já tenho uma tarefa. Use /bot status ou /bot cancelar.";
+        bot.iniciar(new CortarMadeira(bot.bolsa, quantidade, tipo));
+        return bot.status();
     }
 
-    private static int fabricar(CommandContext<CommandSourceStack> c, Oficina.Tipo tipo, Oficina.Material material)
-            throws CommandSyntaxException {
-        var bot = obter(c);
-        if (bot == null) return 0;
+    private static String fabricar(Bot bot, Oficina.Tipo tipo, Oficina.Material material) {
         bot.interromper();
-        return Bot.avisar(c, Oficina.fabricar(bot.bolsa, tipo, material)
+        return Oficina.fabricar(bot.bolsa, tipo, material)
             ? "Fabriquei " + tipo.nome + " de " + material.nome + "."
-            : "Faltam materiais ou espaço. Confira a bancada, madeira, gravetos e " + material.nome + ".");
+            : "Faltam materiais ou espaço. Confira a bancada, madeira, gravetos e " + material.nome + ".";
     }
 
-    private static int selecionar(CommandContext<CommandSourceStack> c, boolean aqui) throws CommandSyntaxException {
-        var bot = obter(c);
-        if (bot == null) return 0;
-        var p = c.getSource().getPlayerOrException();
+    private static String selecionar(Bot bot, ServerPlayer p, int x, int z) {
         bot.selecao = null;
-        var canto = Escavar.canto(aqui ? p.getBlockX() >> 4 : IntegerArgument.getInteger(c, "x"),
-            aqui ? p.getBlockZ() >> 4 : IntegerArgument.getInteger(c, "z"));
-        if (!valida(bot, canto)) return Bot.avisar(c, "Escolha uma chunk carregada, dentro da borda, sem o baú vinculado.");
+        var canto = Escavar.canto(x,z);
+        if (!valida(bot, canto)) return "Escolha uma chunk carregada, dentro da borda, sem o baú vinculado.";
         bot.selecao = canto;
-        return Bot.avisar(c, Escavar.limites(canto) + ". ATENÇÃO! A escavação destrói construções. Saia da área."
-            + " /bot chunk iniciar vai até Y " + p.level().getMinY() + ". Para limitar use /bot chunk iniciar <Y>.");
+        return Escavar.limites(canto) + ". ATENÇÃO! A escavação destrói construções. Saia da área."
+            + " /bot chunk iniciar vai até Y " + p.level().getMinY() + ". Para limitar use /bot chunk iniciar <Y>.";
     }
 
     private static boolean valida(Bot bot, BlockPos canto) {
@@ -213,61 +265,55 @@ public class BotMod implements ModInitializer {
             && bot.bolsa.podeQuebrar((ServerLevel)bot.corpo().level(), canto.offset(15, 0, 15));
     }
 
-    private static int escavar(CommandContext<CommandSourceStack> c, boolean tudo) throws CommandSyntaxException {
-        var bot = obter(c);
-        if (bot == null) return 0;
-        if (bot.ocupado()) return Bot.avisar(c, "Já tenho uma tarefa. Use /bot status ou /bot cancelar.");
-        var p = c.getSource().getPlayerOrException();
+    private static String escavar(Bot bot, ServerPlayer p, int y) {
+        if (bot.ocupado()) return "Já tenho uma tarefa. Use /bot status ou /bot cancelar.";
         var mundo = p.level();
         var canto = bot.selecao;
-        if (canto == null || !valida(bot, canto)) return Bot.avisar(c, "Primeiro use /bot chunk selecionar numa área válida.");
-        if (Escavar.contem(canto, p.blockPosition())) return Bot.avisar(c, "Saia da chunk selecionada antes de iniciar.");
-        int y = tudo ? mundo.getMinY() : IntegerArgument.getInteger(c, "fundo");
-        if (y < mundo.getMinY() || y > mundo.getMaxY()) return Bot.avisar(c, "Y fora da altura do mundo.");
+        if (canto == null || !valida(bot, canto)) return "Primeiro use /bot chunk selecionar numa área válida.";
+        if (Escavar.contem(canto, p.blockPosition())) return "Saia da chunk selecionada antes de iniciar.";
+        if (y < mundo.getMinY() || y > mundo.getMaxY()) return "Y fora da altura do mundo.";
         bot.selecao = null;
         bot.iniciar(new Escavar(bot.bolsa, canto, y));
-        return Bot.avisar(c, bot.status());
+        return bot.status();
     }
 
-    private static int acao(CommandContext<CommandSourceStack> c, String nome) throws CommandSyntaxException {
-        var bot = obter(c);
-        if (bot == null) return 0;
-        var p = c.getSource().getPlayerOrException();
+    private static String acao(Bot bot,ServerPlayer p,String nome) {
         switch (nome) {
             case "inventario" -> {
-                if (bot.abrir(p)) return 1;
-                return Bot.avisar(c, "Chegue a até 8 blocos do bot.");
+                if (p.containerMenu != p.inventoryMenu) return "Feche o menu aberto no jogo.";
+                if (bot.abrir(p)) return "Mochila aberta no Minecraft.";
+                return "Chegue a até 8 blocos do bot.";
             }
             case "parar", "seguir" -> {
                 bot.setSeguindo(nome.equals("seguir"));
                 bot.selecao = null;
             }
             case "pausar" -> {
-                if (!bot.ocupado()) return Bot.avisar(c, "Sem tarefa em andamento.");
+                if (!bot.ocupado()) return "Sem tarefa em andamento.";
                 bot.pausar("Pausa manual.", s -> {});
             }
             case "continuar" -> {
-                if (bot.depositoEmRisco()) return Bot.avisar(c, "Confira se as duas metades do baú estão fora da escavação ou use /bot bau remover.");
-                if (!bot.continuar()) return Bot.avisar(c, "Nenhuma tarefa pausada nesta dimensão.");
+                if (bot.depositoEmRisco()) return "Confira se as duas metades do baú estão fora da escavação ou use /bot bau remover.";
+                if (!bot.continuar()) return "Nenhuma tarefa pausada nesta dimensão.";
             }
             case "desvincular" -> bot.marcarBau(null);
             case "bau" -> {
                 var hit = p.pick(p.blockInteractionRange(), 1, false);
                 if (!(hit instanceof BlockHitResult bloco) || hit.getType() != HitResult.Type.BLOCK
                         || Deposito.abrir(bot.bolsa, bloco.getBlockPos()) == null)
-                    return Bot.avisar(c, "Olhe para um baú ou barril acessível e use /bot bau.");
+                    return "Olhe para um baú ou barril acessível e use /bot bau.";
                 if (!bot.marcarBau(bloco.getBlockPos()))
-                    return Bot.avisar(c, "Escolha um baú totalmente fora da chunk de escavação.");
+                    return "Escolha um baú totalmente fora da chunk de escavação.";
             }
             case "machado" -> {
                 var mao = p.getMainHandItem();
-                if (!Bot.ehMachado(mao)) return Bot.avisar(c, "Segure um machado e use /bot machado.");
+                if (!Bot.ehMachado(mao)) return "Segure um machado e use /bot machado.";
                 var antigo = bot.receberMachado(mao);
                 mao.setCount(0);
                 if (!antigo.isEmpty()) dar(p, antigo);
-                return Bot.avisar(c, "Obrigado pelo machado.");
+                return "Obrigado pelo machado.";
             }
         }
-        return Bot.avisar(c, bot.status());
+        return bot.status();
     }
 }
