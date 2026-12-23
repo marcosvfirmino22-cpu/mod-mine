@@ -77,4 +77,4 @@ Quando a mochila enche, o bot leva a coleta ao destino e retoma o trabalho. Ferr
 
 ## Compilar e testar
 
-Use JDK 25 e Gradle 9.8.0. No IntelliJ IDEA abra a pasta que contém `build.gradle`, escolha o JDK 25 em Gradle JVM e execute `build`. Na linha de comando execute `gradle build`. Os testes de servidor Fabric estão em `src/gametest`. O JAR de instalação fica em `build/libs`.
+Use JDK 25 e Gradle 9.8.0. No IntelliJ IDEA abra a pasta que contém `build.gradle`, escolha o JDK 25 em Gradle JVM e execute `build`. Na linha de comando execute `gradle build`. Os testes de servidor Fabric estão em `src/gametest`. O JAR de instalação fica em `build/libs`. Em Actions, o teste de navegador usa o Chrome e o ChromeDriver do executor Ubuntu, com um endereço de loopback temporário. Fora do Actions, o mesmo teste verifica a comunicação HTTP e o pareamento sem iniciar o navegador. O servidor de teste simula o jogador que abre a mochila.

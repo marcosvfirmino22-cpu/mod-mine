@@ -23,7 +23,7 @@ final class Escavar implements Trabalho {
     private Estado voltando;
     private Caminho rota;
     private boolean entrou;
-    private int navegando;
+    private int navegando, semApoio;
     private int melhorAltura = Integer.MIN_VALUE;
 
     static BlockPos canto(int cx, int cz) { return new BlockPos(cx * 16, 0, cz * 16); }
@@ -81,7 +81,7 @@ final class Escavar implements Trabalho {
     }
     public void retomar() {
         cancelar();
-        passos = 0;
+        passos = semApoio = 0;
         alvo = null;
         voltando = null;
         entrou = false;
@@ -201,7 +201,12 @@ final class Escavar implements Trabalho {
         if (navegando != 0 || !corpo.getNavigation().isDone()) cancelar();
         // No fim de um passo, o centro pode ultrapassar a quina com um pé
         // ainda apoiado. Recue para o centro do apoio antes de recalcular a rota.
-        if (entrou && corpo.onGround() && !Caminho.seguro(mundo,de)) {
+        // Na primeira fração da descida o sinal de chão do tick anterior pode
+        // ainda estar ativo. Espere a física assentar, sem quebrar no ar.
+        if (entrou && (!corpo.onGround() || Math.abs(corpo.getY()-de.getY())>0.001 || !Caminho.seguro(mundo,de))) {
+            quebra.limpar();
+            if (++semApoio > 40) return pausa("Sem apoio firme em " + de.toShortString() + ".");
+            if (!corpo.onGround() || Math.abs(corpo.getY()-de.getY())>0.001) return Estado.TRABALHANDO;
             cancelar();
             alvo=null;
             for (var vizinho:BlockPos.betweenClosed(de.offset(-1,0,-1),de.offset(1,0,1))) {
@@ -210,8 +215,9 @@ final class Escavar implements Trabalho {
                 passos++;
                 return Estado.TRABALHANDO;
             }
-            return pausa("Sem apoio firme em " + de.toShortString() + ".");
+            return Estado.TRABALHANDO;
         }
+        semApoio=0;
         if (alvo == null && voltando == null && y >= fundo) {
             var opcoes = new ArrayList<BlockPos>();
             for (int camada=0; camada<4 && y>=fundo; camada++) {
