@@ -24,6 +24,7 @@ final class Escavar implements Trabalho {
     private Caminho rota;
     private boolean entrou;
     private int navegando;
+    private int melhorAltura = Integer.MIN_VALUE;
 
     static BlockPos canto(int cx, int cz) { return new BlockPos(cx * 16, 0, cz * 16); }
 
@@ -84,6 +85,7 @@ final class Escavar implements Trabalho {
         alvo = null;
         voltando = null;
         entrou = false;
+        melhorAltura=Integer.MAX_VALUE;
     }
     private Estado pausa(String texto) {
         motivo = texto;
@@ -130,7 +132,12 @@ final class Escavar implements Trabalho {
     }
 
     private Estado voltar(Estado estado) {
+        if (voltando==null) melhorAltura=Integer.MIN_VALUE;
         voltando = estado;
+        if (corpo.getBlockY()>melhorAltura) {
+            melhorAltura=corpo.getBlockY();
+            passos=0;
+        }
         var de = corpo.blockPosition();
         if (de.equals(rota.saida) && corpo.onGround()) {
             cancelar();
@@ -234,6 +241,10 @@ final class Escavar implements Trabalho {
                 return Estado.TRABALHANDO;
             }
             entrou = true;
+            if (de.getY()<melhorAltura) {
+                melhorAltura=de.getY();
+                passos=0;
+            }
             var decisao = escolher(opcoes);
             if (decisao != null) return decisao;
             // Copas ou paredes acima do alcance: desobstrua de baixo para cima,

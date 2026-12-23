@@ -89,8 +89,10 @@ public final class Bot {
     }
     private static boolean apoio(ServerLevel n,double x,double y,double z) {
         var destino=BlockPos.containing(x,y+0.001,z);
-        return Caminho.piso(n,destino.below()) || Caminho.piso(n,destino.below(2))
-            || !Caminho.livre(n,destino);
+        if (!n.isLoaded(destino) || !n.getWorldBorder().isWithinBounds(destino)
+                || !n.getFluidState(destino).isEmpty()) return false;
+        return Caminho.piso(n,destino) || (Caminho.livre(n,destino) && (Caminho.piso(n,destino.below())
+            || (Caminho.livre(n,destino.below()) && Caminho.piso(n,destino.below(2)))));
     }
 
     String dimensao() { return corpo.level().dimension().identifier().toString(); }

@@ -117,6 +117,44 @@ public class PainelTest {
         });
     }
 
+    @GameTest(maxTicks=180)
+    public void faltaFerramentaERestauraPedido(GameTestHelper t) {
+        for(int x=0;x<8;x++) for(int z=0;z<8;z++) t.setBlock(x,0,z,Blocks.STONE);
+        t.setBlock(3,1,2,Blocks.DIRT);
+        t.setBlock(4,1,3,Blocks.IRON_ORE);
+        var mob=t.spawn(EntityTypes.EVOKER,2,1,3);
+        Bot.prepararCorpo(mob);
+        Bot[] bot={new Bot(mob)};
+        bot[0].bolsa.setItem(6,new ItemStack(Items.BREAD,7));
+        bot[0].iniciar(Pedido.ler(bot[0].bolsa,"TERRA:1,FERRO:1"));
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,1,1,4);
+        boolean[] restaurou={false};
+        var caixa=new net.minecraft.world.SimpleContainer(3);
+        t.onEachTick(()->{
+            var b=bot[0];
+            b.tick(dono,caixa::addItem,s->{});
+            if (!restaurou[0] && b.status().contains("Falta ferramenta")) {
+                var dados=b.salvar();
+                b.remover();
+                var novo=t.spawn(EntityTypes.EVOKER,2,1,3);
+                Bot.prepararCorpo(novo);
+                var copia=bot[0]=new Bot(novo);
+                copia.carregar(dados);
+                t.assertTrue(copia.pedido.linhas.get(0).coletado==1 && copia.pedido.linhas.get(1).coletado==0,
+                    "Contabilizou ferro sem quebrar ou perdeu a terra");
+                t.assertBlockPresent(Blocks.IRON_ORE,new BlockPos(4,1,3));
+                copia.bolsa.setItem(2,new ItemStack(Items.IRON_PICKAXE));
+                t.assertTrue(copia.continuar(),"Não retomou a fila salva");
+                restaurou[0]=true;
+            }
+            if (!bot[0].ocupado()) {
+                t.assertTrue(restaurou[0] && caixa.countItem(Items.RAW_IRON)==1 && caixa.countItem(Items.DIRT)==1
+                    && bot[0].bolsa.getItem(6).getCount()==7,"Perdeu a coleta ou consumiu provisões");
+                t.succeed();
+            }
+        });
+    }
+
     @GameTest(maxTicks=10500)
     public void escadaRealComRetorno(GameTestHelper t) {
         var n=t.getLevel();
@@ -126,28 +164,44 @@ public class PainelTest {
         var canto=Escavar.canto(mob.getBlockX()>>4,mob.getBlockZ()>>4);
         var topo=canto.offset(0,n.getMaxY()-12,0);
         var borda=topo.west();
-        b.bolsa.setItem(4,new ItemStack(Items.DIAMOND_SHOVEL));
-        var esc=new Escavar(b.bolsa,canto,topo.getY()-2);
+        for(int i=0;i<35;i++) b.bolsa.setItem(i,new ItemStack(Items.GLASS,64));
+        b.bolsa.setItem(Mochila.MAO,new ItemStack(Items.DIAMOND_SHOVEL));
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,4,1,4);
+        var bau=borda.west(7).above();
+        b.marcarBau(bau);
+        b.iniciar(new Escavar(b.bolsa,canto,topo.getY()-2));
+        boolean[] descarregou={false}, voltou={false};
         boolean[] desceu={false};
         t.onEachTick(()->{
             if(t.getTick()<4500) return;
             if(t.getTick()==4500) {
                 for(int i=0;i<40;i++) for(int j=0;j<=3;j++)
                     n.setBlockAndUpdate(topo.offset(i%10,-j,i/10),(j==3?Blocks.STONE:Blocks.DIRT).defaultBlockState());
-                n.setBlockAndUpdate(borda,Blocks.STONE.defaultBlockState());
+                for (int i=0;i<=7;i++) n.setBlockAndUpdate(borda.west(i),Blocks.STONE.defaultBlockState());
+                n.setBlockAndUpdate(bau,Blocks.CHEST.defaultBlockState());
                 mob.snapTo(borda.getX()+0.5,borda.getY()+1,borda.getZ()+0.5,0,0);
             }
             if(t.getTick()<4505)return;
-            var estado=esc.tick();
+            b.tick(dono,s->t.assertTrue(false,"Entregou ao dono"),s->{});
             t.assertTrue(!mob.isNoGravity() && mob.getY()>=topo.getY()-2.1,"Voo ou queda no poço");
             if(mob.getY()<=topo.getY()-1.9 && mob.onGround()) desceu[0]=true;
-            t.assertTrue(estado!=Trabalho.Estado.PAUSADO,esc.descricao()+" "+esc.bloqueio()+" "+mob.position());
-            if(estado==Trabalho.Estado.TERMINOU) {
-                t.assertTrue(desceu[0] && mob.blockPosition().equals(borda.above()) && n.getBlockState(topo.below()).is(Blocks.DIRT)
+            t.assertTrue(!b.status().contains("Pausa"),b.status()+" "+mob.position());
+            var caixa=Deposito.abrir(b.bolsa,bau);
+            int entregues=caixa.countItem(Items.DIRT);
+            if(entregues==64 && !descarregou[0]){
+                t.assertTrue(mob.blockPosition().distSqr(bau)<=12,"Depósito à distância");
+                descarregou[0]=true;
+            }
+            if(descarregou[0] && Escavar.contem(canto,mob.blockPosition())) voltou[0]=true;
+            if(!b.ocupado()) {
+                t.assertTrue(desceu[0] && descarregou[0] && voltou[0] && n.getBlockState(topo.below()).is(Blocks.DIRT)
                     && n.getBlockState(topo.east().below(2)).is(Blocks.DIRT)
-                    && b.bolsa.copia().countItem(Items.DIRT)==118,"Não preservou os dois degraus ou não voltou à borda");
+                    && entregues==118 && !b.bolsa.temCarga() && caixa.countItem(Items.GLASS)==0,"Não preservou os dois degraus ou não voltou à borda");
                 mob.discard();
-                n.removeBlock(borda,false);
+                System.out.println("ESCADA_OK 118 blocos, três camadas, dois degraus, duas viagens ao baú");
+                caixa.clearContent();
+                n.removeBlock(bau,false);
+                for(int i=0;i<=7;i++) n.removeBlock(borda.west(i),false);
                 for(int i=0;i<40;i++) for(int j=0;j<=3;j++) n.removeBlock(topo.offset(i%10,-j,i/10),false);
                 t.succeed();
             }
