@@ -77,6 +77,22 @@ public final class Bot {
         return alvo != null && alvo.getType() == EntityTypes.EVOKER && alvo.entityTags().contains(MARCA);
     }
 
+    /** Como ao andar agachado na beirada, corte só a componente horizontal
+     * que levaria a uma queda maior que um degrau. O salto e a gravidade são do jogo. */
+    public static Vec3 evitarQueda(Entity e, Vec3 movimento) {
+        if (!(e.level() instanceof ServerLevel n) || !ehAjudante(e) || e.isInWater()) return movimento;
+        double x=e.getX(), z=e.getZ();
+        double dx=movimento.x, dz=movimento.z;
+        if (!apoio(n,x+dx,e.getY(),z)) dx=0;
+        if (!apoio(n,x+dx,e.getY(),z+dz)) dz=0;
+        return new Vec3(dx,movimento.y,dz);
+    }
+    private static boolean apoio(ServerLevel n,double x,double y,double z) {
+        var destino=BlockPos.containing(x,y+0.001,z);
+        return Caminho.piso(n,destino.below()) || Caminho.piso(n,destino.below(2))
+            || !Caminho.livre(n,destino);
+    }
+
     String dimensao() { return corpo.level().dimension().identifier().toString(); }
     boolean ocupado() { return tarefa != null || entregando; }
     boolean perto(ServerPlayer jogador) {
