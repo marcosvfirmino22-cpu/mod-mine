@@ -92,7 +92,7 @@ final class CortarMadeira implements Trabalho {
             var resultado = quebra.cortar(alvo, mira, false);
             switch (resultado) {
                 case LOTADO -> { return Estado.LOTADO; }
-                case BLOQUEADO -> { ignorados.add(alvo); alvo = null; }
+                case BLOQUEADO, FERRAMENTA -> { ignorados.add(alvo); alvo = null; }
                 case QUEBROU -> { juntados += quebra.ultimoTotal; alvo = null; }
                 default -> {}
             }
@@ -104,7 +104,6 @@ final class CortarMadeira implements Trabalho {
         return Quebra.pontoDeCorte(mundo, corpo, pos);
     }
 
-    void reiniciarCorte() { quebra.limpar(); }
     @Override public void cancelar() { quebra.limpar(); corpo.getNavigation().stop(); }
     @Override public void retomar() { tentando = 0; retornando = true; ignorados.clear(); }
 

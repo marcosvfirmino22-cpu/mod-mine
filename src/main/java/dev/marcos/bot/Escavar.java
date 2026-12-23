@@ -21,7 +21,8 @@ final class Escavar implements Trabalho {
     private String motivo;
     private Estado voltando;
     private Vec3 saida;
-    private boolean sobreArea;
+    private boolean sobreArea, descendo;
+    private Vec3 entrada;
 
     static BlockPos canto(int cx, int cz) { return new BlockPos(cx * 16, 0, cz * 16); }
 
@@ -69,7 +70,8 @@ final class Escavar implements Trabalho {
         passos = 0;
         alvo = null;
         voltando = null;
-        sobreArea = false;
+        sobreArea = descendo = false;
+        entrada = null;
         saida = null;
     }
     private Estado pausa(String texto) {
@@ -100,18 +102,23 @@ final class Escavar implements Trabalho {
         if (!sobreArea) {
             int x = Math.clamp(corpo.getBlockX(), canto.getX(), canto.getX()+15);
             int z = Math.clamp(corpo.getBlockZ(), canto.getZ(), canto.getZ()+15);
-            double h = Math.max(y + 1.0, altura(x, z));
-            if (!contem(canto, corpo.blockPosition())) {
-                if (Math.abs(corpo.getX()-x-0.5) > 4 || Math.abs(corpo.getZ()-z-0.5) > 4) {
-                    if (passos++ % 20 == 0) corpo.getNavigation().moveTo(x+0.5, altura(x,z), z+0.5, Bot.PASSO);
+            if (entrada == null) {
+                if (!contem(canto, corpo.blockPosition()) && (Math.abs(corpo.getX()-x-0.5) > 4 || Math.abs(corpo.getZ()-z-0.5) > 4)) {
+                    // A borda é alcançável mesmo depois que o fundo ficou muito abaixo da superfície.
+                    if (passos++ % 20 == 0) {
+                        Vec3 borda = bordaSegura();
+                        if (borda != null) corpo.getNavigation().moveTo(borda.x, borda.y, borda.z, Bot.PASSO);
+                    }
                     return false;
                 }
-                if (corpo.getY() < h - 0.12) {
-                    mover(new Vec3(corpo.getX(), h, corpo.getZ()));
-                    return false;
-                }
-                if (!mover(new Vec3(x+0.5, corpo.getY(), z+0.5))) return false;
+                entrada = new Vec3(x+0.5, Math.max(corpo.getY(), Math.max(y + 1.0, altura(x, z))), z+0.5);
             }
+            if (corpo.getY() < entrada.y - 0.12) {
+                mover(new Vec3(corpo.getX(), entrada.y, corpo.getZ()));
+                return false;
+            }
+            // Centraliza o corpo antes de descer para não ficar preso na parede externa.
+            if (!mover(entrada)) return false;
             sobreArea = true;
         }
         double h = y + 1.0;
@@ -122,32 +129,41 @@ final class Escavar implements Trabalho {
         return mover(new Vec3(alvo.getX()+0.5, h, alvo.getZ()+0.5));
     }
 
+    private Vec3 bordaSegura() {
+        double melhor = Double.MAX_VALUE;
+        Vec3 destino = null;
+        for (int i = 0; i < 16; i++) for (int lado = 0; lado < 4; lado++) {
+            int x = canto.getX() + (lado < 2 ? i : lado == 2 ? -1 : 16);
+            int z = canto.getZ() + (lado >= 2 ? i : lado == 0 ? -1 : 16);
+            if (!mundo.isLoaded(new BlockPos(x, y, z))) continue;
+            int h = altura(x, z);
+            var piso = new BlockPos(x, h-1, z);
+            if (!mundo.getWorldBorder().isWithinBounds(piso) || !mundo.getBlockState(piso).isSolidRender()
+                    || !mundo.getFluidState(piso).isEmpty()) continue;
+            Vec3 opcao = new Vec3(x+0.5, h, z+0.5);
+            double custo = corpo.position().distanceToSqr(opcao);
+            if (custo < melhor) { melhor = custo; destino = opcao; }
+        }
+        return destino;
+    }
+
     // Volta pela boca do poço, antes de usar a navegação normal até o depósito.
     private Estado voltar(Estado estado) {
         voltando = estado;
         if (!corpo.isNoGravity()) return estado;
         if (saida == null) {
-            double melhor = Double.MAX_VALUE;
-            for (int i = 0; i < 16; i++) for (int lado = 0; lado < 4; lado++) {
-                int x = canto.getX() + (lado < 2 ? i : lado == 2 ? -1 : 16);
-                int z = canto.getZ() + (lado >= 2 ? i : lado == 0 ? -1 : 16);
-                if (!mundo.isLoaded(new BlockPos(x, y, z))) continue;
-                int h = altura(x, z);
-                var piso = new BlockPos(x, h-1, z);
-                if (!mundo.getBlockState(piso).isSolidRender() || !mundo.getFluidState(piso).isEmpty()) continue;
-                Vec3 opcao = new Vec3(x+0.5, h, z+0.5);
-                double custo = corpo.position().distanceToSqr(opcao);
-                if (custo < melhor) { melhor = custo; saida = opcao; }
-            }
+            saida = bordaSegura();
             if (saida == null) return pausa("Não encontrei uma borda segura para sair.");
             passos = 0;
         }
         double rota = Math.max(y + 2.0, saida.y + 0.5);
-        if (corpo.getY() < rota - 0.12) mover(new Vec3(corpo.getX(), rota, corpo.getZ()));
-        else if (mover(new Vec3(saida.x, rota, saida.z))) {
-            corpo.setNoGravity(false);
-            return estado;
-        }
+        if (descendo) {
+            if (mover(saida)) {
+                corpo.setNoGravity(false);
+                return estado;
+            }
+        } else if (corpo.getY() < rota - 0.12) mover(new Vec3(corpo.getX(), rota, corpo.getZ()));
+        else if (mover(new Vec3(saida.x, rota, saida.z))) descendo = true;
         return Estado.TRABALHANDO;
     }
 
@@ -182,6 +198,8 @@ final class Escavar implements Trabalho {
         if (!contem(canto, alvo) || alvo.getY() < fundo || !bolsa.podeQuebrar(mundo, alvo)
                 || atual.hasBlockEntity() || !atual.getFluidState().isEmpty()) return pausa("Bloco protegido em " + alvo.toShortString());
         if (!aproximar()) return Estado.TRABALHANDO;
+        // Mantém o contato dos pés com uma superfície inteira durante a quebra.
+        if (atual.isSolidRender()) corpo.setDeltaMovement(0, -0.08, 0);
         for (var jogador : mundo.players()) {
             if (!jogador.isSpectator() && jogador.blockPosition().below().equals(alvo))
                 return pausa("Há um jogador em cima de " + alvo.toShortString() + ". Saia da área.");

@@ -9,6 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -109,7 +110,7 @@ public class RitmoTest {
     private static void medirCortes(GameTestHelper teste, ItemStack ferramenta, long duracao) {
         piso(teste);
         for (int y = 1; y <= 3; y++) teste.setBlock(4, y, 4, Blocks.OAK_LOG);
-        teste.setBlock(4, 4, 4, Blocks.OAK_LEAVES);
+        teste.setBlock(4, 4, 4, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
         var mob = teste.spawn(EntityTypes.EVOKER, 2, 1, 4);
         Bot.prepararCorpo(mob);
         var bot = new Bot(mob);
@@ -118,8 +119,7 @@ public class RitmoTest {
         List<Long> tempos = new ArrayList<>();
         teste.onEachTick(() -> {
             if (teste.getTick() < 5) return;
-            var estado = tarefa.tick();
-            if (teste.getTick() % 50 == 0) System.out.println("RITMO " + teste.getTick() + " " + estado + " " + tarefa.descricao() + " chão " + mob.onGround());
+            tarefa.tick();
             if (tarefa.juntados() > tempos.size()) tempos.add(teste.getTick() - 4);
             if (tempos.size() == 3) {
                 System.out.println("RITMO cortes com " + ferramenta + " (ticks): " + tempos);

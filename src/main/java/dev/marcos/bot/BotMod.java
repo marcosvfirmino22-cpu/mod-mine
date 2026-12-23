@@ -135,9 +135,11 @@ public class BotMod implements ModInitializer {
         if (!resto.isEmpty()) Block.popResource(dono.level(), dono.blockPosition(), resto);
     }
 
+    static Bot atual(ServerPlayer p) { return BOTS.get(p.getUUID()); }
+
     private static Bot obter(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         var p = c.getSource().getPlayerOrException();
-        var bot = BOTS.get(p.getUUID());
+        var bot = atual(p);
         if (p.isSpectator() || !p.isAlive()) Bot.avisar(c, "Você precisa estar vivo e fora do modo espectador.");
         else if (bot == null || !bot.vivo() || bot.corpo().level() != p.level()) Bot.avisar(c, "Use /bot chamar nesta dimensão.");
         else return bot;

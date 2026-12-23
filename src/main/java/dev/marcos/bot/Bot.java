@@ -28,7 +28,7 @@ public final class Bot {
     static final double PASSO = 1.0;
     private final Mob corpo;
     final Mochila bolsa;
-    private boolean seguindo = true, entregando, pausado, menu;
+    private boolean seguindo = true, entregando, pausado, menu, pousando;
     private int espera, viagem;
     private Trabalho tarefa;
     private BlockPos bau;
@@ -90,6 +90,10 @@ public final class Bot {
     void marcarBau(BlockPos p) { bau = p; base = dimensao(); viagem = 0; espera = 0; }
 
     void tick(LivingEntity dono, Consumer<ItemStack> entregar, Consumer<String> falar) {
+        if (pousando) {
+            corpo.fallDistance = 0;
+            if (corpo.onGround() || corpo.isNoGravity() || corpo.isInWater()) pousando = false;
+        }
         if (corpo.level() != dono.level() || menu || pausado) return;
         if (dono instanceof ServerPlayer jogador) bolsa.dono = jogador;
         if (tarefa != null && !entregando) {
@@ -193,6 +197,7 @@ public final class Bot {
     void setSeguindo(boolean valor) {
         interromper();
         tarefa = null;
+        if (corpo.isNoGravity()) pousando = true;
         corpo.setNoGravity(false);
         seguindo = valor;
         pausado = entregando = false;

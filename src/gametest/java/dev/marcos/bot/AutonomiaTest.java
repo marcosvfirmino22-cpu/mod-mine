@@ -10,6 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 
 public class AutonomiaTest {
     private Bot bot(GameTestHelper t) {
@@ -91,9 +92,9 @@ public class AutonomiaTest {
     public void especieFerramentaEBau(GameTestHelper t) {
         piso(t);
         t.setBlock(3, 1, 2, Blocks.OAK_LOG);
-        t.setBlock(3, 2, 2, Blocks.OAK_LEAVES);
+        t.setBlock(3, 2, 2, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
         t.setBlock(5, 1, 3, Blocks.BIRCH_LOG);
-        t.setBlock(5, 2, 3, Blocks.BIRCH_LEAVES);
+        t.setBlock(5, 2, 3, Blocks.BIRCH_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
         t.setBlock(1, 1, 3, Blocks.CHEST);
         var a = bot(t);
         var dono = t.spawn(EntityTypes.ARMOR_STAND, 7, 1, 7);
@@ -172,6 +173,78 @@ public class AutonomiaTest {
         t.assertTrue(tarefa.tick() == Trabalho.Estado.PAUSADO && mundo.getBlockState(pos).is(Blocks.CHEST),
             "Não protegeu o baú");
         mundo.removeBlock(pos, false);
+        t.succeed();
+    }
+    @GameTest(maxTicks = 900)
+    public void voltarAoPocoDepoisDeDepositar(GameTestHelper t) {
+        var mundo = t.getLevel();
+        var b = bot(t);
+        var mob = b.corpo();
+        var canto = Escavar.canto(mob.getBlockX() >> 4, mob.getBlockZ() >> 4);
+        var p = canto.offset(15, mundo.getMaxY()-35, 7);
+        var borda = p.east();
+        var bau = borda.east().above();
+        mundo.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState());
+        mundo.setBlockAndUpdate(p.below(), Blocks.DIRT.defaultBlockState());
+        mundo.setBlockAndUpdate(borda, Blocks.STONE.defaultBlockState());
+        mundo.setBlockAndUpdate(bau, Blocks.CHEST.defaultBlockState());
+        mob.snapTo(borda.getX()+0.5, borda.getY()+1, borda.getZ()+0.5, 0, 0);
+        for (int i = 0; i < 35; i++) b.bolsa.setItem(i, new ItemStack(Items.GLASS, 64));
+        b.bolsa.setItem(Mochila.MAO, new ItemStack(Items.IRON_PICKAXE));
+        b.marcarBau(bau);
+        b.iniciar(new Escavar(b.bolsa, canto, p.getY()-1));
+        var dono = t.spawn(EntityTypes.ARMOR_STAND, 1, 1, 1);
+        boolean[] descarregou = {false};
+        t.onEachTick(() -> {
+            b.tick(dono, item -> t.assertTrue(false, "Entregou ao dono"), s -> {});
+            var caixa = Deposito.abrir(b.bolsa, bau);
+            t.assertTrue(!b.status().contains("Pausa"), b.status());
+            if (caixa.countItem(Items.COBBLESTONE) == 1 && mundo.getBlockState(p.below()).is(Blocks.DIRT))
+                descarregou[0] = true;
+            if (!b.ocupado()) {
+                t.assertTrue(descarregou[0] && caixa.countItem(Items.DIRT) == 1 && caixa.countItem(Items.COBBLESTONE) == 1,
+                    "Faltou uma viagem ou perdeu a carga");
+                t.assertTrue(caixa.countItem(Items.GLASS) == 0 && b.bolsa.copia().countItem(Items.IRON_PICKAXE) == 1,
+                    "Depositou material do dono");
+                t.assertTrue(b.status().contains("Aguardando"), "Não esperou junto ao baú");
+                caixa.clearContent();
+                mundo.removeBlock(bau, false);
+                mundo.removeBlock(borda, false);
+                mob.discard();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest
+    public void comandosDoDono(GameTestHelper t) {
+        piso(t);
+        var p = (net.minecraft.server.level.ServerPlayer)t.makeMockServerPlayer(GameType.SURVIVAL);
+        var pos = t.absolutePos(new BlockPos(2, 1, 4));
+        p.snapTo(pos.getX()+0.5, pos.getY(), pos.getZ()+0.5, 0, 0);
+        var fonte = p.createCommandSourceStack().withSuppressedOutput();
+        var comandos = t.getLevel().getServer().getCommands();
+        comandos.performPrefixedCommand(fonte, "bot chamar");
+        var a = BotMod.atual(p);
+        t.assertTrue(a != null && a.perto(p), "Não apareceu para o dono");
+        comandos.performPrefixedCommand(fonte, "bot chunk selecionar");
+        t.assertTrue(a.selecao != null && !a.ocupado(), "Seleção já começou a escavar ou falhou");
+        comandos.performPrefixedCommand(fonte, "bot chunk iniciar");
+        t.assertTrue(!a.ocupado(), "Escavou com o dono na área");
+        a.bolsa.setItem(3, new ItemStack(Items.OAK_LOG, 2));
+        a.bolsa.setItem(8, new ItemStack(Items.COBBLESTONE, 3));
+        comandos.performPrefixedCommand(fonte, "bot fabricar machado pedra");
+        comandos.performPrefixedCommand(fonte, "bot madeira 32 carvalho");
+        t.assertTrue(a.status().contains("carvalho") && a.bolsa.copia().countItem(Items.STONE_AXE) == 1,
+            "Comando de coleta ou fabricação falhou");
+        comandos.performPrefixedCommand(fonte, "bot chamar");
+        var b = BotMod.atual(p);
+        t.assertTrue(!a.vivo() && b.status().contains("Pausa") && b.bolsa.copia().countItem(Items.STONE_AXE) == 1,
+            "Chamou duas vezes e perdeu o estado");
+        comandos.performPrefixedCommand(fonte, "bot continuar");
+        t.assertTrue(b.ocupado() && !b.status().contains("Pausa"), "Não retomou o serviço");
+        comandos.performPrefixedCommand(fonte, "bot remover");
+        t.assertTrue(BotMod.atual(p) == null && p.getInventory().countItem(Items.STONE_AXE) == 1, "Erro de devolução");
         t.succeed();
     }
 }

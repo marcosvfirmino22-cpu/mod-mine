@@ -9,6 +9,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 
 public class CenariosMadeiraTest {
     private static void preparar(GameTestHelper teste) {
@@ -16,7 +17,7 @@ public class CenariosMadeiraTest {
             for (int z = 0; z < 8; z++) teste.setBlock(x, 0, z, Blocks.STONE);
         }
         for (int y = 1; y <= 3; y++) teste.setBlock(4, y, 4, Blocks.OAK_LOG);
-        teste.setBlock(4, 4, 4, Blocks.OAK_LEAVES);
+        teste.setBlock(4, 4, 4, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
     }
 
     private static Bot chamar(GameTestHelper teste) {
