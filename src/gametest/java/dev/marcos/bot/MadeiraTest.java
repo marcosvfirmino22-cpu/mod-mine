@@ -7,6 +7,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +22,7 @@ public class MadeiraTest {
         BlockPos construcao = new BlockPos(2, 1, 1);
         teste.setBlock(construcao, Blocks.OAK_LOG);
         for (int y = 1; y <= 3; y++) teste.setBlock(5, y, 5, Blocks.OAK_LOG);
-        teste.setBlock(5, 4, 5, Blocks.OAK_LEAVES);
+        teste.setBlock(5, 4, 5, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
 
         var dono = teste.spawn(EntityTypes.ARMOR_STAND, 1, 1, 6);
         var corpo = teste.spawn(EntityTypes.EVOKER, 1, 1, 1);
