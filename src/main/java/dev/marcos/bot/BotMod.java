@@ -41,6 +41,7 @@ public class BotMod implements ModInitializer {
     private static final Painel painel = new Painel();
 
     @Override public void onInitialize() {
+        Regioes.registrar();
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> {
             var quantidade = Commands.argument("quantidade", IntegerArgument.integer(1, 4096))
                 .executes(c -> madeira(c, Madeira.QUALQUER));
@@ -96,14 +97,14 @@ public class BotMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> BOTS.entrySet().removeIf(entrada -> {
             Bot bot = entrada.getValue();
             var dono = server.getPlayerList().getPlayer(entrada.getKey());
-            if (dono == null) return false;
+            if (dono == null) { bot.bolsa.regioes.liberar(); return false; }
             if (!bot.vivo()) {
                 guardar(dono, bot);
                 return true;
             }
             if (dono.isAlive() && !dono.isSpectator() && bot.corpo().level() == dono.level()) {
                 bot.tick(dono, item -> dar(dono, item), s -> dono.sendSystemMessage(Component.literal(s)));
-            } else bot.interromper();
+            } else { bot.interromper(); bot.bolsa.regioes.liberar(); }
             return false;
         }));
 
@@ -121,6 +122,7 @@ public class BotMod implements ModInitializer {
             painel.parar();
             server.getPlayerList().getPlayers().forEach(BotMod::sair);
             BOTS.clear();
+            Regioes.encerrar();
         });
     }
 
@@ -132,6 +134,7 @@ public class BotMod implements ModInitializer {
     }
 
     private static void guardar(ServerPlayer dono, Bot bot) {
+        bot.bolsa.regioes.liberar();
         // Descarte de uma entidade viva não passa pela rotina de morte que solta a armadura.
         var motivo = bot.corpo().getRemovalReason();
         if (bot.vivo() || (bot.corpo().getHealth() > 0 && (motivo == Entity.RemovalReason.UNLOADED_TO_CHUNK
@@ -191,6 +194,13 @@ public class BotMod implements ModInitializer {
             };
             if (a.length==2) return switch (a[0]) {
                 case "iniciar" -> escavar(bot,p,Integer.parseInt(a[1]));
+                case "raio" -> {
+                    int raio=Integer.parseInt(a[1]);
+                    if (!Busca.RAIOS.contains(raio)) yield "Escolha 32, 64, 96 ou 128 blocos.";
+                    if (bot.ocupado()) yield "Altere o alcance depois de encerrar a tarefa atual.";
+                    bot.bolsa.raio=raio;
+                    yield "Alcance de coleta • "+raio+" blocos.";
+                }
                 case "visual" -> {
                     bot.aparencia(Aparencia.valueOf(a[1]));
                     yield "Aparência • " + bot.aparencia().nome;

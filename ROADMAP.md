@@ -11,6 +11,7 @@
 | 3.1 | Escavar uma chunk por camadas, com seleção, pausa e retorno à base | ChatGPT | 0.3.0, validar em cópia do mundo |
 | 3.2 | Revisar inventário, devolução, escolha de ferramentas e limites da escavação | ChatGPT | 0.3.1, integrado após 33 testes |
 | 3.3 | 0.4.0 • Ajudante a pé, painel local, aparência e lista de coleta | ChatGPT | implementado no PR #8. Validar Wi-Fi e renderização no PC do jogador |
+| 3.4 | 0.5.0 • Celular no jogo, coleta distante e carregamento de chunks durante o trabalho | ChatGPT | em desenvolvimento |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |

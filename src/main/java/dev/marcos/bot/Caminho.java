@@ -47,6 +47,24 @@ final class Caminho {
             && caixa.minZ < p.getZ()+1 && caixa.maxZ > p.getZ();
     }
 
+    /** A navegação comum não enxerga um alvo a várias chunks de distância.
+     * Avance por pontos de apoio carregados e recalcule após cada trecho. */
+    static boolean viajar(Mob mob, BlockPos alvo, int tolerancia) {
+        var de=mob.blockPosition();
+        if (!mob.onGround() || !mob.getNavigation().isDone()) return true;
+        if (de.distSqr(alvo)<=20*20 && andarAte(mob,alvo,tolerancia)) return true;
+        var n=(ServerLevel)mob.level();
+        var rede=new Caminho(n,null,null);
+        var mapa=rede.buscar(de,alvo,null,tolerancia);
+        double melhor=de.distSqr(alvo);
+        BlockPos destino=null;
+        for (var pos:mapa.keySet()) {
+            double custo=pos.distSqr(alvo);
+            if (custo<melhor) { melhor=custo; destino=pos; }
+        }
+        return destino!=null && andar(mob,mapa,destino);
+    }
+
     static boolean andarAte(Mob mob, BlockPos p, int tolerancia) {
         var nav = mob.getNavigation();
         nav.stop();

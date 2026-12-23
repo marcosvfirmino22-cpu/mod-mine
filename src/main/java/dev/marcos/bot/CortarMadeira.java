@@ -9,18 +9,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 /** A tarefa de procurar árvores naturais e cortar os troncos até juntar o que foi pedido. */
 final class CortarMadeira implements Trabalho {
 
-    private static final int RAIO = 24;
-    private static final int PACIENCIA = 200; // 10 segundos tentando chegar em um tronco
-
+    private static final int PACIENCIA = 3000;
+    private final Busca busca;
     private final Mob corpo;
     private final Mochila mochila;
     private final Madeira tipo;
@@ -31,7 +27,7 @@ final class CortarMadeira implements Trabalho {
     private BlockPos alvo;
     private int tentando = 0;
     private final BlockPos origem;
-    private boolean retornando;
+    private String motivo="Caminho bloqueado até a madeira.";
 
     CortarMadeira(Mochila mochila, int pedido, Madeira tipo) {
         this(mochila, pedido, tipo, mochila.corpo.blockPosition());
@@ -43,12 +39,14 @@ final class CortarMadeira implements Trabalho {
         this.pedido = pedido;
         this.tipo = tipo;
         this.origem = origem;
+        this.busca = new Busca(mochila,origem);
         this.quebra = new Quebra(mochila);
     }
 
+    String progresso() { return busca.progresso(); }
     int juntados() { return juntados; }
-    @Override public String descricao() { return "Madeira " + tipo.nome + " • " + juntados + "/" + pedido; }
-    @Override public String bloqueio() { return "Não consigo voltar até a área de coleta."; }
+    @Override public String descricao() { return "Madeira " + tipo.nome + " • " + juntados + "/" + pedido + busca.progresso(); }
+    @Override public String bloqueio() { return motivo; }
     @Override public void salvar(net.minecraft.nbt.CompoundTag n) {
         n.putInt("madeira", pedido);
         n.putInt("juntados", juntados);
@@ -67,26 +65,29 @@ final class CortarMadeira implements Trabalho {
     @Override public Estado tick() {
         ServerLevel mundo = (ServerLevel) corpo.level();
         if (juntados >= pedido) return Estado.TERMINOU;
-        if (retornando && corpo.blockPosition().distSqr(origem) > 36) {
-            if (tentando++ % 20 == 0) corpo.getNavigation().moveTo(origem.getX()+0.5, origem.getY(), origem.getZ()+0.5, Bot.PASSO);
-            return tentando > 1200 ? Estado.PAUSADO : Estado.TRABALHANDO;
-        }
-        retornando = false;
         if (quebra.esperar()) return Estado.TRABALHANDO;
-        if (alvo == null || !mundo.isLoaded(alvo) || !tipo.aceita(mundo.getBlockState(alvo))) {
-            quebra.limpar();
-            alvo = procurar(mundo);
-            tentando = 0;
-            if (alvo == null) return Estado.SEM_ARVORE;
+        if (alvo==null) {
+            alvo=busca.avancar(p -> !ignorados.contains(p) && tipo.aceita(mundo.getBlockState(p))
+                && mochila.podeQuebrar(mundo,p) && ehArvore(mundo,p.immutable(),new HashSet<>()));
+            if (busca.erro()!=null) { motivo=busca.erro(); return Estado.PAUSADO; }
+            if (alvo==null) return !busca.acabou() ? Estado.TRABALHANDO :
+                ignorados.isEmpty() ? Estado.SEM_ARVORE : Estado.PAUSADO;
+            tentativaNova();
         }
-
-        Vec3 mira = pontoDeCorte(mundo, corpo, alvo);
-        if (mira == null) {
+        boolean carregado=mundo.isLoaded(alvo);
+        if (carregado && (!tipo.aceita(mundo.getBlockState(alvo)) || !mochila.podeQuebrar(mundo,alvo))) {
             quebra.limpar();
-            if (tentando % 10 == 0) corpo.getNavigation().moveTo(alvo.getX()+0.5, alvo.getY(), alvo.getZ()+0.5, Bot.PASSO);
-            if (++tentando > PACIENCIA) {
+            alvo=null;
+            return Estado.TRABALHANDO;
+        }
+        Vec3 mira = carregado ? pontoDeCorte(mundo, corpo, alvo) : null;
+        if (mira == null || !corpo.onGround()) {
+            quebra.limpar();
+            if (++tentando>PACIENCIA || (tentando%10==1 && !Caminho.viajar(corpo,alvo,1))) {
                 ignorados.add(alvo);
-                alvo = null;
+                alvo=null;
+                corpo.getNavigation().stop();
+                if (ignorados.size()>=16) return Estado.PAUSADO;
             }
         } else {
             var resultado = quebra.cortar(alvo, mira, false);
@@ -104,28 +105,9 @@ final class CortarMadeira implements Trabalho {
         return Quebra.pontoDeCorte(mundo, corpo, pos);
     }
 
-    @Override public void cancelar() { quebra.limpar(); corpo.getNavigation().stop(); }
-    @Override public void retomar() { tentando = 0; retornando = true; ignorados.clear(); }
-
-    private BlockPos procurar(ServerLevel mundo) {
-        BlockPos centro = corpo.blockPosition();
-        List<BlockPos> troncos = new ArrayList<>();
-        for (BlockPos pos : BlockPos.betweenClosed(centro.offset(-RAIO, -4, -RAIO), centro.offset(RAIO, 5, RAIO))) {
-            if (!ignorados.contains(pos) && mundo.isLoaded(pos) && tipo.aceita(mundo.getBlockState(pos)) && mochila.podeQuebrar(mundo, pos)) {
-                troncos.add(pos.immutable());
-            }
-        }
-        troncos.sort(Comparator.comparingDouble(pos -> pos.distSqr(centro)));
-
-        Set<BlockPos> construcoes = new HashSet<>();
-        for (BlockPos tronco : troncos) {
-            if (construcoes.contains(tronco)) continue;
-            Set<BlockPos> grupo = new HashSet<>();
-            if (ehArvore(mundo, tronco, grupo)) return tronco;
-            construcoes.addAll(grupo);
-        }
-        return null;
-    }
+    private void tentativaNova() { tentando=0; busca.reiniciar(); }
+    @Override public void cancelar() { quebra.limpar(); corpo.getNavigation().stop(); busca.reiniciar(); }
+    @Override public void retomar() { tentativaNova(); alvo=null; ignorados.clear(); }
 
     /**
      * Árvore natural tem folhas que não foram colocadas por um jogador encostadas nos troncos.

@@ -20,6 +20,8 @@ import net.minecraft.world.level.block.state.BlockState;
 final class Mochila extends SimpleContainer {
     static final int MAO = 27;
     final Mob corpo;
+    final Regioes regioes = new Regioes();
+    int raio=Busca.PADRAO;
     ServerPlayer dono;
 
     boolean podeQuebrar(ServerLevel mundo, BlockPos pos) {

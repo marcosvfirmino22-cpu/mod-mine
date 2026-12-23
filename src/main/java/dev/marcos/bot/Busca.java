@@ -1,0 +1,110 @@
+package dev.marcos.bot;
+
+import java.util.*;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+
+/** Procura dos pontos mais próximos para os mais distantes, em fatias de no máximo 4096 posições. */
+final class Busca {
+    static final int PADRAO=96;
+    static final List<Integer> RAIOS=List.of(32,64,96,128);
+    private static final int ALTURA=16, LIMITE=4096;
+    private final Mochila bolsa;
+    private final ServerLevel mundo;
+    private final BlockPos origem;
+    private final List<Faixa> regioes=new ArrayList<>();
+    private int indice, proximo, espera, raio;
+    private BlockPos inicio, melhor;
+    private double custo;
+    private boolean acabou;
+    private String erro;
+    private record Faixa(ChunkPos pos, int distancia) {}
+
+    Busca(Mochila bolsa,BlockPos origem) {
+        this.bolsa=bolsa;
+        this.mundo=(ServerLevel)bolsa.corpo.level();
+        this.origem=origem;
+    }
+    void reiniciar() {
+        bolsa.regioes.dispensarConsulta();
+        regioes.clear();
+        inicio=melhor=null;
+        indice=proximo=espera=0;
+        acabou=false;
+        erro=null;
+        custo=Double.MAX_VALUE;
+    }
+    boolean acabou() { return acabou; }
+    String erro() { return erro; }
+    String progresso() {
+        return inicio==null || acabou ? "" : " • Busca "+indice+"/"+regioes.size()+" chunks";
+    }
+    private static int distancia(int x, int z, BlockPos centro) {
+        int dx=Math.clamp(centro.getX(),x,x+15)-centro.getX();
+        int dz=Math.clamp(centro.getZ(),z,z+15)-centro.getZ();
+        return dx*dx+dz*dz;
+    }
+    private boolean dentro(BlockPos p) {
+        long dx=p.getX()-origem.getX(),dz=p.getZ()-origem.getZ();
+        return dx*dx+dz*dz<=(long)raio*raio && Math.abs(p.getY()-origem.getY())<=ALTURA;
+    }
+    private void analisar(BlockPos p,Predicate<BlockPos> serve) {
+        double d=p.distSqr(inicio);
+        if (d<custo && dentro(p) && mundo.isLoaded(p) && serve.test(p)) {
+            melhor=p.immutable();
+            custo=d;
+        }
+    }
+    private void iniciar(Predicate<BlockPos> serve) {
+        reiniciar();
+        inicio=bolsa.corpo.blockPosition();
+        raio=bolsa.raio;
+        // As coletas locais continuam imediatas, inclusive o próximo tronco da mesma árvore.
+        for (var p:BlockPos.betweenClosed(inicio.offset(-5,-5,-5),inicio.offset(5,5,5))) analisar(p,serve);
+        if (custo<36) { acabou=true; return; }
+        for (int x=(origem.getX()-raio)>>4;x<=((origem.getX()+raio)>>4);x++)
+            for (int z=(origem.getZ()-raio)>>4;z<=((origem.getZ()+raio)>>4);z++) {
+                int d=distancia(x*16,z*16,inicio);
+                var pos=new ChunkPos(x,z);
+                if (d<custo && distancia(x*16,z*16,origem)<=raio*raio && mundo.getWorldBorder().isWithinBounds(pos))
+                    regioes.add(new Faixa(pos,d));
+            }
+        regioes.sort(Comparator.comparingInt(Faixa::distancia));
+    }
+
+    BlockPos avancar(Predicate<BlockPos> serve) {
+        if (inicio==null || raio!=bolsa.raio) {
+            iniciar(serve);
+            return acabou?melhor:null;
+        }
+        if (!acabou && indice<regioes.size() && regioes.get(indice).distancia<custo) {
+            var pos=regioes.get(indice).pos;
+            if (!bolsa.regioes.consultar(mundo,pos)) {
+                if (++espera>400) {
+                    erro="A chunk "+pos.x()+" "+pos.z()+" não carregou. Tente continuar.";
+                    acabou=true;
+                    bolsa.regioes.dispensarConsulta();
+                }
+                return null;
+            }
+            espera=0;
+            int fim=Math.min((2*ALTURA+1)*256,proximo+LIMITE);
+            var p=new BlockPos.MutableBlockPos();
+            for (;proximo<fim;proximo++) {
+                int dy=proximo>>8;
+                // Comece na altura dos pés e alterne entre o terreno acima e abaixo.
+                int h=origem.getY()+((dy&1)==0 ? dy/2 : -(dy+1)/2);
+                if (h<mundo.getMinY() || h>mundo.getMaxY()) continue;
+                p.set(pos.x()*16+(proximo&15),h,pos.z()*16+((proximo>>4)&15));
+                analisar(p,serve);
+            }
+            if (proximo==(2*ALTURA+1)*256) { indice++; proximo=0; }
+            if (indice<regioes.size() && regioes.get(indice).distancia<custo) return null;
+        }
+        acabou=true;
+        bolsa.regioes.dispensarConsulta();
+        return melhor;
+    }
+}

@@ -125,7 +125,9 @@ public final class Bot {
     }
 
     void tick(LivingEntity dono, Consumer<ItemStack> entregar, Consumer<String> falar) {
-        if (corpo.level() != dono.level() || menu || pausado) return;
+        if (corpo.level()!=dono.level() || pausado || !vivo()) { bolsa.regioes.liberar(); return; }
+        if (ocupado()) bolsa.regioes.acompanhar((ServerLevel)corpo.level(),corpo.blockPosition());
+        if (menu) return;
         if (dono instanceof ServerPlayer jogador) bolsa.dono = jogador;
         if (tarefa != null && !entregando) {
             if (!area.equals(dimensao())) { pausar("Volte à dimensão da tarefa.", falar); return; }
@@ -137,6 +139,7 @@ public final class Bot {
                 return;
             }
             tarefa.cancelar();
+            bolsa.regioes.dispensarConsulta();
             if (estado != Trabalho.Estado.LOTADO) {
                 falar.accept(tarefa.descricao() + (estado == Trabalho.Estado.SEM_ARVORE
                     ? " • Sem mais árvores ao alcance." : " • Coleta encerrada. Vou entregar."));
@@ -152,10 +155,10 @@ public final class Bot {
             boolean acessivel = bau == null ? corpo.hasLineOfSight(dono)
                 : Quebra.pontoDeCorte((ServerLevel)corpo.level(), corpo, bau) != null;
             if (!corpo.onGround() || !acessivel || corpo.position().distanceToSqr(pos) > (bau == null ? 16 : 9)) {
-                if (++viagem > 600) { pausar("Não alcancei o destino. Confira o caminho e o baú.", falar); return; }
+                if (++viagem > 3600) { pausar("Não alcancei o destino. Confira o caminho e o baú.", falar); return; }
                 if (--espera <= 0) {
-                    if (!Caminho.andarAte(corpo, BlockPos.containing(pos), 1)) {
-                        if (viagem > 60) { pausar("Sem caminho seguro ou visão até o destino.", falar); return; }
+                    if (!Caminho.viajar(corpo, BlockPos.containing(pos), 1)) {
+                        if (viagem > 60 && corpo.onGround()) { pausar("Sem caminho seguro ou visão até o destino.", falar); return; }
                     }
                     espera = 10;
                 }
@@ -171,6 +174,7 @@ public final class Bot {
             entregando = false;
             espera = viagem = 0;
             if (tarefa != null) { tarefa.retomar(); return; }
+            bolsa.regioes.liberar();
             seguindo = bau == null;
             if (!seguindo) falar.accept("Depósito concluído. Vou esperar perto do baú.");
         }
@@ -187,6 +191,7 @@ public final class Bot {
     void iniciar(Trabalho trabalho) {
         setSeguindo(false);
         tarefa = trabalho;
+        bolsa.regioes.acompanhar((ServerLevel)corpo.level(),corpo.blockPosition());
         if (trabalho instanceof Pedido p) pedido = p;
         area = dimensao();
     }
@@ -201,6 +206,7 @@ public final class Bot {
 
     void pausar(String causa, Consumer<String> falar) {
         interromper();
+        bolsa.regioes.liberar();
         pausado = true;
         motivo = causa;
         falar.accept(causa + " Use /bot continuar.");
@@ -238,6 +244,7 @@ public final class Bot {
     void setSeguindo(boolean valor) {
         interromper();
         tarefa = null;
+        bolsa.regioes.liberar();
         corpo.setNoGravity(false);
         seguindo = valor;
         pausado = entregando = false;
@@ -252,6 +259,7 @@ public final class Bot {
     CompoundTag salvar() {
         var n = new CompoundTag();
         bolsa.salvar(n);
+        n.putInt("alcance",bolsa.raio);
         n.putString("visual", visual.name());
         if (bau != null) { n.putLong("bau", bau.asLong()); n.putString("base", base); }
         n.putString("area", area);
@@ -266,6 +274,8 @@ public final class Bot {
 
     void carregar(CompoundTag n) {
         bolsa.carregar(n);
+        int alcance=n.getIntOr("alcance",Busca.PADRAO);
+        if (Busca.RAIOS.contains(alcance)) bolsa.raio=alcance;
         for (var a : Aparencia.values()) if (a.name().equals(n.getStringOr("visual", "STEVE"))) aparencia(a);
         if (n.contains("bau")) { bau = BlockPos.of(n.getLongOr("bau", 0)); base = n.getStringOr("base", ""); }
         area = n.getStringOr("area", "");
@@ -288,6 +298,7 @@ public final class Bot {
     }
 
     void remover() {
+        bolsa.regioes.liberar();
         corpo.discard();
     }
 
