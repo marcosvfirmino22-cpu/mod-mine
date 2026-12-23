@@ -9,14 +9,16 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.ArrayList;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.phys.Vec3;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -25,14 +27,17 @@ public final class Bot {
     private static final String MARCA = "botmod:ajudante";
     static final double PASSO = 1.0;
     private final Mob corpo;
-    private boolean seguindo = true;
-    private int espera = 0;
-    private final List<ItemStack> mochila = new ArrayList<>();
-    private CortarMadeira tarefa;
-    private boolean entregando = false;
+    final Mochila bolsa;
+    private boolean seguindo = true, entregando, pausado, menu;
+    private int espera, viagem;
+    private Trabalho tarefa;
+    private BlockPos bau;
+    private String base = "", area = "", motivo = "";
+    BlockPos selecao;
 
     Bot(Mob corpo) {
         this.corpo = corpo;
+        bolsa = new Mochila(corpo);
     }
 
     static Bot criar(ServerPlayer dono) {
@@ -42,7 +47,10 @@ public final class Bot {
 
         mob.snapTo(dono.getX(), dono.getY(), dono.getZ(), dono.getYRot(), 0.0F);
         prepararCorpo(mob);
-        return mundo.addFreshEntity(mob) ? new Bot(mob) : null;
+        if (!mundo.addFreshEntity(mob)) return null;
+        var bot = new Bot(mob);
+        bot.bolsa.dono = dono;
+        return bot;
     }
 
     static void prepararCorpo(Mob mob) {
@@ -62,32 +70,72 @@ public final class Bot {
         return alvo != null && alvo.getType() == EntityTypes.EVOKER && alvo.entityTags().contains(MARCA);
     }
 
-    /** Um passo do bot. "entregar" recebe os itens quando o bot chega ao dono. */
+    String dimensao() { return corpo.level().dimension().identifier().toString(); }
+    boolean ocupado() { return tarefa != null || entregando; }
+    boolean perto(ServerPlayer jogador) {
+        return jogador.level() == corpo.level() && jogador.distanceToSqr(corpo) <= 64 && !jogador.isSpectator();
+    }
+
+    boolean abrir(ServerPlayer dono) {
+        if (!perto(dono) || menu) return false;
+        interromper();
+        dono.openMenu(new SimpleMenuProvider((id, inv, p) -> {
+            menu = true;
+            return new MenuBot(id, inv, dono, bolsa, () -> menu = false);
+        }, Component.literal("Bot • mochila e equipamento")));
+        return menu;
+    }
+
+    void marcarBau(BlockPos p) { bau = p; base = dimensao(); viagem = 0; espera = 0; }
+
     void tick(LivingEntity dono, Consumer<ItemStack> entregar, Consumer<String> falar) {
-        if (corpo.level() != dono.level()) return;
-
-        if (tarefa != null) {
-            CortarMadeira.Estado estado = tarefa.tick();
-            if (estado == CortarMadeira.Estado.TRABALHANDO) return;
-            falar.accept(estado == CortarMadeira.Estado.TERMINOU
-                ? "Peguei a madeira. Estou levando."
-                : "Não achei mais árvore que eu alcance. Levo o que peguei: " + tarefa.juntados() + ".");
+        if (corpo.level() != dono.level() || menu || pausado) return;
+        if (dono instanceof ServerPlayer jogador) bolsa.dono = jogador;
+        if (tarefa != null && !entregando) {
+            if (!area.equals(dimensao())) { pausar("Volte à dimensão da tarefa.", falar); return; }
+            var estado = tarefa.tick();
+            if (estado == Trabalho.Estado.TRABALHANDO) return;
+            if (estado == Trabalho.Estado.PAUSADO) { pausar(tarefa.bloqueio(), falar); return; }
+            if (estado == Trabalho.Estado.LOTADO && !bolsa.temCarga()) {
+                pausar("Libere espaço na mochila.", falar);
+                return;
+            }
             tarefa.cancelar();
-            tarefa = null;
+            if (estado != Trabalho.Estado.LOTADO) {
+                falar.accept(tarefa.descricao() + (estado == Trabalho.Estado.SEM_ARVORE
+                    ? " • Sem mais árvores ao alcance." : " • Concluído."));
+                tarefa = null;
+            }
             entregando = true;
-            espera = 0;
+            viagem = espera = 0;
         }
 
-        if (!seguindo && !entregando) return;
-        double distancia = corpo.distanceToSqr(dono); // distância ao quadrado
-        if (entregando && distancia <= 4 * 4) {
-            mochila.forEach(entregar);
-            mochila.clear();
+        if (entregando) {
+            if (bau != null && !base.equals(dimensao())) { pausar("O baú está em outra dimensão.", falar); return; }
+            Vec3 pos = bau != null ? Vec3.atCenterOf(bau) : dono.position();
+            if (corpo.position().distanceToSqr(pos) > (bau == null ? 16 : 9)) {
+                if (++viagem > 1800) { pausar("Não alcancei o destino. Confira o caminho e o baú.", falar); return; }
+                if (--espera <= 0) {
+                    corpo.getNavigation().moveTo(pos.x, pos.y, pos.z, PASSO);
+                    espera = 10;
+                }
+                return;
+            }
+            corpo.getNavigation().stop();
+            if (bau == null) bolsa.entregar(entregar);
+            else {
+                var destino = Deposito.abrir(bolsa, bau);
+                if (destino == null) { pausar("Baú ausente, trancado ou bloqueado.", falar); return; }
+                if (!bolsa.depositar(destino)) { pausar("Baú cheio. Guardei o restante.", falar); return; }
+            }
             entregando = false;
-            seguindo = true;
+            espera = viagem = 0;
+            if (tarefa != null) { tarefa.retomar(); return; }
+            seguindo = bau == null;
+            if (!seguindo) falar.accept("Depósito concluído. Vou esperar perto do baú.");
         }
-        // Para assim que chegar, mesmo entre dois cálculos de caminho.
-        if (distancia <= 3 * 3) {
+        if (!seguindo) return;
+        if (corpo.distanceToSqr(dono) <= 9) {
             corpo.getNavigation().stop();
             espera = 0;
         } else if (--espera <= 0) {
@@ -96,46 +144,81 @@ public final class Bot {
         }
     }
 
-    void pegarMadeira(int quantidade) {
-        cancelarTarefa();
-        tarefa = new CortarMadeira(corpo, mochila, quantidade);
+    void iniciar(Trabalho trabalho) {
+        setSeguindo(false);
+        tarefa = trabalho;
+        area = dimensao();
     }
 
-    /** Fica com o machado; devolve o que ele já segurava (vazio se não tinha). */
+    void pegarMadeira(int quantidade) { iniciar(new CortarMadeira(bolsa, quantidade, Madeira.QUALQUER)); }
+
+    void interromper() {
+        if (tarefa != null) tarefa.cancelar();
+        corpo.getNavigation().stop();
+        espera = 0;
+    }
+
+    void pausar(String causa, Consumer<String> falar) {
+        interromper();
+        pausado = true;
+        motivo = causa;
+        falar.accept(causa + " Use /bot continuar.");
+    }
+
+    boolean continuar() {
+        if (!pausado || (!area.equals(dimensao()) && tarefa != null)) return false;
+        pausado = false;
+        motivo = "";
+        espera = viagem = 0;
+        if (tarefa != null && !entregando) tarefa.retomar();
+        return true;
+    }
+
+    String status() {
+        return (pausado ? "Pausa • " + motivo + " " : "") + (entregando ? "Entregando. " : "")
+            + (tarefa != null ? tarefa.descricao() : seguindo ? "Seguindo" : "Aguardando")
+            + " • Mochila " + bolsa.ocupados() + "/36 • " + (bau == null ? "Entrega ao dono" : "Baú " + bau.toShortString());
+    }
+
     ItemStack receberMachado(ItemStack machado) {
-        if (tarefa != null) tarefa.reiniciarCorte();
-        ItemStack antigo = corpo.getMainHandItem().copy();
-        corpo.setItemSlot(EquipmentSlot.MAINHAND, machado.copy());
-        corpo.setGuaranteedDrop(EquipmentSlot.MAINHAND); // se o bot morrer, o machado cai
+        interromper();
+        var antigo = bolsa.removeItemNoUpdate(Mochila.MAO);
+        bolsa.setItem(Mochila.MAO, machado.copy());
         return antigo;
     }
 
-    static boolean ehMachado(ItemStack item) {
-        return item.is(ItemTags.AXES);
-    }
+    static boolean ehMachado(ItemStack item) { return item.is(ItemTags.AXES); }
 
     void setSeguindo(boolean valor) {
-        cancelarTarefa();
-        seguindo = valor;
-        espera = 0;
-        if (!valor) corpo.getNavigation().stop();
-    }
-
-    private void cancelarTarefa() {
-        if (tarefa != null) tarefa.cancelar();
+        interromper();
         tarefa = null;
-        entregando = false;
+        seguindo = valor;
+        pausado = entregando = false;
+        motivo = "";
     }
 
-    /** Devolve o machado e a mochila, para nada sumir junto com o bot. */
     void devolverTudo(Consumer<ItemStack> destino) {
-        cancelarTarefa();
-        if (corpo.isAlive() && !corpo.getMainHandItem().isEmpty()) {
-            destino.accept(corpo.getMainHandItem().copy());
-            corpo.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-        }
-        mochila.forEach(destino);
-        mochila.clear();
+        setSeguindo(false);
+        bolsa.devolver(destino);
+    }
+
+    CompoundTag salvar() {
+        var n = new CompoundTag();
+        bolsa.salvar(n);
+        if (bau != null) { n.putLong("bau", bau.asLong()); n.putString("base", base); }
+        n.putString("area", area);
+        n.putBoolean("entrega", entregando);
+        if (tarefa != null) tarefa.salvar(n);
+        return n;
+    }
+
+    void carregar(CompoundTag n) {
+        bolsa.carregar(n);
+        if (n.contains("bau")) { bau = BlockPos.of(n.getLongOr("bau", 0)); base = n.getStringOr("base", ""); }
+        area = n.getStringOr("area", "");
+        if (n.contains("madeira")) tarefa = CortarMadeira.restaurar(bolsa, n);
+        entregando = n.getBooleanOr("entrega", false);
+        if (ocupado()) { seguindo = false; pausado = true; motivo = "Tarefa salva."; }
     }
 
     Mob corpo() {

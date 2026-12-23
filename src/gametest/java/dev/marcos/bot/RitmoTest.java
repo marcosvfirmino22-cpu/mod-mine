@@ -114,7 +114,7 @@ public class RitmoTest {
         Bot.prepararCorpo(mob);
         var bot = new Bot(mob);
         if (!ferramenta.isEmpty()) bot.receberMachado(ferramenta);
-        var tarefa = new CortarMadeira(mob, new ArrayList<>(), 3);
+        var tarefa = new CortarMadeira(bot.bolsa, 3, Madeira.QUALQUER);
         List<Long> tempos = new ArrayList<>();
         teste.onEachTick(() -> {
             if (teste.getTick() < 5) return;

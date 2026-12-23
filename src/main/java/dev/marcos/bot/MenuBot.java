@@ -23,7 +23,7 @@ final class MenuBot extends AbstractContainerMenu {
         var espacos = new SimpleContainer(4);
         for (int i = 0; i < 45; i++) {
             int n = i;
-            if (i >= 41) espacos.setItem(i - 41, new ItemStack(Items.GRAY_STAINED_GLASS_PANE));
+            if (i >= 41) espacos.setItem(i - 41, new ItemStack(Items.BARRIER));
             addSlot(new Slot(i < 41 ? bolsa : espacos, i < 41 ? i : i - 41,
                     8 + 18 * (i % 9), 18 + 18 * (i / 9), Slot.Section.CONTAINER) {
                 @Override public boolean mayPickup(Player p) { return n < 41 && p == dono; }

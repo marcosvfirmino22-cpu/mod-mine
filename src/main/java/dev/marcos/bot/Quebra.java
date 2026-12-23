@@ -1,0 +1,120 @@
+package dev.marcos.bot;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** Uma única regra de alcance, tempo, drops e desgaste para todas as tarefas. */
+final class Quebra {
+    enum Resultado { CORTANDO, QUEBROU, LOTADO, BLOQUEADO, FERRAMENTA }
+    private static final double ALCANCE = Player.DEFAULT_BLOCK_INTERACTION_RANGE;
+    private static final int PAUSA_ENTRE_BLOCOS = 6;
+    private final Mochila mochila;
+    private final Mob corpo;
+    private BlockPos anterior;
+    private BlockState estado;
+    private double progresso;
+    private int pausa;
+    int ultimoTotal;
+
+    Quebra(Mochila mochila) { this.mochila = mochila; corpo = mochila.corpo; }
+    boolean esperar() {
+        if (pausa == 0) return false;
+        pausa--;
+        return true;
+    }
+    void limpar() {
+        if (anterior != null) ((ServerLevel) corpo.level()).destroyBlockProgress(corpo.getId(), anterior, -1);
+        progresso = 0;
+        anterior = null;
+    }
+
+    /** Mede até a face visível atingida pelo raio, sem atravessar uma parede. */
+    static Vec3 pontoDeCorte(ServerLevel mundo, Mob corpo, BlockPos pos) {
+        Vec3 olho = corpo.getEyePosition();
+        Vec3 centro = Vec3.atCenterOf(pos);
+        if (olho.distanceToSqr(centro) > (ALCANCE + 1) * (ALCANCE + 1)) return null;
+        Vec3 mira = atingir(mundo, corpo, pos, olho, centro);
+        if (mira != null) return mira;
+
+        // Encostado na árvore, o bloco de cima pode esconder o centro do de baixo.
+        // Tenta a face mais próxima e exige a mesma linha de visão desobstruída.
+        Vec3 face = new Vec3(
+            Math.clamp(olho.x, pos.getX() + 0.0001, pos.getX() + 0.9999),
+            Math.clamp(olho.y, pos.getY() + 0.01, pos.getY() + 0.99),
+            Math.clamp(olho.z, pos.getZ() + 0.0001, pos.getZ() + 0.9999));
+        return atingir(mundo, corpo, pos, olho, face);
+    }
+
+    private static Vec3 atingir(ServerLevel mundo, Mob corpo, BlockPos pos, Vec3 olho, Vec3 ponto) {
+        var hit = mundo.clip(new ClipContext(olho, ponto, ClipContext.Block.OUTLINE,
+            ClipContext.Fluid.NONE, corpo));
+        if (hit.getType() != HitResult.Type.BLOCK || !pos.equals(hit.getBlockPos())) return null;
+        return olho.distanceToSqr(hit.getLocation()) <= ALCANCE * ALCANCE ? hit.getLocation() : null;
+    }
+
+    Resultado cortar(BlockPos alvo, Vec3 mira, boolean minerando) {
+        ServerLevel mundo = (ServerLevel) corpo.level();
+        BlockState bloco = mundo.getBlockState(alvo);
+        float dureza = bloco.getDestroySpeed(mundo, alvo);
+        if (dureza < 0 || bloco.hasBlockEntity() || !mochila.podeQuebrar(mundo, alvo)) {
+            limpar();
+            return Resultado.BLOQUEADO;
+        }
+        if (!alvo.equals(anterior) || estado != bloco) {
+            limpar();
+            if (!Oficina.preparar(mochila, bloco, minerando)) return Resultado.FERRAMENTA;
+            anterior = alvo.immutable();
+            estado = bloco;
+        }
+        corpo.getNavigation().stop();
+        corpo.getLookControl().setLookAt(mira.x, mira.y, mira.z);
+
+        ItemStack ferramenta = corpo.getMainHandItem();
+        double velocidade = ferramenta.getDestroySpeed(bloco);
+        if (velocidade > 1 && ferramenta.isEnchanted()) {
+            var eficiencia = mundo.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.EFFICIENCY);
+            int nivel = ferramenta.getEnchantments().getLevel(eficiencia);
+            if (nivel > 0) velocidade += nivel * nivel + 1;
+        }
+        if (!corpo.onGround()) velocidade /= 5;
+        if (corpo.isEyeInFluid(FluidTags.WATER)) velocidade /= 5;
+
+        // Cada tick contribui com a velocidade válida naquele instante.
+        double resistencia = dureza * 30.0;
+        progresso += velocidade;
+        corpo.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+        if (progresso + 1e-7 < resistencia) {
+            mundo.destroyBlockProgress(corpo.getId(), alvo, (int) (10 * progresso / resistencia));
+            return Resultado.CORTANDO;
+        }
+
+        var itens = Block.getDrops(bloco, mundo, alvo, null, corpo, ferramenta);
+        limpar();
+        if (!mochila.cabe(itens)) return Resultado.LOTADO;
+        if (!mundo.destroyBlock(alvo, false)) return Resultado.BLOQUEADO;
+        ultimoTotal = 0;
+        for (ItemStack item : itens) {
+            ultimoTotal += item.getCount();
+            mochila.guardar(item);
+        }
+        if (!ferramenta.isEmpty() && dureza > 0) ferramenta.hurtAndBreak(1, corpo, EquipmentSlot.MAINHAND);
+        if (velocidade < resistencia) pausa = PAUSA_ENTRE_BLOCOS;
+        return Resultado.QUEBROU;
+    }
+}

@@ -1,6 +1,9 @@
 package dev.marcos.bot;
 
 import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.nbt.CompoundTag;
@@ -16,6 +19,21 @@ import net.minecraft.world.level.block.state.BlockState;
 final class Mochila extends SimpleContainer {
     static final int MAO = 27;
     final Mob corpo;
+    ServerPlayer dono;
+
+    boolean podeQuebrar(ServerLevel mundo, BlockPos pos) {
+        return mundo.isLoaded(pos) && mundo.getWorldBorder().isWithinBounds(pos)
+            && (dono == null || (dono.level() == mundo && dono.mayBuild() && !dono.isSpectator() && mundo.mayInteract(dono, pos)));
+    }
+
+    int coletado(int i) { return normalizar(i); }
+    void maoLivre() {
+        if (!getItem(MAO).isDamageableItem()) return;
+        for (int i = 0; i < 36; i++) if (!getItem(i).isDamageableItem()) {
+            trocar(i, MAO);
+            return;
+        }
+    }
     private final int[] carga = new int[36];
     private final ItemStack[] marca = new ItemStack[36];
 
