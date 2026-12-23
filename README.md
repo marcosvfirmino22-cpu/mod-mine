@@ -1,10 +1,10 @@
-# Bot Ajudante 0.5.0
+# Bot Ajudante 0.5.1
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.5.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.5.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -38,6 +38,8 @@ Fique no mesmo mundo e dimensão, vivo, fora do modo espectador e com o jogo sem
 **Privacidade.** O painel fica desligado até o dono do mundo local abri-lo. Usa apenas uma interface IPv4 privada e aceita conexões da mesma sub-rede. Cada código funciona uma vez, com limite de cinco erros. A chave de sessão fica na aba do navegador, vinculada ao IP do aparelho, e vence após 30 minutos sem atividade ou 8 horas de uso. Reabra o painel se esquecer o acesso ou perder a sessão. As ações são predefinidas. O painel não aceita comandos do console.
 
 Use apenas em uma rede confiável. O HTTP local não cifra o tráfego. Não abra o mundo para LAN e não encaminhe portas do roteador para usar o painel. Se o Windows pedir permissão de rede, limite-a à rede privada. Em Wi-Fi de convidados, o isolamento entre aparelhos pode bloquear a comunicação. Um servidor dedicado não abre o painel.
+
+Sem tarefa, o ajudante volta para você: vai a pé e, se ficar a mais de 32 blocos ou parar de avançar, aparece ao seu lado quando você estiver no chão. Com `/bot parar` ou esperando no baú ele fica onde está. Troncos a mais de uns seis blocos do chão são ignorados.
 
 ## Lista de coleta
 

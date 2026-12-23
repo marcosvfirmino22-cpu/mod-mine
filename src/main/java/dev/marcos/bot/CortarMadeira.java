@@ -23,6 +23,7 @@ final class CortarMadeira implements Trabalho {
     private final int pedido;
     private final Set<BlockPos> ignorados = new HashSet<>();
     private int juntados = 0;
+    private int desistencias = 0;
     private BlockPos alvo;
     private final BlockPos origem;
     private String motivo="Caminho bloqueado até a madeira.";
@@ -66,7 +67,7 @@ final class CortarMadeira implements Trabalho {
         if (quebra.esperar()) return Estado.TRABALHANDO;
         if (alvo==null) {
             alvo=busca.avancar(p -> !ignorados.contains(p) && tipo.aceita(mundo.getBlockState(p))
-                && mochila.podeQuebrar(mundo,p) && ehArvore(mundo,p.immutable(),new HashSet<>()));
+                && mochila.podeQuebrar(mundo,p) && alcancavel(mundo,p) && ehArvore(mundo,p.immutable(),new HashSet<>()));
             if (busca.erro()!=null) { motivo=busca.erro(); return Estado.PAUSADO; }
             if (alvo==null) return !busca.acabou() ? Estado.TRABALHANDO :
                 ignorados.isEmpty() ? Estado.SEM_ARVORE : Estado.PAUSADO;
@@ -82,10 +83,10 @@ final class CortarMadeira implements Trabalho {
         if (mira == null || !corpo.onGround()) {
             quebra.limpar();
             if (!busca.aproximar(alvo)) {
-                ignorados.add(alvo);
+                desistir(alvo);
                 alvo=null;
                 corpo.getNavigation().stop();
-                if (ignorados.size()>=16) return Estado.PAUSADO;
+                if (++desistencias>=16) return Estado.PAUSADO;
             }
         } else {
             if (Caminho.apoia(corpo,alvo)) {
@@ -108,7 +109,26 @@ final class CortarMadeira implements Trabalho {
     }
 
     @Override public void cancelar() { quebra.limpar(); corpo.getNavigation().stop(); busca.reiniciar(); }
-    @Override public void retomar() { busca.reiniciar(); alvo=null; ignorados.clear(); }
+    @Override public void retomar() { busca.reiniciar(); alvo=null; ignorados.clear(); desistencias=0; }
+
+    /** Do chão, o bot só alcança troncos até uns seis blocos acima do apoio. */
+    private static boolean alcancavel(ServerLevel mundo, BlockPos tronco) {
+        for (int d = 1; d <= 7; d++) {
+            BlockPos abaixo = tronco.below(d);
+            BlockState bloco = mundo.getBlockState(abaixo);
+            if (!bloco.is(net.minecraft.tags.BlockTags.LOGS) && !(bloco.getBlock() instanceof LeavesBlock)
+                    && !bloco.getCollisionShape(mundo, abaixo).isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /** Se não deu para chegar neste tronco, os de cima na mesma coluna também não dão. */
+    private void desistir(BlockPos tronco) {
+        var mundo = (ServerLevel) corpo.level();
+        ignorados.add(tronco);
+        for (BlockPos acima = tronco.above(); mundo.isLoaded(acima) && tipo.aceita(mundo.getBlockState(acima));
+                acima = acima.above()) ignorados.add(acima);
+    }
 
     /**
      * Árvore natural tem folhas que não foram colocadas por um jogador encostadas nos troncos.

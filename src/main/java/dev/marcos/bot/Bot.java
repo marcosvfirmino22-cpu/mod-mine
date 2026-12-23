@@ -29,7 +29,9 @@ public final class Bot {
     private final Mob corpo;
     final Mochila bolsa;
     private boolean seguindo = true, entregando, pausado, menu;
-    private int espera, viagem;
+    private int espera, viagem, semAvanco;
+    private double maisPerto = Double.MAX_VALUE;
+    private Runnable aoFecharMochila = () -> {};
     private Trabalho tarefa;
     Pedido pedido;
     private BlockPos bau;
@@ -106,7 +108,7 @@ public final class Bot {
         interromper();
         dono.openMenu(new SimpleMenuProvider((id, inv, p) -> {
             menu = true;
-            return new MenuBot(id, inv, dono, bolsa, () -> menu = false);
+            return new MenuBot(id, inv, dono, bolsa, () -> { menu = false; aoFecharMochila.run(); });
         }, Component.literal("Bot • mochila e equipamento")));
         return menu;
     }
@@ -126,7 +128,8 @@ public final class Bot {
 
     void tick(LivingEntity dono, Consumer<ItemStack> entregar, Consumer<String> falar) {
         if (corpo.level()!=dono.level() || pausado || !vivo()) { bolsa.regioes.liberar(); return; }
-        if (ocupado()) bolsa.regioes.acompanhar((ServerLevel)corpo.level(),corpo.blockPosition());
+        // Seguindo, o bot também precisa continuar carregado para conseguir voltar.
+        if (ocupado() || seguindo) bolsa.regioes.acompanhar((ServerLevel)corpo.level(),corpo.blockPosition());
         if (menu) return;
         if (dono instanceof ServerPlayer jogador) bolsa.dono = jogador;
         if (tarefa != null && !entregando) {
@@ -181,15 +184,54 @@ public final class Bot {
             seguindo = bau == null;
             if (!seguindo) falar.accept("Depósito concluído. Vou esperar perto do baú.");
         }
-        if (!seguindo) return;
-        if (corpo.distanceToSqr(dono) <= 9) {
+        if (seguindo) seguir(dono);
+    }
+
+    /** Vai a pé. Só se teletransporta se ficar muito longe ou parar de avançar. */
+    private void seguir(LivingEntity dono) {
+        double distancia = corpo.distanceToSqr(dono); // distância ao quadrado
+        if (distancia <= 9) {
             corpo.getNavigation().stop();
-            espera = 0;
-        } else if (--espera <= 0) {
-            corpo.getNavigation().moveTo(dono, PASSO);
+            espera = semAvanco = 0;
+            maisPerto = Double.MAX_VALUE;
+            return;
+        }
+        if (distancia < maisPerto - 1) {
+            maisPerto = distancia;
+            semAvanco = 0;
+        } else semAvanco++;
+
+        // Espera o dono pisar no chão, para não aparecer no ar quando ele voa.
+        if (dono.onGround() && (distancia > 32 * 32 || (semAvanco > 160 && distancia > 6 * 6))
+                && aparecerPerto(dono)) return;
+
+        if (--espera <= 0) {
+            if (distancia <= 16 * 16) corpo.getNavigation().moveTo(dono, PASSO);
+            else Caminho.viajar(corpo, dono.blockPosition(), 2);
             espera = 10;
         }
     }
+
+    private boolean aparecerPerto(LivingEntity dono) {
+        var mundo = (ServerLevel) corpo.level();
+        var centro = dono.blockPosition();
+        for (int raio = 1; raio <= 3; raio++) {
+            for (int dy : new int[]{0, -1, 1, -2, 2}) {
+                for (var p : BlockPos.betweenClosed(centro.offset(-raio, dy, -raio), centro.offset(raio, dy, raio))) {
+                    if (p.equals(centro) || !Caminho.seguro(mundo, p)) continue;
+                    corpo.getNavigation().stop();
+                    corpo.teleportTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+                    corpo.resetFallDistance();
+                    espera = semAvanco = 0;
+                    maisPerto = Double.MAX_VALUE;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    void aoFecharMochila(Runnable salvar) { aoFecharMochila = salvar; }
 
     void iniciar(Trabalho trabalho) {
         setSeguindo(false);
@@ -250,6 +292,8 @@ public final class Bot {
         bolsa.regioes.liberar();
         corpo.setNoGravity(false);
         seguindo = valor;
+        semAvanco = 0;
+        maisPerto = Double.MAX_VALUE;
         pausado = entregando = false;
         motivo = "";
     }
