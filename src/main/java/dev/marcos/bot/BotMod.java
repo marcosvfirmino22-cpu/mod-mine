@@ -98,6 +98,10 @@ public class BotMod implements ModInitializer {
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> painel.verificar());
+        // Guarda a mochila a cada segundo. Se o jogo fechar com erro, a cópia salva fica quase em dia.
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (server.getTickCount() % 20 == 0) server.getPlayerList().getPlayers().forEach(BotMod::salvar);
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> BOTS.entrySet().removeIf(entrada -> {
             Bot bot = entrada.getValue();
             var dono = server.getPlayerList().getPlayer(entrada.getKey());
@@ -113,10 +117,7 @@ public class BotMod implements ModInitializer {
         }));
 
         ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> {
-            for (var p : server.getPlayerList().getPlayers()) {
-                var bot = BOTS.get(p.getUUID());
-                if (bot != null && bot.vivo()) p.setAttached(DADOS, bot.salvar());
-            }
+            server.getPlayerList().getPlayers().forEach(BotMod::salvar);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((conexao, server) -> {
             painel.desconectar(conexao.getPlayer());
@@ -129,6 +130,13 @@ public class BotMod implements ModInitializer {
             Regioes.encerrar();
         });
     }
+
+    static void salvar(ServerPlayer p) {
+        var bot = BOTS.get(p.getUUID());
+        if (bot != null && bot.vivo()) p.setAttached(DADOS, bot.salvar());
+    }
+
+    static CompoundTag salvo(ServerPlayer p) { return p.getAttached(DADOS); }
 
     private static void sair(ServerPlayer dono) {
         Bot bot = BOTS.remove(dono.getUUID());
@@ -239,6 +247,7 @@ public class BotMod implements ModInitializer {
         if (salvo != null) novo.carregar(salvo);
         if (antigo != null) antigo.remover();
         BOTS.put(p.getUUID(), novo);
+        novo.aoFecharMochila(() -> salvar(p));
         p.setAttached(DADOS, novo.salvar());
         return novo.ocupado() ? "Bot chamado. Confira /bot status e use /bot continuar." : "Bot chamado. Vou te seguir.";
     }
