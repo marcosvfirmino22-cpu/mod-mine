@@ -1,10 +1,10 @@
-# Bot Ajudante 0.5.1
+# Bot Ajudante 0.6.1
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.5.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.6.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -17,6 +17,16 @@ Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0
 7. A barra inferior mostra o andamento. Clique nela para ler a mensagem inteira. Use a seta para voltar ou o × para fechar.
 
 O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta externa, porta HTTP ou celular físico. O painel antigo continua desligado por padrão.
+
+## Pontes e perigo no caminho
+
+1. Abra **Mochila** perto do bot e coloque pedregulho ou terra em um dos 36 espaços comuns. Para ferro, dê também uma picareta adequada. Em **Pedidos**, selecione o minério exposto.
+2. O bot procura um caminho a pé. Se ficar bloqueado em uma borda, verifica se há uma margem firme adiante. Pode construir uma ponte reta de até 16 blocos, com largura de um bloco. Quando o líquido está no nível da margem, o primeiro bloco serve de degrau em terra. Deixe espaço livre para subir.
+3. Acompanhe a construção na barra de status do celular. Se faltar material, reponha o que falta e escolha **Comandos → Continuar**. O bot reavalia o trecho restante. A ponte fica no mundo.
+
+A construção é automática durante pedidos, busca de madeira e entrega. O bot usa blocos comuns sem personalização que você deixou como provisão. Aceita pedregulho, pedregulho de ardósia, terra, pedra, andesito, granito, diorito, tufo, netherrack e pedra-negra. A carga coletada para entrega fica reservada. A ponte ocupa espaços de ar e conserva os líquidos. A escavação da chunk mantém a escada e as proteções existentes.
+
+O ajudante evita quedas de mais de um degrau, água, lava, magma e outros pisos perigosos. Se perder vida, pegar fogo, cair na lava ou ficar preso na água enquanto trabalha, pausa e avisa o motivo. Em água rasa, sai e continua a tarefa. Sem margem por perto, volta para o lado do dono quando este está em terra. Na navegação entre pontos, evita o último ponto onde tomou dano durante cerca de um minuto após sair dali. Na água ou lava tenta nadar até uma borda livre próxima. Correntes fortes, fogo e quedas ainda podem matá-lo. Confira a segurança antes de continuar.
 
 ## Busca e trabalho a distância
 
@@ -89,7 +99,7 @@ O bot interrompe a escavação se encontrar líquidos, recipientes ou outros blo
 | `/bot chamar` | Traz o ajudante para perto e restaura a mochila e o destino. Confira o estado da tarefa e use `/bot continuar` na dimensão de origem. |
 | `/bot remover` | Devolve a mochila inteira, desvincula o baú e remove o bot. O que não couber no seu inventário cai aos seus pés. |
 
-Quando a mochila enche, o bot leva a coleta ao destino e retoma o trabalho. Ferramentas e provisões fornecidas ficam com ele. Se o baú encher, o restante da carga é preservado. Libere espaço ou vincule outro baú e use `/bot continuar`. O progresso fica salvo com o jogador. Após sair e entrar, use `/bot chamar`. Na morte do ajudante os itens caem no local, conforme as regras do mundo.
+Quando a mochila enche, o bot leva a coleta ao destino e retoma o trabalho. Ferramentas e provisões restantes ficam com ele. Se o baú encher, o restante da carga é preservado. Libere espaço ou vincule outro baú e use `/bot continuar`. O progresso fica salvo com o jogador. Após sair e entrar, use `/bot chamar`. Na morte do ajudante os itens caem no local, conforme as regras do mundo.
 
 ## Conferência antes de usar no mundo principal
 

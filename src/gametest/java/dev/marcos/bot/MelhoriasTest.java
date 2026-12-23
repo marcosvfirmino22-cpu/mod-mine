@@ -37,7 +37,7 @@ public class MelhoriasTest {
         });
     }
 
-    @GameTest(maxTicks = 1500)
+    @GameTest(maxTicks = 6000)
     public void ignorarTroncoAltoDemais(GameTestHelper t) {
         piso(t);
         for (int y = 1; y <= 12; y++) t.setBlock(4, y, 4, Blocks.OAK_LOG);
@@ -73,5 +73,29 @@ public class MelhoriasTest {
         t.assertTrue(BotMod.salvo(p).contains("item0"), "A mochila não foi salva");
         BotMod.executar(p, "remover");
         t.succeed();
+    }
+
+    @GameTest(maxTicks = 200)
+    public void voltarQuandoPresoNaAgua(GameTestHelper t) {
+        // Tanque sem margem segura ao alcance: paredes de vidro em volta da água.
+        for (int x = 0; x < 8; x++) {
+            for (int z = 0; z < 8; z++) t.setBlock(x, 0, z, Blocks.STONE);
+        }
+        for (int x = 0; x <= 2; x++) {
+            for (int z = 0; z <= 2; z++) {
+                for (int y = 1; y <= 4; y++) t.setBlock(x, y, z, x == 1 && z == 1 ? Blocks.WATER : Blocks.GLASS);
+            }
+        }
+        var corpo = t.spawn(EntityTypes.EVOKER, 1, 1, 1);
+        Bot.prepararCorpo(corpo);
+        var bot = new Bot(corpo);
+        var dono = t.spawn(EntityTypes.ARMOR_STAND, 6, 1, 6);
+        t.onEachTick(() -> {
+            bot.tick(dono, item -> {}, texto -> {});
+            if (!corpo.isInWater() && corpo.distanceToSqr(dono) <= 25) {
+                bot.setSeguindo(false);
+                t.succeed();
+            }
+        });
     }
 }

@@ -21,6 +21,13 @@ final class Mochila extends SimpleContainer {
     static final int MAO = 27;
     final Mob corpo;
     final Regioes regioes = new Regioes();
+    // Não recolher o próprio piso como parte de um pedido de terra ou pedra.
+    private final java.util.LinkedHashSet<Long> pontes = new java.util.LinkedHashSet<>();
+    void marcarPonte(BlockPos pos) {
+        pontes.add(pos.asLong());
+        if (pontes.size()>4096) pontes.removeFirst();
+    }
+    boolean ponte(BlockPos pos) { return pontes.contains(pos.asLong()); }
     int raio=Busca.PADRAO;
     ServerPlayer dono;
 
@@ -248,6 +255,10 @@ final class Mochila extends SimpleContainer {
     }
 
     void salvar(CompoundTag nbt) {
+        if (!pontes.isEmpty()) {
+            nbt.putString("mundoPontes",corpo.level().dimension().identifier().toString());
+            nbt.putLongArray("pontes",pontes.stream().mapToLong(Long::longValue).toArray());
+        }
         var ops = corpo.level().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         for (int i = 0; i < 41; i++) {
             if (!getItem(i).isEmpty()) {
@@ -258,6 +269,8 @@ final class Mochila extends SimpleContainer {
     }
 
     void carregar(CompoundTag nbt) {
+        if (corpo.level().dimension().identifier().toString().equals(nbt.getStringOr("mundoPontes","")))
+            for (long p:nbt.getLongArray("pontes").orElse(new long[0])) marcarPonte(BlockPos.of(p));
         var ops = corpo.level().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         for (int i = 0; i < 41; i++) {
             var dado = nbt.get("item" + i);

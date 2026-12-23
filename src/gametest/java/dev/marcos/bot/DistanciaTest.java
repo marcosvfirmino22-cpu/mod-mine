@@ -42,7 +42,7 @@ public class DistanciaTest {
         t.succeed();
     }
 
-    @GameTest(maxTicks=1800)
+    @GameTest(maxTicks=6000)
     public void limitaRaioEAltura(GameTestHelper t) {
         t.setBlock(2,0,2,Blocks.STONE);
         var mob=t.spawn(EntityTypes.EVOKER,2,1,2);

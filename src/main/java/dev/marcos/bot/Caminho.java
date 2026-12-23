@@ -11,6 +11,23 @@ import net.minecraft.world.level.pathfinder.Path;
 
 /** Pontos são os pés, nunca a cabeça. Cada aresta também pode ser percorrida na volta. */
 final class Caminho {
+    // Memória curta por ajudante. Não prende entidades nem grava um bloqueio definitivo no mundo.
+    private record Perigo(BlockPos pes, int ate) {}
+    private static final Map<Mob,Perigo> perigos = new WeakHashMap<>();
+
+    static void lembrar(Mob mob) {
+        perigos.put(mob,new Perigo(mob.blockPosition(),mob.tickCount+1200));
+    }
+    static BlockPos evitar(Mob mob) {
+        var risco=perigos.get(mob);
+        if (risco==null || mob.tickCount>=risco.ate || risco.pes.equals(mob.blockPosition())) return null;
+        return risco.pes;
+    }
+    static BlockPos apoioPerigoso(Mob mob) {
+        var p=evitar(mob);
+        return p==null ? null : p.below();
+    }
+
     private final ServerLevel nivel;
     private final BlockPos canto;
     final BlockPos saida;
@@ -21,11 +38,38 @@ final class Caminho {
         this.saida = saida;
     }
 
+    // Se uma corrente ou um empurrão vencer a prevenção, nade até uma margem
+    // próxima e sem obstáculos. O salto e os danos continuam sendo os do jogo.
+    static boolean sairDaAguaOuLava(Mob mob) {
+        var n=(ServerLevel)mob.level();
+        mob.getNavigation().stop();
+        mob.getJumpControl().jump();
+        var de=mob.blockPosition();
+        BlockPos melhor=null;
+        int distancia=9;
+        for (var dir:Direction.Plane.HORIZONTAL) {
+            for (int i=1;i<distancia;i++) {
+                var p=de.relative(dir,i);
+                if (!n.isLoaded(p) || !livre(n,p.above())) break;
+                if (seguro(n,p) || seguro(n,p.above())) {
+                    melhor=seguro(n,p) ? p : p.above();
+                    distancia=i;
+                    break;
+                }
+                if (n.getFluidState(p).isEmpty() || !n.getBlockState(p).getCollisionShape(n,p).isEmpty()
+                        || (!mob.isInLava() && n.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA))) break;
+            }
+        }
+        if (melhor==null) return false;
+        mob.getMoveControl().setWantedPosition(melhor.getX()+0.5,melhor.getY(),melhor.getZ()+0.5,Bot.PASSO);
+        return true;
+    }
+
     static boolean livre(ServerLevel n, BlockPos p) {
         if (!n.isLoaded(p) || !n.getWorldBorder().isWithinBounds(p)) return false;
         var b = n.getBlockState(p);
         return b.getFluidState().isEmpty() && b.getCollisionShape(n, p).isEmpty()
-            && !b.is(Blocks.FIRE) && !b.is(Blocks.SOUL_FIRE) && !b.is(Blocks.POWDER_SNOW)
+            && !b.is(Blocks.LAVA) && !b.is(Blocks.FIRE) && !b.is(Blocks.SOUL_FIRE) && !b.is(Blocks.POWDER_SNOW)
             && !b.is(Blocks.SWEET_BERRY_BUSH) && !b.is(Blocks.WITHER_ROSE);
     }
 
@@ -33,7 +77,7 @@ final class Caminho {
         if (!n.isLoaded(p) || !n.getWorldBorder().isWithinBounds(p)) return false;
         var b = n.getBlockState(p);
         return b.isCollisionShapeFullBlock(n, p) && b.getFluidState().isEmpty()
-            && !b.is(Blocks.MAGMA_BLOCK) && !b.is(Blocks.POWDER_SNOW) && !b.is(Blocks.CACTUS);
+            && !b.is(Blocks.CAMPFIRE) && !b.is(Blocks.SOUL_CAMPFIRE) && !b.is(Blocks.MAGMA_BLOCK) && !b.is(Blocks.POWDER_SNOW) && !b.is(Blocks.CACTUS);
     }
 
     static boolean seguro(ServerLevel n, BlockPos p) {
@@ -55,7 +99,7 @@ final class Caminho {
         if (de.distSqr(alvo)<=20*20 && andarAte(mob,alvo,tolerancia)) return true;
         var n=(ServerLevel)mob.level();
         var rede=new Caminho(n,null,null);
-        var mapa=rede.buscar(de,alvo,null,tolerancia);
+        var mapa=rede.buscar(de,alvo,apoioPerigoso(mob),tolerancia);
         double melhor=de.distSqr(alvo);
         BlockPos destino=null;
         for (var pos:mapa.keySet()) {
@@ -70,7 +114,7 @@ final class Caminho {
         nav.stop();
         var n=(ServerLevel)mob.level();
         Path caminho=nav.createPath(p,tolerancia);
-        if (caminho!=null && caminho.canReach() && valido(n,caminho) && nav.moveTo(caminho,Bot.PASSO)) return true;
+        if (caminho!=null && caminho.canReach() && valido(n,caminho,evitar(mob)) && nav.moveTo(caminho,Bot.PASSO)) return true;
 
         // Um baú ou minério não é uma posição onde se possa ficar em pé.
         // Se a navegação comum rejeitar uma passarela estreita, procure um
@@ -78,7 +122,7 @@ final class Caminho {
         var de=mob.blockPosition();
         if (!mob.onGround() || !seguro(n,de) || de.distSqr(p)>48*48) return false;
         var livre=new Caminho(n,null,null);
-        var area=livre.buscar(de,p,null,tolerancia);
+        var area=livre.buscar(de,p,apoioPerigoso(mob),tolerancia);
         for (var pos:area.keySet()) {
             if (pos.equals(de) || pos.distManhattan(p)>tolerancia) continue;
             return andar(mob,area,pos);
@@ -86,11 +130,14 @@ final class Caminho {
         return false;
     }
 
-    private static boolean valido(ServerLevel n,Path caminho) {
+    private static boolean valido(ServerLevel n,Path caminho,BlockPos perigo) {
         for (int i=1;i<caminho.getNodeCount();i++) {
             var a=caminho.getNodePos(i-1);
             var b=caminho.getNodePos(i);
-            if (Math.abs(a.getY()-b.getY())>1 || !seguro(n,b)) return false;
+            if (b.equals(perigo) || Math.abs(a.getY()-b.getY())>1 || !seguro(n,b)) return false;
+            if (a.getX()!=b.getX() && a.getZ()!=b.getZ()
+                    && (!seguro(n,new BlockPos(a.getX(),a.getY(),b.getZ()))
+                    || !seguro(n,new BlockPos(b.getX(),a.getY(),a.getZ())))) return false;
         }
         return true;
     }

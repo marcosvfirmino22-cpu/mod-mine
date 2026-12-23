@@ -12,10 +12,12 @@ final class Busca {
     static final List<Integer> RAIOS=List.of(32,64,96,128);
     private static final int ALTURA=16, LIMITE=4096;
     private final Mochila bolsa;
+    final Ponte ponte;
     private final ServerLevel mundo;
     private final BlockPos origem;
     private final List<Faixa> regioes=new ArrayList<>();
     private int indice, proximo, espera, raio;
+    private long inicioEspera;
     private BlockPos inicio, melhor;
     private double custo;
     private boolean acabou;
@@ -26,10 +28,12 @@ final class Busca {
 
     Busca(Mochila bolsa,BlockPos origem) {
         this.bolsa=bolsa;
+        ponte=new Ponte(bolsa);
         this.mundo=(ServerLevel)bolsa.corpo.level();
         this.origem=origem;
     }
     void reiniciar() {
+        ponte.limpar();
         bolsa.regioes.dispensarConsulta();
         regioes.clear();
         inicio=melhor=null;
@@ -44,17 +48,19 @@ final class Busca {
     // alcançar um minério atrás de uma parede ou o topo de uma árvore.
     boolean aproximar(BlockPos alvo) {
         var mob=bolsa.corpo;
+        if (ponte.ativa()) return ponte.viajar(alvo);
         double distancia=mob.blockPosition().distSqr(alvo);
         if (distancia<maisPerto) {
             maisPerto=distancia;
             parou=0;
         }
         if (++parou>200 || ++deslocamento>3000) return false;
-        return deslocamento%10!=1 || Caminho.viajar(mob,alvo,1);
+        return deslocamento%10!=1 || ponte.viajar(alvo);
     }
     boolean acabou() { return acabou; }
     String erro() { return erro; }
     String progresso() {
+        if (ponte.ativa()) return ponte.status();
         return inicio==null || acabou ? "" : " • Busca "+indice+"/"+regioes.size()+" chunks";
     }
     private static int distancia(int x, int z, BlockPos centro) {
@@ -98,7 +104,9 @@ final class Busca {
         if (!acabou && indice<regioes.size() && regioes.get(indice).distancia<custo) {
             var pos=regioes.get(indice).pos;
             if (!bolsa.regioes.consultar(mundo,pos)) {
-                if (++espera>400) {
+                // O GameTest avança ticks mais rápido que a geração assíncrona do terreno.
+                if (espera==0) inicioEspera=System.nanoTime();
+                if (++espera>400 && System.nanoTime()-inicioEspera>2_000_000_000L) {
                     erro="A chunk "+pos.x()+" "+pos.z()+" não carregou. Tente continuar.";
                     acabou=true;
                     bolsa.regioes.dispensarConsulta();
