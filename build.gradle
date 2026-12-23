@@ -59,19 +59,30 @@ if (System.getenv('GITHUB_ACTIONS')=='true' && System.getenv('GITHUB_EVENT_NAME'
         doFirst {
             def dir = new File(raiz,'build/mesa')
             dir.mkdirs()
+            def saida = new File(dir,'mesa.log')
             def install = new ProcessBuilder('bash','-ec','''
                 export LC_ALL=C
                 mkdir -p lists/partial packages/partial root
-                opts=(-o "Dir::State::lists=$PWD/lists" -o "Dir::Cache::archives=$PWD/packages" -o "Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources" -o "Dir::Etc::sourceparts=-" -o "Acquire::Languages=none")
-                apt-get "${opts[@]}" -qq update
-                apt-get "${opts[@]}" --download-only -y --no-install-recommends install libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers mesa-utils
-                for p in packages/*.deb; do dpkg-deb -x "$p" root; done
+                . /etc/os-release
+                dpkg-query -W | grep -E 'libglx|mesa|libllvm' || true
+                echo "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu $VERSION_CODENAME main universe" > local.list
+                opts=(-o "Dir::State::lists=$PWD/lists" -o "Dir::Cache::archives=$PWD/packages" -o "Dir::Etc::sourcelist=$PWD/local.list" -o "Dir::Etc::sourceparts=-" -o "Acquire::Languages=none" -o "Dir::Cache::pkgcache=" -o "Dir::Cache::srcpkgcache=")
+                if [ -s /etc/apt/sources.list.d/ubuntu.sources ]; then cp /etc/apt/sources.list.d/ubuntu.sources local.sources; opts+=(-o "Dir::Etc::sourcelist=$PWD/local.sources"); fi
+                apt-get "${opts[@]}" -qq update || true
+                apt-get "${opts[@]}" --download-only -y --no-install-recommends install libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers || true
+                if ! ls packages/*mesa*.deb >/dev/null 2>&1; then
+                    libs=$(apt-cache "${opts[@]}" depends mesa-vulkan-drivers mesa-libgallium | grep -Eo 'libllvm[0-9.]+[a-z0-9]*' | sort -u)
+                    apt-get "${opts[@]}" download mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 mesa-libgallium $libs || true
+                fi
+                for p in packages/*.deb *.deb; do if [ -e "$p" ]; then dpkg-deb -x "$p" root; fi; done
+                if [ -f root/usr/lib/x86_64-linux-gnu/libvulkan_lvp.so ]; then LD_LIBRARY_PATH=$PWD/root/usr/lib/x86_64-linux-gnu ldd root/usr/lib/x86_64-linux-gnu/libvulkan_lvp.so | grep "not found" || true; fi
                 ls root/usr/lib/x86_64-linux-gnu/ || true
-            ''').directory(dir).inheritIO().start()
+            ''').directory(dir).redirectErrorStream(true).redirectOutput(saida).start()
             if (!install.waitFor(75, TimeUnit.SECONDS)) {
                 install.destroyForcibly()
                 throw new GradleException('Tempo de preparo do vídeo excedido')
             }
+            println saida.text.takeRight(4500)
             if (install.exitValue()!=0) throw new GradleException('Falha ao preparar a biblioteca gráfica')
             def libs=new File(dir,'root/usr/lib/x86_64-linux-gnu').absolutePath
             environment 'LD_LIBRARY_PATH',libs+':/usr/lib/x86_64-linux-gnu'
@@ -81,6 +92,8 @@ if (System.getenv('GITHUB_ACTIONS')=='true' && System.getenv('GITHUB_EVENT_NAME'
             if (icd) {
                 icd.text=icd.text.replace('/usr/lib/x86_64-linux-gnu/',libs+'/')
                 environment 'VK_DRIVER_FILES',icd.absolutePath
+            } else if (new File('/opt/google/chrome/vk_swiftshader_icd.json').exists()) {
+                environment 'VK_DRIVER_FILES','/opt/google/chrome/vk_swiftshader_icd.json'
             }
         }
     }
