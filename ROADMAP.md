@@ -14,6 +14,7 @@
 | 3.4 | 0.5.0 • Celular no jogo, coleta distante e carregamento de chunks durante o trabalho | ChatGPT | implementado. Validar no mundo do jogador |
 | 3.5 | 0.5.1 • Não ficar para trás, ignorar troncos altos, salvar a mochila e não soltar totem | Claude | testado no servidor, conferir no jogo |
 | 3.6 | 0.6.0 • Segurança na travessia e pontes com provisões da mochila | ChatGPT | implementado, conferir no mundo do jogador |
+| 3.7 | 0.6.1 • Sair da água, não pausar em água rasa e seguir sem atraso | Claude | testado no servidor, conferir no jogo |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |

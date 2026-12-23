@@ -30,6 +30,8 @@ public final class Bot {
     final Mochila bolsa;
     private final Ponte retorno;
     private float ultimaVida;
+    private int noLiquido;
+    private BlockPos ultimoDestino;
     private boolean seguindo = true, entregando, pausado, menu;
     private int espera, viagem, semAvanco;
     private double maisPerto = Double.MAX_VALUE;
@@ -136,14 +138,21 @@ public final class Bot {
             boolean dano=corpo.getHealth()<ultimaVida;
             ultimaVida=corpo.getHealth();
             boolean liquido=corpo.isInWater() || corpo.isInLava();
+            noLiquido=liquido ? noLiquido+1 : 0;
             if (dano) Caminho.lembrar(corpo);
-            if ((liquido || corpo.isOnFire() || dano) && ocupado() && !pausado) {
-                String risco=corpo.isInLava() ? "lava" : corpo.isInWater() ? "água" :
+            // Água rasa não para a tarefa: ele sai dela e continua. Só pausa se ficar preso.
+            boolean preso=corpo.isInWater() && noLiquido>100;
+            if ((corpo.isInLava() || corpo.isOnFire() || dano || preso) && ocupado() && !pausado) {
+                String risco=corpo.isInLava() ? "lava" : preso ? "água" :
                     corpo.isOnFire() ? "fogo" : "dano recebido";
                 pausar("Perigo • "+risco+". Verifique o caminho.",falar);
             }
             if (liquido && !menu) {
-                Caminho.sairDaAguaOuLava(corpo);
+                if (seguindo || ocupado()) bolsa.regioes.acompanhar((ServerLevel)corpo.level(),corpo.blockPosition());
+                boolean temMargem=Caminho.sairDaAguaOuLava(corpo);
+                // Sem margem por perto, ou demorando demais: volta para o lado do dono em terra.
+                if ((!temMargem || noLiquido>100) && (seguindo || ocupado())
+                        && dono.onGround() && !dono.isInWater()) aparecerPerto(dono);
                 return;
             }
         }
@@ -227,7 +236,12 @@ public final class Bot {
                 && aparecerPerto(dono)) return;
 
         if (--espera <= 0) {
-            Caminho.viajar(corpo, dono.blockPosition(), 2);
+            // Se o dono mudou de lugar, abandona o trecho antigo e recalcula.
+            var destino = dono.blockPosition();
+            if (corpo.onGround() && ultimoDestino != null && ultimoDestino.distSqr(destino) > 9)
+                corpo.getNavigation().stop();
+            if (corpo.getNavigation().isDone()) ultimoDestino = destino.immutable();
+            Caminho.viajar(corpo, destino, 2);
             espera = 10;
         }
     }

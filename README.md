@@ -1,10 +1,10 @@
-# Bot Ajudante 0.6.0
+# Bot Ajudante 0.6.1
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.6.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.6.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -26,7 +26,7 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 
 A construção é automática durante pedidos, busca de madeira e entrega. O bot usa blocos comuns sem personalização que você deixou como provisão. Aceita pedregulho, pedregulho de ardósia, terra, pedra, andesito, granito, diorito, tufo, netherrack e pedra-negra. A carga coletada para entrega fica reservada. A ponte ocupa espaços de ar e conserva os líquidos. A escavação da chunk mantém a escada e as proteções existentes.
 
-O ajudante evita quedas de mais de um degrau, água, lava, magma e outros pisos perigosos. Se perder vida, pegar fogo ou entrar em líquido enquanto trabalha, pausa e avisa o motivo. Na navegação entre pontos, evita o último ponto onde tomou dano durante cerca de um minuto após sair dali. Na água ou lava tenta nadar até uma borda livre próxima. Correntes fortes, fogo e quedas ainda podem matá-lo. Confira a segurança antes de continuar.
+O ajudante evita quedas de mais de um degrau, água, lava, magma e outros pisos perigosos. Se perder vida, pegar fogo, cair na lava ou ficar preso na água enquanto trabalha, pausa e avisa o motivo. Em água rasa, sai e continua a tarefa. Sem margem por perto, volta para o lado do dono quando este está em terra. Na navegação entre pontos, evita o último ponto onde tomou dano durante cerca de um minuto após sair dali. Na água ou lava tenta nadar até uma borda livre próxima. Correntes fortes, fogo e quedas ainda podem matá-lo. Confira a segurança antes de continuar.
 
 ## Busca e trabalho a distância
 

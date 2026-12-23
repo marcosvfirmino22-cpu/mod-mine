@@ -140,7 +140,7 @@ public class PonteTest {
         t.onEachTick(()->{
             b.tick(mob,s->{},s->{});
             if (!mob.isInWater() && mob.onGround() && mob.getBlockY()>inicio.getY()) {
-                t.assertTrue(b.status().contains("água") && b.ocupado() && !mob.isNoGravity(),b.status());
+                t.assertTrue(!b.status().contains("Pausa") && b.ocupado() && !mob.isNoGravity(),"Água rasa pausou a tarefa • "+b.status());
                 System.out.println("MARGEM_OK "+t.getTick());
                 b.remover();
                 t.succeed();

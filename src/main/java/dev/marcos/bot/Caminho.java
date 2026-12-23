@@ -40,7 +40,7 @@ final class Caminho {
 
     // Se uma corrente ou um empurrão vencer a prevenção, nade até uma margem
     // próxima e sem obstáculos. O salto e os danos continuam sendo os do jogo.
-    static void sairDaAguaOuLava(Mob mob) {
+    static boolean sairDaAguaOuLava(Mob mob) {
         var n=(ServerLevel)mob.level();
         mob.getNavigation().stop();
         mob.getJumpControl().jump();
@@ -60,7 +60,9 @@ final class Caminho {
                         || (!mob.isInLava() && n.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA))) break;
             }
         }
-        if (melhor!=null) mob.getMoveControl().setWantedPosition(melhor.getX()+0.5,melhor.getY(),melhor.getZ()+0.5,Bot.PASSO);
+        if (melhor==null) return false;
+        mob.getMoveControl().setWantedPosition(melhor.getX()+0.5,melhor.getY(),melhor.getZ()+0.5,Bot.PASSO);
+        return true;
     }
 
     static boolean livre(ServerLevel n, BlockPos p) {
