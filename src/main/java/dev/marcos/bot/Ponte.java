@@ -126,7 +126,7 @@ final class Ponte {
             if (n>0) { total+=n; if (slot<0) slot=i; }
         }
         int falta=plano.tamanho-feitos-total;
-        if (falta>0) return falha("Ponte • faltam "+falta+" blocos. Coloque pedregulho ou terra na mochila.");
+        if (falta>0) return falha("Ponte • "+(falta==1 ? "falta 1 bloco" : "faltam "+falta+" blocos")+". Coloque pedregulho ou terra na mochila.");
         if (!mob.blockPosition().equals(apoio)) {
             if (!Caminho.andarAte(mob,apoio,0)) return falha("Sem acesso à borda da ponte.");
             return true;

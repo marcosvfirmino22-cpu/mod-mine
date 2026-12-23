@@ -17,6 +17,7 @@ final class Busca {
     private final BlockPos origem;
     private final List<Faixa> regioes=new ArrayList<>();
     private int indice, proximo, espera, raio;
+    private long inicioEspera;
     private BlockPos inicio, melhor;
     private double custo;
     private boolean acabou;
@@ -103,7 +104,9 @@ final class Busca {
         if (!acabou && indice<regioes.size() && regioes.get(indice).distancia<custo) {
             var pos=regioes.get(indice).pos;
             if (!bolsa.regioes.consultar(mundo,pos)) {
-                if (++espera>400) {
+                // O GameTest avança ticks mais rápido que a geração assíncrona do terreno.
+                if (espera==0) inicioEspera=System.nanoTime();
+                if (++espera>400 && System.nanoTime()-inicioEspera>2_000_000_000L) {
                     erro="A chunk "+pos.x()+" "+pos.z()+" não carregou. Tente continuar.";
                     acabou=true;
                     bolsa.regioes.dispensarConsulta();

@@ -53,7 +53,7 @@ public class PonteTest {
             t.assertTrue(!mob.isNoGravity() && mob.getY()>=inicio.getY()-0.01 && mob.getHealth()==vida
                 && !mob.isInLava() && !mob.isInWater(),"Queda ou dano • "+msg);
             if (b.status().contains("Pausa")) {
-                t.assertTrue(curto && !retomou[0] && b.status().contains("faltam 1") && b.bolsa.getItem(2).getCount()==5,msg);
+                t.assertTrue(curto && !retomou[0] && b.status().contains("falta 1 bloco") && b.bolsa.getItem(2).getCount()==5,msg);
                 b.bolsa.setItem(3,new ItemStack(Items.DIRT,1));
                 retomou[0]=b.continuar();
                 return;
@@ -105,5 +105,75 @@ public class PonteTest {
             t.assertTrue(!Caminho.seguro(n,piso.above()),"Ignorou "+perigo);
         }
         t.succeed();
+    }
+
+    @GameTest(maxTicks=120)
+    public void quedaReal(GameTestHelper t) {
+        t.setBlock(3,20,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,3,28,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.iniciar(Pedido.ler(b.bolsa,"FERRO:1"));
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            b.tick(mob,s->{},s->{});
+            if (mob.onGround()) {
+                t.assertTrue(b.status().contains("dano") && mob.getHealth()<vida && !mob.isNoGravity(),
+                    "Queda sem dano ou sem pausa • "+b.status()+" vida "+mob.getHealth());
+                System.out.println("QUEDA_OK "+vida+" -> "+mob.getHealth());
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=180)
+    public void sairDaAgua(GameTestHelper t) {
+        for (int x=1;x<=5;x++) for (int z=1;z<=5;z++) t.setBlock(x,1,z,Blocks.STONE);
+        t.setBlock(3,0,3,Blocks.STONE);
+        t.setBlock(3,1,3,Blocks.WATER);
+        var mob=t.spawn(EntityTypes.EVOKER,3,1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var inicio=mob.blockPosition();
+        b.iniciar(Pedido.ler(b.bolsa,"FERRO:1"));
+        t.onEachTick(()->{
+            b.tick(mob,s->{},s->{});
+            if (!mob.isInWater() && mob.onGround() && mob.getBlockY()>inicio.getY()) {
+                t.assertTrue(b.status().contains("água") && b.ocupado() && !mob.isNoGravity(),b.status());
+                System.out.println("MARGEM_OK "+t.getTick());
+                b.remover();
+                t.succeed();
+            }
+            if(t.getTick()>160) t.assertTrue(false,b.status()+" "+mob.position()+" "+mob.isInWater());
+        });
+    }
+
+    @GameTest(maxTicks=220)
+    public void margemMudou(GameTestHelper t) {
+        int y=20;
+        t.setBlock(1,y,3,Blocks.STONE);
+        t.setBlock(6,y,3,Blocks.STONE);
+        t.setBlock(7,y,3,Blocks.STONE);
+        t.setBlock(7,y+1,3,Blocks.IRON_ORE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.bolsa.setItem(1,new ItemStack(Items.DIRT,10));
+        b.iniciar(Pedido.ler(b.bolsa,"FERRO:1"));
+        var primeiro=mob.blockPosition().east().below();
+        t.onEachTick(()->{
+            b.tick(mob,s->{},s->{});
+            if (b.status().contains("Pausa")) {
+                var salvo=b.salvar();
+                t.assertTrue(b.status().contains("margem") && b.bolsa.getItem(1).getCount()==9
+                    && b.bolsa.ponte(primeiro),b.status());
+                var copia=new Mochila(mob);
+                copia.carregar(salvo);
+                t.assertTrue(copia.ponte(primeiro) && copia.getItem(1).getCount()==9,"Perdeu os blocos da ponte");
+                b.remover();
+                t.succeed();
+            } else if (b.bolsa.getItem(1).getCount()==9) t.setBlock(6,y,3,Blocks.AIR);
+        });
     }
 }

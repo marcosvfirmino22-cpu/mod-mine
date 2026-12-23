@@ -37,7 +37,7 @@ public class MelhoriasTest {
         });
     }
 
-    @GameTest(maxTicks = 1500)
+    @GameTest(maxTicks = 6000)
     public void ignorarTroncoAltoDemais(GameTestHelper t) {
         piso(t);
         for (int y = 1; y <= 12; y++) t.setBlock(4, y, 4, Blocks.OAK_LOG);
