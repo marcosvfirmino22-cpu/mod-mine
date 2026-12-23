@@ -121,7 +121,10 @@ public class BotMod implements ModInitializer {
     }
 
     private static void guardar(ServerPlayer dono, Bot bot) {
-        if (bot.vivo() || bot.corpo().getRemovalReason() == Entity.RemovalReason.UNLOADED_TO_CHUNK) {
+        // Descarte de uma entidade viva não passa pela rotina de morte que solta a armadura.
+        var motivo = bot.corpo().getRemovalReason();
+        if (bot.vivo() || (bot.corpo().getHealth() > 0 && (motivo == Entity.RemovalReason.UNLOADED_TO_CHUNK
+                || motivo == Entity.RemovalReason.UNLOADED_WITH_PLAYER || motivo == Entity.RemovalReason.DISCARDED))) {
             dono.setAttached(DADOS, bot.salvar());
         } else {
             dono.removeAttached(DADOS);
@@ -252,7 +255,8 @@ public class BotMod implements ModInitializer {
                 if (!(hit instanceof BlockHitResult bloco) || hit.getType() != HitResult.Type.BLOCK
                         || Deposito.abrir(bot.bolsa, bloco.getBlockPos()) == null)
                     return Bot.avisar(c, "Olhe para um baú ou barril acessível e use /bot bau.");
-                bot.marcarBau(bloco.getBlockPos());
+                if (!bot.marcarBau(bloco.getBlockPos()))
+                    return Bot.avisar(c, "Escolha um baú totalmente fora da chunk de escavação.");
             }
             case "machado" -> {
                 var mao = p.getMainHandItem();

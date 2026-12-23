@@ -124,4 +124,41 @@ public class RevisaoTest {
             }
         });
     }
+    @GameTest
+    public void retirarParteDaCarga(GameTestHelper t) {
+        var a = bot(t);
+        var p = t.makeMockPlayer(GameType.SURVIVAL);
+        p.snapTo(a.corpo().getX(), a.corpo().getY(), a.corpo().getZ(), 0, 0);
+        a.bolsa.setItem(7, new ItemStack(Items.OAK_LOG, 7));
+        a.bolsa.guardar(new ItemStack(Items.OAK_LOG, 9));
+        var menu = new MenuBot(1, p.getInventory(), p, a.bolsa, () -> {});
+        menu.clicked(7, 0, ContainerInput.PICKUP, p);
+        menu.clicked(11, 0, ContainerInput.PICKUP, p);
+        menu.removed(p);
+        var bau = new SimpleContainer(1);
+        a.bolsa.depositar(bau);
+        t.assertTrue(bau.countItem(Items.OAK_LOG) == 9 && a.bolsa.copia().countItem(Items.OAK_LOG) == 7,
+            "O baú deve receber só os nove troncos da coleta, mesmo após mover uma pilha mista");
+        a.bolsa.guardar(new ItemStack(Items.BIRCH_LOG, 4));
+        var outro = new MenuBot(2, p.getInventory(), p, a.bolsa, () -> {});
+        outro.quickMoveStack(p, 0);
+        outro.removed(p);
+        t.assertTrue(p.getInventory().countItem(Items.BIRCH_LOG) == 4 && !a.bolsa.temCarga(),
+            "A retirada pelo dono deixou itens fantasmas para entrega");
+        t.succeed();
+    }
+
+    @GameTest
+    public void ferramentaRapidaNaoPodeIgnorarNivel(GameTestHelper t) {
+        var a = bot(t);
+        var rapida = new ItemStack(Items.IRON_PICKAXE);
+        rapida.enchant(t.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+            .getOrThrow(Enchantments.EFFICIENCY), 5);
+        a.bolsa.setItem(0, rapida);
+        a.bolsa.setItem(1, new ItemStack(Items.DIAMOND_PICKAXE));
+        Oficina.preparar(a.bolsa, Blocks.OBSIDIAN.defaultBlockState(), true);
+        t.assertTrue(a.corpo().getMainHandItem().is(Items.DIAMOND_PICKAXE),
+            "A picareta rápida não pode quebrar obsidiana");
+        t.succeed();
+    }
 }

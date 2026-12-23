@@ -1,10 +1,10 @@
-# Bot Ajudante 0.3.0
+# Bot Ajudante 0.3.1
 
 Mod para Minecraft Java 26.4.1 com Fabric. O ajudante usa o corpo de um invocador pacífico. Golens de ferro ignoram o ajudante e continuam atacando os invocadores comuns.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.3.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.3.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Primeira coleta
 
