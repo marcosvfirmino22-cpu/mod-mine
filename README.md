@@ -5,7 +5,7 @@
 2. Extraia este zip e abra a pasta que contém o `build.gradle` no IntelliJ.
 3. Em Settings > Build Tools > Gradle, escolha o JDK 25 em "Gradle JVM".
 4. No painel Gradle, rode Tasks > build > build (a primeira vez demora, pois baixa o Minecraft).
-5. O mod fica em `build/libs/bot-mod-0.2.1.jar`.
+5. O mod fica em `build/libs/bot-mod-0.3.0.jar`.
 
 ## Instalar
 1. Instale o Fabric Loader para a 26.4.1.

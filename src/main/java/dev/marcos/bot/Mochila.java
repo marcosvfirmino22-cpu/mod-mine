@@ -1,0 +1,203 @@
+package dev.marcos.bot;
+
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** 27 espaços, 9 atalhos e 5 equipamentos. O equipamento só existe no corpo. */
+final class Mochila extends SimpleContainer {
+    static final int MAO = 27;
+    final Mob corpo;
+    private final int[] carga = new int[36];
+    private final ItemStack[] marca = new ItemStack[36];
+
+    Mochila(Mob corpo) { super(41); this.corpo = corpo; }
+
+    static EquipmentSlot equipamento(int i) {
+        return switch (i) {
+            case MAO -> EquipmentSlot.MAINHAND;
+            case 36 -> EquipmentSlot.HEAD;
+            case 37 -> EquipmentSlot.CHEST;
+            case 38 -> EquipmentSlot.LEGS;
+            case 39 -> EquipmentSlot.FEET;
+            case 40 -> EquipmentSlot.OFFHAND;
+            default -> null;
+        };
+    }
+
+    @Override public ItemStack getItem(int i) {
+        var e = equipamento(i);
+        return e == null ? super.getItem(i) : corpo.getItemBySlot(e);
+    }
+
+    @Override public void setItem(int i, ItemStack item) {
+        var e = equipamento(i);
+        if (e == null) super.setItem(i, item);
+        else {
+            corpo.setItemSlot(e, item);
+            corpo.setGuaranteedDrop(e);
+            setChanged();
+        }
+        if (i < 36) normalizar(i);
+    }
+
+    @Override public ItemStack removeItem(int i, int n) {
+        var s = getItem(i);
+        var retirado = s.split(n);
+        setItem(i, s.isEmpty() ? ItemStack.EMPTY : s);
+        return retirado;
+    }
+
+    @Override public ItemStack removeItemNoUpdate(int i) {
+        ItemStack s = getItem(i);
+        setItem(i, ItemStack.EMPTY);
+        return s;
+    }
+
+    private int normalizar(int i) {
+        var s = getItem(i);
+        if (s.isEmpty() || marca[i] == null || !ItemStack.isSameItemSameComponents(marca[i], s)) carga[i] = 0;
+        return carga[i] = Math.min(carga[i], s.getCount());
+    }
+
+    private void marcar(int i, int n) {
+        carga[i] = n;
+        marca[i] = n > 0 ? getItem(i).copyWithCount(1) : null;
+    }
+
+    private void trocar(int a, int b) {
+        if (a == b) return;
+        var x = getItem(a);
+        var y = getItem(b);
+        int cx = normalizar(a), cy = normalizar(b);
+        setItem(a, y);
+        setItem(b, x);
+        marcar(a, cy);
+        marcar(b, cx);
+    }
+
+    boolean equipar(Predicate<ItemStack> aceita, BlockState bloco) {
+        int melhor = -1;
+        float velocidade = -1;
+        for (int i = 0; i < 36; i++) {
+            var s = getItem(i);
+            if (s.isEmpty() || !aceita.test(s) || (bloco.requiresCorrectToolForDrops() && !s.isCorrectToolForDrops(bloco))) continue;
+            float valor = s.getDestroySpeed(bloco);
+            if (valor > velocidade || (valor == velocidade && i == MAO)) {
+                melhor = i;
+                velocidade = valor;
+            }
+        }
+        if (melhor >= 0) trocar(melhor, MAO);
+        return melhor >= 0;
+    }
+
+    boolean temCarga() {
+        for (int i = 0; i < 36; i++) if (normalizar(i) > 0) return true;
+        return false;
+    }
+
+    int ocupados() {
+        int n = 0;
+        for (int i = 0; i < 36; i++) if (!getItem(i).isEmpty()) n++;
+        return n;
+    }
+
+    SimpleContainer copia() {
+        var sim = new SimpleContainer(36);
+        for (int i = 0; i < 36; i++) sim.setItem(i, getItem(i).copy());
+        return sim;
+    }
+
+    boolean cabe(List<ItemStack> itens) {
+        var sim = copia();
+        for (var item : itens) if (!sim.addItem(item.copy()).isEmpty()) return false;
+        return true;
+    }
+
+    void guardar(ItemStack novo) {
+        int falta = novo.getCount();
+        for (int fase = 0; fase < 2; fase++) {
+            for (int i = 0; i < 36 && falta > 0; i++) {
+                var s = getItem(i);
+                if (fase == 0 ? !ItemStack.isSameItemSameComponents(s, novo) : !s.isEmpty()) continue;
+                int n = Math.min(falta, novo.getMaxStackSize() - s.getCount());
+                if (n <= 0) continue;
+                int anterior = normalizar(i);
+                setItem(i, novo.copyWithCount(s.getCount() + n));
+                marcar(i, anterior + n);
+                falta -= n;
+            }
+        }
+        if (falta != 0) throw new IllegalStateException("Faltou reservar espaço para a coleta");
+    }
+
+    void entregar(Consumer<ItemStack> destino) {
+        for (int i = 0; i < 36; i++) {
+            int n = normalizar(i);
+            if (n == 0) continue;
+            marcar(i, 0);
+            destino.accept(removeItem(i, n));
+        }
+    }
+
+    /** Retira da mochila somente a quantidade que entrou de fato no baú. */
+    boolean depositar(Container bau) {
+        for (int i = 0; i < 36; i++) {
+            int n = normalizar(i);
+            if (n == 0) continue;
+            var item = getItem(i);
+            for (int fase = 0; fase < 2; fase++) {
+                for (int j = 0; j < bau.getContainerSize() && n > 0; j++) {
+                    var s = bau.getItem(j);
+                    if (!bau.canPlaceItem(j, item)) continue;
+                    if (fase == 0 ? !ItemStack.isSameItemSameComponents(item, s) : !s.isEmpty()) continue;
+                    int inserir = Math.min(n, Math.min(item.getMaxStackSize(), bau.getMaxStackSize()) - s.getCount());
+                    if (inserir <= 0) continue;
+                    bau.setItem(j, item.copyWithCount(s.getCount() + inserir));
+                    n -= inserir;
+                    marcar(i, n);
+                    removeItem(i, inserir);
+                    bau.setChanged();
+                }
+            }
+        }
+        return !temCarga();
+    }
+
+    void devolver(Consumer<ItemStack> destino) {
+        for (int i = 0; i < 41; i++) {
+            // Na morte, o jogo já solta os equipamentos garantidos.
+            if (!corpo.isAlive() && equipamento(i) != null) continue;
+            if (!getItem(i).isEmpty()) destino.accept(removeItemNoUpdate(i));
+        }
+    }
+
+    void salvar(CompoundTag nbt) {
+        var ops = corpo.level().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        for (int i = 0; i < 41; i++) {
+            if (!getItem(i).isEmpty()) {
+                nbt.put("item" + i, ItemStack.CODEC.encodeStart(ops, getItem(i)).getOrThrow());
+                if (i < 36 && normalizar(i) > 0) nbt.putInt("lote" + i, carga[i]);
+            }
+        }
+    }
+
+    void carregar(CompoundTag nbt) {
+        var ops = corpo.level().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        for (int i = 0; i < 41; i++) {
+            var dado = nbt.get("item" + i);
+            if (dado == null) continue;
+            setItem(i, ItemStack.CODEC.parse(ops, dado).getOrThrow());
+            if (i < 36) marcar(i, Math.max(0, Math.min(getItem(i).getCount(), nbt.getIntOr("lote" + i, 0))));
+        }
+    }
+}
