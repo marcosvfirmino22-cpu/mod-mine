@@ -111,9 +111,9 @@ final class CortarMadeira implements Trabalho {
     @Override public void cancelar() { quebra.limpar(); corpo.getNavigation().stop(); busca.reiniciar(); }
     @Override public void retomar() { busca.reiniciar(); alvo=null; ignorados.clear(); desistencias=0; }
 
-    /** Do chão, o bot só alcança troncos até uns seis blocos acima do apoio. */
+    /** Do chão, o bot só alcança troncos até uns cinco blocos acima dos pés. */
     private static boolean alcancavel(ServerLevel mundo, BlockPos tronco) {
-        for (int d = 1; d <= 7; d++) {
+        for (int d = 1; d <= 6; d++) {
             BlockPos abaixo = tronco.below(d);
             BlockState bloco = mundo.getBlockState(abaixo);
             if (!bloco.is(net.minecraft.tags.BlockTags.LOGS) && !(bloco.getBlock() instanceof LeavesBlock)

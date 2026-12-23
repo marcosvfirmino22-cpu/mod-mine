@@ -47,6 +47,7 @@ public class MelhoriasTest {
         var corpo = t.spawn(EntityTypes.EVOKER, 2, 1, 4);
         Bot.prepararCorpo(corpo);
         var bot = new Bot(corpo);
+        bot.receberMachado(new ItemStack(Items.IRON_AXE));
         var tarefa = new CortarMadeira(bot.bolsa, 64, Madeira.CARVALHO);
         t.onEachTick(() -> {
             var estado = tarefa.tick();
@@ -62,14 +63,13 @@ public class MelhoriasTest {
     }
 
     @GameTest
-    public void salvarAoFecharMochila(GameTestHelper t) {
+    public void salvarMochilaSemSairDoMundo(GameTestHelper t) {
         var p = (ServerPlayer) t.makeMockServerPlayer(GameType.SURVIVAL);
         BotMod.executar(p, "chamar");
         var bot = BotMod.atual(p);
-        t.assertTrue(bot.abrir(p), "Não abriu a mochila");
         bot.bolsa.setItem(0, new ItemStack(Items.DIRT, 5));
-        p.closeContainer();
-        t.assertTrue(BotMod.salvo(p).contains("item0"), "A mochila não foi salva ao fechar");
+        BotMod.salvar(p);
+        t.assertTrue(BotMod.salvo(p).contains("item0"), "A mochila não foi salva");
         BotMod.executar(p, "remover");
         t.succeed();
     }

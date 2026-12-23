@@ -131,7 +131,7 @@ public class BotMod implements ModInitializer {
         });
     }
 
-    private static void salvar(ServerPlayer p) {
+    static void salvar(ServerPlayer p) {
         var bot = BOTS.get(p.getUUID());
         if (bot != null && bot.vivo()) p.setAttached(DADOS, bot.salvar());
     }

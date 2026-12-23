@@ -39,7 +39,7 @@ Fique no mesmo mundo e dimensão, vivo, fora do modo espectador e com o jogo sem
 
 Use apenas em uma rede confiável. O HTTP local não cifra o tráfego. Não abra o mundo para LAN e não encaminhe portas do roteador para usar o painel. Se o Windows pedir permissão de rede, limite-a à rede privada. Em Wi-Fi de convidados, o isolamento entre aparelhos pode bloquear a comunicação. Um servidor dedicado não abre o painel.
 
-Sem tarefa, o ajudante volta para você: vai a pé e, se ficar a mais de 32 blocos ou parar de avançar, aparece ao seu lado quando você estiver no chão. Com `/bot parar` ou esperando no baú ele fica onde está. Troncos a mais de uns seis blocos do chão são ignorados.
+Sem tarefa, o ajudante volta para você: vai a pé e, se ficar a mais de 32 blocos ou parar de avançar, aparece ao seu lado quando você estiver no chão. Com `/bot parar` ou esperando no baú ele fica onde está. Troncos a mais de uns cinco blocos do chão são ignorados.
 
 ## Lista de coleta
 
