@@ -42,6 +42,7 @@ public class BotMod implements ModInitializer {
 
     @Override public void onInitialize() {
         Regioes.registrar();
+        Celular.registrar();
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> {
             var quantidade = Commands.argument("quantidade", IntegerArgument.integer(1, 4096))
                 .executes(c -> madeira(c, Madeira.QUALQUER));
@@ -56,6 +57,9 @@ public class BotMod implements ModInitializer {
                 oficina.then(ferramenta);
             }
             dispatcher.register(Commands.literal("bot")
+                .then(Commands.literal("celular").executes(c->Bot.avisar(c,Celular.entregar(c.getSource().getPlayerOrException()))))
+                .then(Commands.literal("raio").then(Commands.argument("blocos",IntegerArgument.integer(32,128))
+                    .executes(c->acao(c,"raio "+IntegerArgument.getInteger(c,"blocos")))))
                 .then(Commands.literal("painel").executes(c -> painel.abrir(c.getSource().getPlayerOrException(), 0))
                     .then(Commands.literal("fechar").executes(c -> painel.fechar(c.getSource().getPlayerOrException())))
                     .then(Commands.argument("rede", IntegerArgument.integer(1,32))
@@ -316,8 +320,8 @@ public class BotMod implements ModInitializer {
                     return "Escolha um baú totalmente fora da chunk de escavação.";
             }
             case "machado" -> {
-                var mao = p.getMainHandItem();
-                if (!Bot.ehMachado(mao)) return "Segure um machado e use /bot machado.";
+                var mao = p.getMainHandItem().is(Celular.ITEM) ? p.getOffhandItem() : p.getMainHandItem();
+                if (!Bot.ehMachado(mao)) return "Segure o machado na mão livre ou use /bot machado com ele na mão principal.";
                 var antigo = bot.receberMachado(mao);
                 mao.setCount(0);
                 if (!antigo.isEmpty()) dar(p, antigo);
