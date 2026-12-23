@@ -49,6 +49,9 @@ public class MelhoriasTest {
         var bot = new Bot(corpo);
         bot.receberMachado(new ItemStack(Items.IRON_AXE));
         var tarefa = new CortarMadeira(bot.bolsa, 64, Madeira.CARVALHO);
+        t.runAfterDelay(590, () -> t.assertTrue(false, "DIAG juntados=" + tarefa.juntados() + " " + tarefa.descricao()
+            + " bloqueio=" + tarefa.bloqueio() + " pos=" + corpo.position().subtract(net.minecraft.world.phys.Vec3.atLowerCornerOf(t.absolutePos(BlockPos.ZERO)))
+            + " chao=" + corpo.onGround()));
         t.onEachTick(() -> {
             var estado = tarefa.tick();
             t.assertTrue(estado != Trabalho.Estado.PAUSADO, "Ficou insistindo no tronco alto");
