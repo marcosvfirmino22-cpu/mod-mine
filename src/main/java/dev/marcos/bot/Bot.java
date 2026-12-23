@@ -181,7 +181,7 @@ public final class Bot {
 
     String status() {
         return (pausado ? "Pausa • " + motivo + " " : "") + (entregando ? "Entregando. " : "")
-            + (tarefa != null ? tarefa.descricao() : seguindo ? "Seguindo" : "Aguardando")
+            + (tarefa != null ? tarefa.descricao() : entregando ? "" : seguindo ? "Seguindo" : "Aguardando")
             + " • Mochila " + bolsa.ocupados() + "/36 • " + (bau == null ? "Entrega ao dono" : "Baú " + bau.toShortString());
     }
 

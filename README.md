@@ -30,7 +30,7 @@ O comando aceita de 1 a 4096 troncos. Use Tab para completar a espécie. Os nome
 
 1. Entre na chunk e use `/bot chunk selecionar`, ou use `/bot chunk selecionar -2 3` com as coordenadas **da chunk** X e Z. Uma chunk mede 16 × 16 blocos. Nesse exemplo, o intervalo é de X −32 a −17 e de Z 48 a 63.
 2. Confira os limites na mensagem, saia da área e fique perto. Só selecionar não altera blocos.
-3. Use `/bot chunk iniciar 60` para escavar da superfície até Y 60, inclusive. **Sem o número, `/bot chunk iniciar` vai até o limite inferior do mundo.** Blocos inquebráveis ficam no lugar.
+3. Use `/bot chunk iniciar 60` para escavar da superfície até Y 60, inclusive. **Sem o número, `/bot chunk iniciar` vai até o limite inferior do mundo.** A escavação de cada coluna termina no primeiro bloco inquebrável, como a rocha matriz.
 4. Confira `/bot status`. O bot precisa que a região continue carregada. Ele trabalha uma camada por vez, respeita o alcance de 4,5 blocos e a durabilidade. Dentro do poço o invocador pode se suspender para alcançar a camada seguinte e sair pela borda. Fora da escavação ele caminha no ritmo de Sobrevivência.
 
 O bot interrompe a escavação se encontrar líquidos, recipientes ou outros blocos com dados próprios, bloqueios de acesso, falta de ferramenta obrigatória ou de saída segura. Resolva a causa indicada antes de usar `/bot continuar`. Ele não drena água ou lava. Mantenha jogadores e animais longe da área.

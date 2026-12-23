@@ -43,7 +43,7 @@ public class BotMod implements ModInitializer {
             var quantidade = Commands.argument("quantidade", IntegerArgument.integer(1, 4096))
                 .executes(c -> madeira(c, Madeira.QUALQUER));
             for (Madeira tipo : Madeira.values()) quantidade.then(Commands.literal(tipo.nome).executes(c -> madeira(c, tipo)));
-            for (String nome : new String[]{"abeto", "pinus", "manguezal", "tropical", "carvalho_claro"})
+            for (String nome : new String[]{"abeto", "pinus", "manguezal", "tropical", "carvalho_claro", "acácia", "bétula", "carvalho_pálido"})
                 quantidade.then(Commands.literal(nome).executes(c -> madeira(c, Madeira.ler(nome))));
             var oficina = Commands.literal("fabricar");
             for (var tipo : Oficina.Tipo.values()) {

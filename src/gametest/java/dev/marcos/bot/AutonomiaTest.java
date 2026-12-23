@@ -247,4 +247,58 @@ public class AutonomiaTest {
         t.assertTrue(BotMod.atual(p) == null && p.getInventory().countItem(Items.STONE_AXE) == 1, "Erro de devolução");
         t.succeed();
     }
+    @GameTest(maxTicks = 10000)
+    public void camadaCompletaEFundoIrregular(GameTestHelper t) {
+        // As outras ilhas artificiais do lote já foram removidas quando esta camada é montada.
+        t.runAfterDelay(300, () -> {
+            var mundo = t.getLevel();
+            var b = bot(t);
+            var mob = b.corpo();
+            int y = mundo.getMaxY()-24;
+            var canto = Escavar.canto(mob.getBlockX() >> 4, mob.getBlockZ() >> 4);
+            var inicio = canto.offset(0, y, 0);
+            var borda = inicio.west();
+            var rocha = inicio.below();
+            var protegido = rocha.below();
+            var profundo = protegido.east();
+            mundo.setBlockAndUpdate(borda, Blocks.STONE.defaultBlockState());
+            mundo.setBlockAndUpdate(rocha, Blocks.BEDROCK.defaultBlockState());
+            mundo.setBlockAndUpdate(protegido, Blocks.STONE.defaultBlockState());
+            mundo.setBlockAndUpdate(profundo, Blocks.DIRT.defaultBlockState());
+            mundo.setBlockAndUpdate(profundo.east(2), Blocks.DIRT.defaultBlockState());
+            for (int i = 0; i < 256; i++) mundo.setBlockAndUpdate(inicio.offset(i&15, 0, i>>4), Blocks.DIRT.defaultBlockState());
+            mob.snapTo(borda.getX()+0.5, y+1, borda.getZ()+0.5, 0, 0);
+            b.bolsa.setItem(14, new ItemStack(Items.DIAMOND_SHOVEL));
+            var tarefa = new Escavar(b.bolsa, canto, y-2);
+            t.onEachTick(() -> {
+                var estado = tarefa.tick();
+                t.assertTrue(estado != Trabalho.Estado.PAUSADO, tarefa.descricao() + " " + tarefa.bloqueio() + " " + mob.position());
+                if (estado == Trabalho.Estado.TERMINOU) {
+                    for (int i = 0; i < 256; i++) t.assertTrue(mundo.getBlockState(inicio.offset(i&15,0,i>>4)).isAir(), "Sobrou bloco " + i);
+                    t.assertTrue(mundo.getBlockState(borda).is(Blocks.STONE) && mundo.getBlockState(rocha).is(Blocks.BEDROCK)
+                        && mundo.getBlockState(protegido).is(Blocks.STONE), "Saiu da área ou atravessou rocha matriz");
+                    t.assertTrue(b.bolsa.copia().countItem(Items.DIRT) == 258 && mob.getMainHandItem().getDamageValue() == 258,
+                        "Contagem ou desgaste incorreto");
+                    System.out.println("CAMADA_OK 256 blocos + 2 abaixo, 258 drops, borda e rocha matriz preservadas, tick " + t.getTick());
+                    mob.discard();
+                    mundo.removeBlock(borda, false);
+                    mundo.removeBlock(rocha, false);
+                    mundo.removeBlock(protegido, false);
+                    t.succeed();
+                }
+            });
+        });
+    }
+
+    @GameTest
+    public void liquidoInterrompeSemQuebrar(GameTestHelper t) {
+        var b = bot(t);
+        var mundo = t.getLevel();
+        var p = b.corpo().blockPosition().atY(mundo.getMaxY()-1);
+        mundo.setBlockAndUpdate(p, Blocks.WATER.defaultBlockState());
+        var tarefa = new Escavar(b.bolsa, Escavar.canto(p.getX()>>4,p.getZ()>>4), p.getY());
+        t.assertTrue(tarefa.tick() == Trabalho.Estado.PAUSADO && mundo.getBlockState(p).is(Blocks.WATER), "Não parou diante da água");
+        mundo.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+        t.succeed();
+    }
 }

@@ -1,5 +1,6 @@
 package dev.marcos.bot;
 
+import java.util.BitSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -18,6 +19,8 @@ final class Escavar implements Trabalho {
     private final Quebra quebra;
     private int y, quebrados, passos;
     private BlockPos alvo;
+    private final BitSet fechadas = new BitSet(256);
+    private int alturaLivre = Integer.MIN_VALUE;
     private String motivo;
     private Estado voltando;
     private Vec3 saida;
@@ -53,11 +56,15 @@ final class Escavar implements Trabalho {
         n.putInt("fundo", fundo);
         n.putInt("camada", y);
         n.putInt("blocos", quebrados);
+        n.putLongArray("fechadas", fechadas.toLongArray());
+        n.putInt("alturaLivre", alturaLivre);
     }
     static Escavar restaurar(Mochila b, CompoundTag n) {
         var t = new Escavar(b, BlockPos.of(n.getLongOr("chunk", 0)), n.getIntOr("fundo", 0));
         t.y = n.getIntOr("camada", t.y);
         t.quebrados = n.getIntOr("blocos", 0);
+        n.getLongArray("fechadas").ifPresent(dados -> t.fechadas.or(BitSet.valueOf(dados)));
+        t.alturaLivre = n.getIntOr("alturaLivre", Integer.MIN_VALUE);
         return t;
     }
 
@@ -111,7 +118,7 @@ final class Escavar implements Trabalho {
                     }
                     return false;
                 }
-                entrada = new Vec3(x+0.5, Math.max(corpo.getY(), Math.max(y + 1.0, altura(x, z))), z+0.5);
+                entrada = new Vec3(x+0.5, Math.max(corpo.getY(), Math.max(alturaLivre, Math.max(y + 1.0, altura(x, z)))), z+0.5);
             }
             if (corpo.getY() < entrada.y - 0.12) {
                 mover(new Vec3(corpo.getX(), entrada.y, corpo.getZ()));
@@ -121,12 +128,14 @@ final class Escavar implements Trabalho {
             if (!mover(entrada)) return false;
             sobreArea = true;
         }
-        double h = y + 1.0;
+        // No fundo irregular, passe por cima da rocha matriz antes de descer na próxima coluna.
+        boolean alinhado = Math.abs(corpo.getX()-alvo.getX()-0.5) <= 0.12 && Math.abs(corpo.getZ()-alvo.getZ()-0.5) <= 0.12;
+        double h = alinhado ? y + 1.0 : Math.max(y + 1.0, alturaLivre);
         if (Math.abs(corpo.getY() - h) > 0.12) {
             mover(new Vec3(corpo.getX(), h, corpo.getZ()));
             return false;
         }
-        return mover(new Vec3(alvo.getX()+0.5, h, alvo.getZ()+0.5));
+        return mover(new Vec3(alvo.getX()+0.5, h, alvo.getZ()+0.5)) && h == y + 1.0;
     }
 
     private Vec3 bordaSegura() {
@@ -156,7 +165,7 @@ final class Escavar implements Trabalho {
             if (saida == null) return pausa("Não encontrei uma borda segura para sair.");
             passos = 0;
         }
-        double rota = Math.max(y + 2.0, saida.y + 0.5);
+        double rota = Math.max(alturaLivre, Math.max(y + 2.0, saida.y + 0.5));
         if (descendo) {
             if (mover(saida)) {
                 corpo.setNoGravity(false);
@@ -177,12 +186,17 @@ final class Escavar implements Trabalho {
             for (int camada = 0; camada < 4 && y >= fundo; camada++) {
                 double melhor = Double.MAX_VALUE;
                 for (int i = 0; i < 256; i++) {
+                    if (fechadas.get(i)) continue;
                     BlockPos p = canto.offset(i & 15, y, i >> 4);
                     var b = mundo.getBlockState(p);
                     if (b.isAir()) continue;
                     if (!b.getFluidState().isEmpty() || b.hasBlockEntity())
                         return pausa("Remova o líquido ou bloco especial em " + p.toShortString() + ".");
-                    if (b.getDestroySpeed(mundo, p) < 0) continue;
+                    if (b.getDestroySpeed(mundo, p) < 0) {
+                        fechadas.set(i);
+                        alturaLivre = Math.max(alturaLivre, y+1);
+                        continue;
+                    }
                     double d = corpo.position().distanceToSqr(Vec3.atCenterOf(p));
                     if (d < melhor) { melhor = d; alvo = p; }
                 }
