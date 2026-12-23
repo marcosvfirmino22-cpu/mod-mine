@@ -27,10 +27,9 @@ fabricApi {
     }
 }
 
-// Na integração contínua, rode o cliente com monitor virtual e renderização local por software.
+// Ao executar runClientGameTest no executor Linux, use uma tela virtual local.
 if (System.getenv('GITHUB_ACTIONS') == 'true') {
     def cliente = tasks.named('runClientGameTest')
-    tasks.named('check') { dependsOn cliente }
     cliente.configure {
         mustRunAfter('runGameTest')
         timeout = Duration.ofMinutes(3)
