@@ -60,9 +60,9 @@ final class Pedido implements Trabalho {
     private final Mochila bolsa;
     private final Quebra quebra;
     private final BlockPos origem;
+    private final Busca busca;
     private CortarMadeira corte;
     private BlockPos alvo;
-    private int tentativas;
     private String motivo="";
     private final Set<BlockPos> ignorados = new HashSet<>();
 
@@ -75,6 +75,7 @@ final class Pedido implements Trabalho {
             throw new IllegalArgumentException("Escolha de 1 a 10 itens diferentes.");
         this.bolsa=bolsa;
         this.origem=origem;
+        busca=new Busca(bolsa,origem);
         linhas=List.copyOf(itens);
         quebra=new Quebra(bolsa);
     }
@@ -96,17 +97,18 @@ final class Pedido implements Trabalho {
     public String descricao() {
         var l=atual();
         return l==null ? "Lista coletada" : "Pedido " + (linhas.indexOf(l)+1) + "/" + linhas.size()
-            + " • " + l.recurso.nome + " " + l.coletado + "/" + l.quantidade;
+            + " • " + l.recurso.nome + " " + l.coletado + "/" + l.quantidade + (corte==null?busca.progresso():corte.progresso());
     }
     public String bloqueio() { return motivo; }
     public void cancelar() {
         quebra.limpar();
+        busca.reiniciar();
         if (corte!=null) corte.cancelar();
         bolsa.corpo.getNavigation().stop();
     }
     public void retomar() {
         cancelar();
-        corte=null; alvo=null; tentativas=0; ignorados.clear();
+        corte=null; alvo=null; ignorados.clear();
     }
     private Estado pausa(String texto) {
         motivo=texto;
@@ -124,20 +126,9 @@ final class Pedido implements Trabalho {
         return n.getFluidState(p).isEmpty();
     }
     private BlockPos buscar(ServerLevel n, Recurso r) {
-        var de=bolsa.corpo.blockPosition();
-        BlockPos melhor=null;
-        double custo=Double.MAX_VALUE;
-        // Só depósitos expostos. Não cava um túnel às cegas para atingir um minério.
-        for (var p:BlockPos.betweenClosed(origem.offset(-12,-3,-12),origem.offset(12,5,12))) {
-            double d=p.distSqr(de);
-            if (d>=custo || ignorados.contains(p) || !n.isLoaded(p) || !r.blocos.contains(n.getBlockState(p).getBlock())) continue;
-            if (seguro(n,p) && (Caminho.livre(n,p.above()) || Caminho.livre(n,p.north()) || Caminho.livre(n,p.south())
-                    || Caminho.livre(n,p.east()) || Caminho.livre(n,p.west()))) {
-                melhor=p.immutable();
-                custo=d;
-            }
-        }
-        return melhor;
+        return busca.avancar(p-> !ignorados.contains(p) && r.blocos.contains(n.getBlockState(p).getBlock())
+            && (Caminho.livre(n,p.above()) || Caminho.livre(n,p.north()) || Caminho.livre(n,p.south())
+                || Caminho.livre(n,p.east()) || Caminho.livre(n,p.west())) && seguro(n,p));
     }
 
     public Estado tick() {
@@ -157,24 +148,35 @@ final class Pedido implements Trabalho {
         if (quebra.esperar()) return Estado.TRABALHANDO;
         var m=bolsa.corpo;
         var n=(ServerLevel)m.level();
-        if (!m.onGround()) {
-            quebra.limpar();
-            return ++tentativas>100 ? pausa("Sem apoio para coletar " + r.nome + ".") : Estado.TRABALHANDO;
-        }
-        if (alvo==null || !seguro(n,alvo) || !r.blocos.contains(n.getBlockState(alvo).getBlock())) {
+        if (alvo==null) {
             quebra.limpar();
             alvo=buscar(n,r);
-            tentativas=0;
-            if (alvo==null) return pausa("Sem " + r.nome + " exposto e acessível a até 12 blocos da origem.");
+            if (busca.erro()!=null) return pausa(busca.erro());
+            if (alvo==null) return !busca.acabou()?Estado.TRABALHANDO:
+                pausa(ignorados.isEmpty() ? "Sem "+r.nome+" exposto e seguro em "+bolsa.raio+" blocos da origem."
+                    : "Sem caminho seguro até "+r.nome+".");
+            busca.reiniciar();
         }
-        var mira=Quebra.pontoDeCorte(n,m,alvo);
-        if (mira==null) {
+        boolean carregado=n.isLoaded(alvo);
+        if (carregado && !r.blocos.contains(n.getBlockState(alvo).getBlock())) {
+            quebra.limpar(); alvo=null;
+            return Estado.TRABALHANDO;
+        }
+        var mira=carregado ? Quebra.pontoDeCorte(n,m,alvo) : null;
+        if (mira==null || !m.onGround()) {
             quebra.limpar();
-            if (++tentativas>180 || (tentativas%20==1 && !Caminho.andarAte(m,alvo,1))) {
+            if (!busca.aproximar(alvo)) {
                 ignorados.add(alvo);
                 alvo=null;
+                m.getNavigation().stop();
                 if (ignorados.size()>=16) return pausa("Sem caminho seguro até " + r.nome + ".");
             }
+            return Estado.TRABALHANDO;
+        }
+        if (!seguro(n,alvo)) {
+            quebra.limpar();
+            ignorados.add(alvo);
+            alvo=null;
             return Estado.TRABALHANDO;
         }
         switch (quebra.cortar(alvo,mira,false)) {

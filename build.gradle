@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
@@ -21,6 +23,12 @@ fabricApi {
         createSourceSet = true
         modId = "botmod-testes"
         enableGameTests = true
-        enableClientGameTests = false
+        enableClientGameTests = true
     }
+}
+
+// O teste da interface requer um cliente com saída de vídeo disponível.
+tasks.named('runClientGameTest') {
+    mustRunAfter('runGameTest')
+    timeout = Duration.ofMinutes(3)
 }

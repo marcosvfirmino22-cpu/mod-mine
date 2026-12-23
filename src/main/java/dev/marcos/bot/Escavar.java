@@ -23,7 +23,7 @@ final class Escavar implements Trabalho {
     private Estado voltando;
     private Caminho rota;
     private boolean entrou;
-    private int navegando, semApoio;
+    private int navegando, semApoio, esperaChunk;
     private int melhorAltura = Integer.MIN_VALUE;
 
     static BlockPos canto(int cx, int cz) { return new BlockPos(cx * 16, 0, cz * 16); }
@@ -81,7 +81,7 @@ final class Escavar implements Trabalho {
     }
     public void retomar() {
         cancelar();
-        passos = semApoio = 0;
+        passos = semApoio = esperaChunk = 0;
         alvo = null;
         voltando = null;
         entrou = false;
@@ -190,9 +190,15 @@ final class Escavar implements Trabalho {
     }
 
     public Estado tick() {
-        if (!mundo.isLoaded(canto)) return pausa("A chunk saiu da área carregada. Aproxime-se.");
+        // Após descarregar longe, a área pode ter saído da janela do corpo.
+        // Leia só depois que a chunk e as bordas estiverem prontas.
+        if (!bolsa.regioes.consultar(mundo,new net.minecraft.world.level.ChunkPos(canto.getX()>>4,canto.getZ()>>4))) {
+            if (++esperaChunk>400) return pausa("Não consegui carregar a área da escavação.");
+            return Estado.TRABALHANDO;
+        }
+        esperaChunk=0;
         var de = corpo.blockPosition();
-        if (passos > 800) return pausa("Caminho bloqueado. Confira os degraus e a entrada.");
+        if (passos > (entrou?800:3600)) return pausa("Caminho bloqueado. Confira os degraus e a entrada.");
         if (quebra.esperar()) return Estado.TRABALHANDO;
         if (navegando > 0 && !corpo.getNavigation().isDone() && --navegando > 0) {
             passos++;
@@ -241,7 +247,7 @@ final class Escavar implements Trabalho {
             opcoes.removeIf(this::degrau);
             if (opcoes.isEmpty()) { y--; return Estado.TRABALHANDO; }
             if (!entrou && !contem(canto,de) && !de.equals(rota.saida)) {
-                if (!Caminho.andarAte(corpo,rota.saida,0)) return pausa("Sem caminho seguro até " + rota.saida.toShortString() + ".");
+                if (!Caminho.viajar(corpo,rota.saida,0)) return pausa("Sem caminho seguro até " + rota.saida.toShortString() + ".");
                 navegando = 45;
                 passos++;
                 return Estado.TRABALHANDO;
