@@ -17,8 +17,8 @@ public class PonteTest {
     @GameTest(maxTicks=800) public void prefereDesvio(GameTestHelper t) { atravessar(t,Blocks.AIR,false,true); }
 
     private static void atravessar(GameTestHelper t,Block fluido,boolean curto,boolean desvio) {
-        // Estrutura de teste de 8x8. O minério está a seis blocos, a sete de altura do chão.
-        int y=7;
+        // Estrutura de teste de 8x8. O minério está a seis blocos, acima da barreira da sala.
+        int y=20;
         for (int x=0;x<8;x++) {
             if (x<=1 || x>=6) t.setBlock(x,y,3,Blocks.STONE);
             else if (fluido!=Blocks.AIR) {
@@ -49,7 +49,7 @@ public class PonteTest {
         var dono=t.spawn(EntityTypes.ARMOR_STAND,0,y+1,4);
         t.onEachTick(()->{
             b.tick(dono,s->{},s->{});
-            String msg=b.status()+" em "+mob.blockPosition()+" tempo "+t.getTick();
+            String msg="Saldos "+b.bolsa.getItem(2).getCount()+" "+b.bolsa.getItem(3).getCount()+" • "+b.status()+" em "+mob.blockPosition()+" tempo "+t.getTick();
             t.assertTrue(!mob.isNoGravity() && mob.getY()>=inicio.getY()-0.01 && mob.getHealth()==vida
                 && !mob.isInLava() && !mob.isInWater(),"Queda ou dano • "+msg);
             if (b.status().contains("Pausa")) {
@@ -74,5 +74,36 @@ public class PonteTest {
                 t.succeed();
             } else if (t.getTick()>730) t.assertTrue(false,msg);
         });
+    }
+
+    @GameTest(maxTicks=120)
+    public void danoInterrompeEPermiteRetomar(GameTestHelper t) {
+        t.setBlock(2,0,2,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,2,1,2);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.iniciar(Pedido.ler(b.bolsa,"FERRO:1"));
+        float vida=mob.getHealth();
+        mob.setHealth(vida-3);
+        b.tick(mob,s->{},s->{});
+        t.assertTrue(b.status().contains("dano") && b.ocupado() && mob.getHealth()==vida-3
+            && b.bolsa.regioes.ativas()==0 && b.continuar(),"Não reagiu ao dano");
+        b.remover();
+        t.succeed();
+    }
+
+    @GameTest
+    public void evitaPerigos(GameTestHelper t) {
+        var n=t.getLevel();
+        var piso=t.absolutePos(new BlockPos(3,1,3));
+        n.setBlockAndUpdate(piso,Blocks.MAGMA_BLOCK.defaultBlockState());
+        t.assertTrue(!Caminho.seguro(n,piso.above()),"Escolheu magma como piso");
+        n.setBlockAndUpdate(piso,Blocks.STONE.defaultBlockState());
+        for (var perigo:new Block[]{Blocks.LAVA,Blocks.WATER,Blocks.FIRE,Blocks.POWDER_SNOW,
+                Blocks.WITHER_ROSE,Blocks.SWEET_BERRY_BUSH,Blocks.CAMPFIRE}) {
+            n.setBlockAndUpdate(piso.above(),perigo.defaultBlockState());
+            t.assertTrue(!Caminho.seguro(n,piso.above()),"Ignorou "+perigo);
+        }
+        t.succeed();
     }
 }
