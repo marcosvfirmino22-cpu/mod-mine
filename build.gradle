@@ -1,4 +1,5 @@
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
@@ -36,11 +37,51 @@ if (System.getenv('GITHUB_ACTIONS') == 'true') {
         environment 'DISPLAY', ':93'
         environment 'LIBGL_ALWAYS_SOFTWARE', '1'
         doFirst {
-            def monitor = new ProcessBuilder('Xvfb', ':93', '-screen', '0', '1280x720x24', '-nolisten', 'tcp').start()
+            def monitor = new ProcessBuilder('Xvfb', ':93', '-screen', '0', '1280x720x24', '+extension','GLX', '+render','-noreset', '-nolisten', 'tcp').inheritIO().start()
             for (int i=0;i<50 && !new File('/tmp/.X11-unix/X93').exists();i++) Thread.sleep(100)
             if (!monitor.isAlive()) throw new GradleException('Falha ao iniciar a tela virtual')
             ext.telaDeTeste = monitor
         }
         doLast { ext.telaDeTeste.destroy() }
+    }
+}
+
+// Teste pontual do cliente no executor hospedado do GitHub.
+if (System.getenv('GITHUB_ACTIONS')=='true' && System.getenv('GITHUB_EVENT_NAME')=='push') {
+    def raiz=projectDir
+    tasks.named('check') { dependsOn 'runClientGameTest' }
+    tasks.named('runClientGameTest') {
+        environment 'SDL_VIDEO_DRIVER', 'x11'
+        environment 'LIBGL_ALWAYS_SOFTWARE','true'
+        environment 'GALLIUM_DRIVER','llvmpipe'
+        environment 'MESA_GL_VERSION_OVERRIDE','4.6'
+        environment 'MESA_GLSL_VERSION_OVERRIDE','460'
+        doFirst {
+            def dir = new File(raiz,'build/mesa')
+            dir.mkdirs()
+            def install = new ProcessBuilder('bash','-ec','''
+                export LC_ALL=C
+                mkdir -p lists/partial packages/partial root
+                opts=(-o "Dir::State::lists=$PWD/lists" -o "Dir::Cache::archives=$PWD/packages" -o "Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources" -o "Dir::Etc::sourceparts=-" -o "Acquire::Languages=none")
+                apt-get "${opts[@]}" -qq update
+                apt-get "${opts[@]}" --download-only -y --no-install-recommends install libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers mesa-utils
+                for p in packages/*.deb; do dpkg-deb -x "$p" root; done
+                ls root/usr/lib/x86_64-linux-gnu/ || true
+            ''').directory(dir).inheritIO().start()
+            if (!install.waitFor(75, TimeUnit.SECONDS)) {
+                install.destroyForcibly()
+                throw new GradleException('Tempo de preparo do vídeo excedido')
+            }
+            if (install.exitValue()!=0) throw new GradleException('Falha ao preparar a biblioteca gráfica')
+            def libs=new File(dir,'root/usr/lib/x86_64-linux-gnu').absolutePath
+            environment 'LD_LIBRARY_PATH',libs+':/usr/lib/x86_64-linux-gnu'
+            environment 'LIBGL_DRIVERS_PATH',libs+'/dri:/usr/lib/x86_64-linux-gnu/dri'
+            environment 'LIBGL_DEBUG','verbose'
+            def icd=new File(dir,'root/usr/share/vulkan/icd.d').listFiles()?.find { it.name.startsWith('lvp') }
+            if (icd) {
+                icd.text=icd.text.replace('/usr/lib/x86_64-linux-gnu/',libs+'/')
+                environment 'VK_DRIVER_FILES',icd.absolutePath
+            }
+        }
     }
 }
