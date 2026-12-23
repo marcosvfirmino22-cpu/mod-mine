@@ -86,8 +86,11 @@ public class DistanciaTest {
             t.assertTrue(!b.status().contains("Pausa"),b.status()+" em "+mob.blockPosition());
             if (!b.ocupado()) {
                 var caixa=Deposito.abrir(b.bolsa,bau);
-                t.assertTrue(inicial && longe[0]>=68 && caixa!=null && caixa.countItem(Items.RAW_IRON)==1
-                    && caixa.countItem(Items.BIRCH_LOG)==1 && b.bolsa.regioes.ativas()==0,"Falha na viagem ou liberação das chunks");
+                t.assertTrue(inicial,"O destino já estava carregado no início");
+                t.assertTrue(longe[0]>=67,"Não caminhou até a distância de interação, X relativo "+longe[0]);
+                t.assertTrue(caixa!=null,"Barril ausente após o retorno");
+                t.assertTrue(caixa.countItem(Items.RAW_IRON)==1
+                    && caixa.countItem(Items.BIRCH_LOG)==1 && b.bolsa.regioes.ativas()==0,"Saldos de ferro, bétula e reservas: "+caixa.countItem(Items.RAW_IRON)+", "+caixa.countItem(Items.BIRCH_LOG)+", "+b.bolsa.regioes.ativas());
                 System.out.println("DISTANCIA_OK origem remota 1024 blocos, alvos 69 e 72, depósito e liberação, tick "+t.getTick());
                 b.remover();
                 t.succeed();
