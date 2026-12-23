@@ -50,20 +50,40 @@ final class Caminho {
     static boolean andarAte(Mob mob, BlockPos p, int tolerancia) {
         var nav = mob.getNavigation();
         nav.stop();
-        Path caminho = nav.createPath(p, tolerancia);
-        if (caminho == null || !caminho.canReach()) return false;
-        var n = (ServerLevel)mob.level();
-        for (int i = 1; i < caminho.getNodeCount(); i++) {
-            var a = caminho.getNodePos(i-1);
-            var b = caminho.getNodePos(i);
-            if (Math.abs(a.getY() - b.getY()) > 1 || !seguro(n, b)) return false;
+        var n=(ServerLevel)mob.level();
+        Path caminho=nav.createPath(p,tolerancia);
+        if (caminho!=null && caminho.canReach() && valido(n,caminho) && nav.moveTo(caminho,Bot.PASSO)) return true;
+
+        // Um baú ou minério não é uma posição onde se possa ficar em pé.
+        // Se a navegação comum rejeitar uma passarela estreita, procure um
+        // apoio lateral acessível com a mesma regra de ida e volta do poço.
+        var de=mob.blockPosition();
+        if (!mob.onGround() || !seguro(n,de) || de.distSqr(p)>48*48) return false;
+        var livre=new Caminho(n,null,null);
+        var area=livre.buscar(de,p,null,tolerancia);
+        for (var pos:area.keySet()) {
+            if (pos.equals(de) || pos.distManhattan(p)>tolerancia) continue;
+            return andar(mob,area,pos);
         }
-        return nav.moveTo(caminho, Bot.PASSO);
+        return false;
+    }
+
+    private static boolean valido(ServerLevel n,Path caminho) {
+        for (int i=1;i<caminho.getNodeCount();i++) {
+            var a=caminho.getNodePos(i-1);
+            var b=caminho.getNodePos(i);
+            if (Math.abs(a.getY()-b.getY())>1 || !seguro(n,b)) return false;
+        }
+        return true;
     }
 
     // Busca limitada à área e à borda. Para validar uma quebra retiramos o apoio
     // da malha antes de tocar no mundo. A mesma malha guia a saída para o baú.
     Map<BlockPos,BlockPos> buscar(BlockPos inicio, BlockPos ate, BlockPos retirar) {
+        return buscar(inicio,ate,retirar,0);
+    }
+
+    private Map<BlockPos,BlockPos> buscar(BlockPos inicio, BlockPos ate, BlockPos retirar,int tolerancia) {
         Map<BlockPos,BlockPos> anterior = new LinkedHashMap<>();
         if (!seguro(nivel, inicio) || inicio.below().equals(retirar)) return anterior;
         anterior.put(inicio, inicio);
@@ -71,11 +91,13 @@ final class Caminho {
         fila.add(inicio);
         while (!fila.isEmpty() && anterior.size() < 1536) {
             var a = fila.remove();
-            if (a.equals(ate)) break;
+            if (ate!=null && a.distManhattan(ate)<=tolerancia) break;
             for (Direction dir : Direction.Plane.HORIZONTAL) {
                 var lateral = a.relative(dir);
-                int x = lateral.getX()-canto.getX(), z = lateral.getZ()-canto.getZ();
-                if (x < -1 || x > 16 || z < -1 || z > 16) continue;
+                if (canto!=null) {
+                    int x=lateral.getX()-canto.getX(), z=lateral.getZ()-canto.getZ();
+                    if (x < -1 || x > 16 || z < -1 || z > 16) continue;
+                }
                 var b = !livre(nivel, lateral) ? lateral.above()
                     : piso(nivel, lateral.below()) ? lateral : lateral.below();
                 if (anterior.containsKey(b) || b.below().equals(retirar) || !seguro(nivel, b)) continue;

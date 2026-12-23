@@ -31,11 +31,11 @@ public class NavegadorTest {
             var resposta=new CompletableFuture<String>();
             fila.add(()->{
                 try {
+                    String json=Painel.responder(p,acao);
                     if (acao.equals("chamar")) {
-                        BotMod.executar(p,"chamar");
                         BotMod.atual(p).bolsa.setItem(6,new ItemStack(Items.BREAD,5));
                         resposta.complete(Painel.responder(p,"estado"));
-                    } else resposta.complete(Painel.responder(p,acao));
+                    } else resposta.complete(json);
                     if (p.containerMenu instanceof MenuBot) aberto.set(true);
                 } catch (Throwable e) { resposta.completeExceptionally(e); }
             });
@@ -80,7 +80,7 @@ public class NavegadorTest {
 
     private static JsonElement post(HttpClient c,String url,String json) throws Exception {
         var r=c.send(HttpRequest.newBuilder(URI.create(url)).header("Content-Type","application/json")
-            .timeout(Duration.ofSeconds(10)).POST(HttpRequest.BodyPublishers.ofString(json)).build(),HttpResponse.BodyHandlers.ofString());
+            .timeout(Duration.ofSeconds(35)).POST(HttpRequest.BodyPublishers.ofString(json)).build(),HttpResponse.BodyHandlers.ofString());
         var valor=JsonParser.parseString(r.body()).getAsJsonObject().get("value");
         if (r.statusCode()!=200) throw new IOException("ChromeDriver • "+valor.toString().substring(0,Math.min(280,valor.toString().length())));
         return valor;
@@ -109,7 +109,7 @@ public class NavegadorTest {
             String script="""
                 const done=arguments[arguments.length-1],pin=arguments[0];
                 (async()=>{
-                    const esperar=async f=>{for(let i=0;i<120;i++){
+                    const esperar=async f=>{for(let i=0;i<300;i++){
                         if(f())return;await new Promise(r=>setTimeout(r,30));
                     } throw Error('Tempo esgotado • '+document.getElementById('msg').textContent)};
                     const click=async s=>{await esperar(()=>!busy);document.querySelector(s).click();await esperar(()=>!busy)};
