@@ -2,6 +2,14 @@
 
 Mod para Minecraft Java 26.4.1 com Fabric. O ajudante usa o corpo de um invocador pacífico. Golens de ferro ignoram o ajudante e continuam atacando os invocadores comuns.
 
+## Correções da 0.3.1
+
+- A coleta continua marcada para depósito mesmo se você reorganizar a mochila.
+- A seleção da ferramenta considera o encantamento Eficiência e o material necessário para colher o bloco.
+- As duas metades do baú duplo devem ficar fora da área de escavação.
+- O bot leva em conta a altura da colisão de cercas e muros ao escavar.
+- Quando o jogo descarta a entidade ainda viva, a próxima chamada recupera os equipamentos e a mochila. A morte continua separada dessa recuperação.
+
 ## Instalar
 
 Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.3.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.

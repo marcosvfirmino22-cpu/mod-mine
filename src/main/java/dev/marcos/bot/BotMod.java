@@ -247,6 +247,7 @@ public class BotMod implements ModInitializer {
                 bot.pausar("Pausa manual.", s -> {});
             }
             case "continuar" -> {
+                if (bot.depositoEmRisco()) return Bot.avisar(c, "Confira se as duas metades do baú estão fora da escavação ou use /bot bau remover.");
                 if (!bot.continuar()) return Bot.avisar(c, "Nenhuma tarefa pausada nesta dimensão.");
             }
             case "desvincular" -> bot.marcarBau(null);

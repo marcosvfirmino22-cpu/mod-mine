@@ -180,9 +180,13 @@ public final class Bot {
         falar.accept(causa + " Use /bot continuar.");
     }
 
+    boolean depositoEmRisco() {
+        return tarefa instanceof Escavar esc && area.equals(dimensao()) && bauNaArea(esc.canto);
+    }
+
     boolean continuar() {
         if (!pausado || (!area.equals(dimensao()) && tarefa != null)) return false;
-        if (tarefa instanceof Escavar esc && bauNaArea(esc.canto)) return false;
+        if (depositoEmRisco()) return false;
         pausado = false;
         motivo = "";
         espera = viagem = 0;

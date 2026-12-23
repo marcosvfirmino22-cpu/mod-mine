@@ -72,10 +72,14 @@ public class RevisaoTest {
         var c = Deposito.abrir(a.bolsa, fora);
         boolean duplo = c != null && c.getContainerSize() == 54;
         boolean protegida = a.bauNaArea(canto);
+        a.marcarBau(null);
+        a.iniciar(new Escavar(a.bolsa, canto, dentro.getY()));
+        boolean recusou = !a.marcarBau(fora);
         mundo.removeBlock(fora, false);
         mundo.removeBlock(dentro, false);
         t.assertTrue(duplo, "O cenário não formou um baú duplo");
         t.assertTrue(protegida, "A seleção aceitou uma chunk com a outra metade do baú vinculado");
+        t.assertTrue(recusou, "Permitiu vincular o baú dentro da área já selecionada e em escavação");
         t.succeed();
     }
 
@@ -159,6 +163,30 @@ public class RevisaoTest {
         Oficina.preparar(a.bolsa, Blocks.OBSIDIAN.defaultBlockState(), true);
         t.assertTrue(a.corpo().getMainHandItem().is(Items.DIAMOND_PICKAXE),
             "A picareta rápida não pode quebrar obsidiana");
+        t.succeed();
+    }
+    @GameTest
+    public void naoDuplicarNaMorte(GameTestHelper t) {
+        var p = (ServerPlayer)t.makeMockServerPlayer(GameType.SURVIVAL);
+        var pos = t.absolutePos(new BlockPos(3, 2, 3));
+        p.snapTo(pos.getX()+0.5, pos.getY(), pos.getZ()+0.5, 0, 0);
+        var fonte = p.createCommandSourceStack().withSuppressedOutput();
+        var comandos = t.getLevel().getServer().getCommands();
+        comandos.performPrefixedCommand(fonte, "bot chamar");
+        var a = BotMod.atual(p);
+        a.bolsa.setItem(1, new ItemStack(Items.IRON_INGOT, 4));
+        a.bolsa.setItem(Mochila.MAO, new ItemStack(Items.DIAMOND_AXE));
+        a.bolsa.setItem(40, new ItemStack(Items.SHIELD));
+        // A segunda chamada grava os itens também no estado persistente.
+        comandos.performPrefixedCommand(fonte, "bot chamar");
+        var antigo = BotMod.atual(p);
+        antigo.corpo().kill(t.getLevel());
+        comandos.performPrefixedCommand(fonte, "bot chamar");
+        var b = BotMod.atual(p);
+        boolean vazio = b.bolsa.ocupados() == 0 && b.bolsa.getItem(40).isEmpty();
+        comandos.performPrefixedCommand(fonte, "bot remover");
+        t.assertTrue(vazio && p.getInventory().countItem(Items.DIAMOND_AXE) == 0,
+            "Itens do corpo morto reapareceram ao chamar um novo ajudante");
         t.succeed();
     }
 }
