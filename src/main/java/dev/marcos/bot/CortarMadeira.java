@@ -80,9 +80,10 @@ final class CortarMadeira implements Trabalho {
             return Estado.TRABALHANDO;
         }
         Vec3 mira = carregado ? pontoDeCorte(mundo, corpo, alvo) : null;
-        if (mira == null || !corpo.onGround()) {
+        if (busca.ponte.ativa() || mira == null || !corpo.onGround()) {
             quebra.limpar();
             if (!busca.aproximar(alvo)) {
+                if (busca.ponte.erro()!=null) { motivo=busca.ponte.erro(); return Estado.PAUSADO; }
                 desistir(alvo);
                 alvo=null;
                 corpo.getNavigation().stop();

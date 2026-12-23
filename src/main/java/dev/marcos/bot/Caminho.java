@@ -21,11 +21,36 @@ final class Caminho {
         this.saida = saida;
     }
 
+    // Se uma corrente ou um empurrão vencer a prevenção, nade até uma margem
+    // próxima e sem obstáculos. O salto e os danos continuam sendo os do jogo.
+    static void sairDaAguaOuLava(Mob mob) {
+        var n=(ServerLevel)mob.level();
+        mob.getNavigation().stop();
+        mob.getJumpControl().jump();
+        var de=mob.blockPosition();
+        BlockPos melhor=null;
+        int distancia=9;
+        for (var dir:Direction.Plane.HORIZONTAL) {
+            for (int i=1;i<distancia;i++) {
+                var p=de.relative(dir,i);
+                if (!n.isLoaded(p) || !livre(n,p.above())) break;
+                if (seguro(n,p) || seguro(n,p.above())) {
+                    melhor=seguro(n,p) ? p : p.above();
+                    distancia=i;
+                    break;
+                }
+                if (n.getFluidState(p).isEmpty() || !n.getBlockState(p).getCollisionShape(n,p).isEmpty()
+                        || (!mob.isInLava() && n.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA))) break;
+            }
+        }
+        if (melhor!=null) mob.getMoveControl().setWantedPosition(melhor.getX()+0.5,melhor.getY(),melhor.getZ()+0.5,Bot.PASSO);
+    }
+
     static boolean livre(ServerLevel n, BlockPos p) {
         if (!n.isLoaded(p) || !n.getWorldBorder().isWithinBounds(p)) return false;
         var b = n.getBlockState(p);
         return b.getFluidState().isEmpty() && b.getCollisionShape(n, p).isEmpty()
-            && !b.is(Blocks.FIRE) && !b.is(Blocks.SOUL_FIRE) && !b.is(Blocks.POWDER_SNOW)
+            && !b.is(Blocks.LAVA) && !b.is(Blocks.FIRE) && !b.is(Blocks.SOUL_FIRE) && !b.is(Blocks.POWDER_SNOW)
             && !b.is(Blocks.SWEET_BERRY_BUSH) && !b.is(Blocks.WITHER_ROSE);
     }
 
@@ -33,7 +58,7 @@ final class Caminho {
         if (!n.isLoaded(p) || !n.getWorldBorder().isWithinBounds(p)) return false;
         var b = n.getBlockState(p);
         return b.isCollisionShapeFullBlock(n, p) && b.getFluidState().isEmpty()
-            && !b.is(Blocks.MAGMA_BLOCK) && !b.is(Blocks.POWDER_SNOW) && !b.is(Blocks.CACTUS);
+            && !b.is(Blocks.CAMPFIRE) && !b.is(Blocks.SOUL_CAMPFIRE) && !b.is(Blocks.MAGMA_BLOCK) && !b.is(Blocks.POWDER_SNOW) && !b.is(Blocks.CACTUS);
     }
 
     static boolean seguro(ServerLevel n, BlockPos p) {
@@ -91,6 +116,9 @@ final class Caminho {
             var a=caminho.getNodePos(i-1);
             var b=caminho.getNodePos(i);
             if (Math.abs(a.getY()-b.getY())>1 || !seguro(n,b)) return false;
+            if (a.getX()!=b.getX() && a.getZ()!=b.getZ()
+                    && (!seguro(n,new BlockPos(a.getX(),a.getY(),b.getZ()))
+                    || !seguro(n,new BlockPos(b.getX(),a.getY(),a.getZ())))) return false;
         }
         return true;
     }

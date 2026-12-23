@@ -117,7 +117,7 @@ final class Pedido implements Trabalho {
     }
 
     private boolean seguro(ServerLevel n, BlockPos p) {
-        if (!bolsa.podeQuebrar(n,p) || Caminho.apoia(bolsa.corpo,p) || n.getBlockState(p).hasBlockEntity()) return false;
+        if (bolsa.ponte(p) || !bolsa.podeQuebrar(n,p) || Caminho.apoia(bolsa.corpo,p) || n.getBlockState(p).hasBlockEntity()) return false;
         for (var jogador:n.players()) if (!jogador.isSpectator() && jogador.blockPosition().below().equals(p)) return false;
         for (var d:Direction.values()) {
             var v=p.relative(d);
@@ -163,9 +163,10 @@ final class Pedido implements Trabalho {
             return Estado.TRABALHANDO;
         }
         var mira=carregado ? Quebra.pontoDeCorte(n,m,alvo) : null;
-        if (mira==null || !m.onGround()) {
+        if (busca.ponte.ativa() || mira==null || !m.onGround()) {
             quebra.limpar();
             if (!busca.aproximar(alvo)) {
+                if (busca.ponte.erro()!=null) return pausa(busca.ponte.erro());
                 ignorados.add(alvo);
                 alvo=null;
                 m.getNavigation().stop();

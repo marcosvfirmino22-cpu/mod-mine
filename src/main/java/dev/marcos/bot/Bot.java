@@ -28,6 +28,8 @@ public final class Bot {
     static final double PASSO = 1.0;
     private final Mob corpo;
     final Mochila bolsa;
+    private final Ponte retorno;
+    private float ultimaVida;
     private boolean seguindo = true, entregando, pausado, menu;
     private int espera, viagem, semAvanco;
     private double maisPerto = Double.MAX_VALUE;
@@ -47,6 +49,8 @@ public final class Bot {
     Bot(Mob corpo) {
         this.corpo = corpo;
         bolsa = new Mochila(corpo);
+        retorno=new Ponte(bolsa);
+        ultimaVida=corpo.getHealth();
     }
 
     static Bot criar(ServerPlayer dono) {
@@ -82,7 +86,7 @@ public final class Bot {
     /** Como ao andar agachado na beirada, corte só a componente horizontal
      * que levaria a uma queda maior que um degrau. O salto e a gravidade são do jogo. */
     public static Vec3 evitarQueda(Entity e, Vec3 movimento) {
-        if (!(e.level() instanceof ServerLevel n) || !ehAjudante(e) || e.isInWater()) return movimento;
+        if (!(e.level() instanceof ServerLevel n) || !ehAjudante(e) || e.isInWater() || e.isInLava()) return movimento;
         double x=e.getX(), z=e.getZ();
         double dx=movimento.x, dz=movimento.z;
         if (!apoio(n,x+dx,e.getY(),z)) dx=0;
@@ -127,6 +131,20 @@ public final class Bot {
     }
 
     void tick(LivingEntity dono, Consumer<ItemStack> entregar, Consumer<String> falar) {
+        if (vivo() && corpo.level()==dono.level()) {
+            boolean dano=corpo.getHealth()<ultimaVida;
+            ultimaVida=corpo.getHealth();
+            boolean liquido=corpo.isInWater() || corpo.isInLava();
+            if ((liquido || corpo.isOnFire() || dano) && ocupado() && !pausado) {
+                String risco=corpo.isInLava() ? "lava" : corpo.isInWater() ? "água" :
+                    corpo.isOnFire() ? "fogo" : "dano recebido";
+                pausar("Perigo • "+risco+". Verifique o caminho.",falar);
+            }
+            if (liquido && !menu) {
+                Caminho.sairDaAguaOuLava(corpo);
+                return;
+            }
+        }
         if (corpo.level()!=dono.level() || pausado || !vivo()) { bolsa.regioes.liberar(); return; }
         // Seguindo, o bot também precisa continuar carregado para conseguir voltar.
         if (ocupado() || seguindo) bolsa.regioes.acompanhar((ServerLevel)corpo.level(),corpo.blockPosition());
@@ -160,10 +178,11 @@ public final class Bot {
             boolean perto = corpo.onGround() && corpo.position().distanceToSqr(pos) <= (bau == null ? 16 : 9);
             boolean acessivel = perto && (bau == null ? corpo.hasLineOfSight(dono)
                 : Quebra.pontoDeCorte((ServerLevel)corpo.level(), corpo, bau) != null);
-            if (!acessivel) {
+            if (!acessivel || retorno.ativa()) {
                 if (++viagem > 3600) { pausar("Não alcancei o destino. Confira o caminho e o baú.", falar); return; }
-                if (--espera <= 0) {
-                    if (!Caminho.viajar(corpo, BlockPos.containing(pos), 1)) {
+                if (retorno.ativa() || --espera <= 0) {
+                    if (!retorno.viajar(BlockPos.containing(pos))) {
+                        if (retorno.erro()!=null) { pausar(retorno.erro(),falar); return; }
                         if (viagem > 60 && corpo.onGround()) { pausar("Sem caminho seguro ou visão até o destino.", falar); return; }
                     }
                     espera = 10;
@@ -206,8 +225,7 @@ public final class Bot {
                 && aparecerPerto(dono)) return;
 
         if (--espera <= 0) {
-            if (distancia <= 16 * 16) corpo.getNavigation().moveTo(dono, PASSO);
-            else Caminho.viajar(corpo, dono.blockPosition(), 2);
+            Caminho.viajar(corpo, dono.blockPosition(), 2);
             espera = 10;
         }
     }
@@ -244,6 +262,7 @@ public final class Bot {
     void pegarMadeira(int quantidade) { iniciar(new CortarMadeira(bolsa, quantidade, Madeira.QUALQUER)); }
 
     void interromper() {
+        retorno.limpar();
         if (tarefa != null) tarefa.cancelar();
         corpo.getNavigation().stop();
         espera = 0;
@@ -272,7 +291,7 @@ public final class Bot {
     }
 
     String status() {
-        return (pausado ? "Pausa • " + motivo + " " : "") + (entregando ? "Entregando. " : "")
+        return (pausado ? "Pausa • " + motivo + " " : "") + (entregando ? "Entregando. "+retorno.status() : "")
             + (tarefa != null ? tarefa.descricao() : entregando ? "" : seguindo ? "Seguindo" : "Aguardando")
             + " • Mochila " + bolsa.ocupados() + "/36 • " + (bau == null ? "Entrega ao dono" : "Baú " + bau.toShortString());
     }
