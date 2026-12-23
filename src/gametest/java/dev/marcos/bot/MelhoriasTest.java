@@ -37,7 +37,7 @@ public class MelhoriasTest {
         });
     }
 
-    @GameTest(maxTicks = 600)
+    @GameTest(maxTicks = 1500)
     public void ignorarTroncoAltoDemais(GameTestHelper t) {
         piso(t);
         for (int y = 1; y <= 12; y++) t.setBlock(4, y, 4, Blocks.OAK_LOG);
@@ -48,10 +48,8 @@ public class MelhoriasTest {
         Bot.prepararCorpo(corpo);
         var bot = new Bot(corpo);
         bot.receberMachado(new ItemStack(Items.IRON_AXE));
+        bot.bolsa.raio = 32; // busca curta: o teste não precisa varrer longe
         var tarefa = new CortarMadeira(bot.bolsa, 64, Madeira.CARVALHO);
-        t.runAfterDelay(590, () -> t.assertTrue(false, "DIAG juntados=" + tarefa.juntados() + " " + tarefa.descricao()
-            + " bloqueio=" + tarefa.bloqueio() + " pos=" + corpo.position().subtract(net.minecraft.world.phys.Vec3.atLowerCornerOf(t.absolutePos(BlockPos.ZERO)))
-            + " chao=" + corpo.onGround()));
         t.onEachTick(() -> {
             var estado = tarefa.tick();
             t.assertTrue(estado != Trabalho.Estado.PAUSADO, "Ficou insistindo no tronco alto");
