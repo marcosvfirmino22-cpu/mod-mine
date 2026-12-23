@@ -42,6 +42,35 @@ public class DistanciaTest {
         t.succeed();
     }
 
+    @GameTest(maxTicks=1800)
+    public void limitaRaioEAltura(GameTestHelper t) {
+        t.setBlock(2,0,2,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,2,1,2);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.bolsa.raio=32;
+        var origem=mob.blockPosition();
+        var busca=new Busca(b.bolsa,origem);
+        var limite=origem.west(32).above(16);
+        var fora=origem.east(33);
+        var alta=origem.above(17);
+        int[] chamadas={0};
+        t.onEachTick(()->{
+            chamadas[0]=0;
+            var achou=busca.avancar(p->{
+                chamadas[0]++;
+                return p.equals(limite)||p.equals(fora)||p.equals(alta);
+            });
+            t.assertTrue(chamadas[0]<=4096,"Excedeu o orçamento por tick");
+            if (busca.acabou()) {
+                t.assertTrue(limite.equals(achou) && b.bolsa.regioes.ativas()==0,
+                    "O raio ou a altura vazou • "+achou+" "+busca.erro());
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+
     @GameTest(maxTicks=12000)
     public void distanteDoJogador(GameTestHelper t) {
         var n=t.getLevel();

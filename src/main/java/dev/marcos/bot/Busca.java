@@ -19,6 +19,8 @@ final class Busca {
     private BlockPos inicio, melhor;
     private double custo;
     private boolean acabou;
+    private int deslocamento, parou;
+    private double maisPerto;
     private String erro;
     private record Faixa(ChunkPos pos, int distancia) {}
 
@@ -33,8 +35,22 @@ final class Busca {
         inicio=melhor=null;
         indice=proximo=espera=0;
         acabou=false;
+        deslocamento=parou=0;
+        maisPerto=Double.MAX_VALUE;
         erro=null;
         custo=Double.MAX_VALUE;
+    }
+    // Viagens de várias chunks são permitidas. Não tente indefinidamente
+    // alcançar um minério atrás de uma parede ou o topo de uma árvore.
+    boolean aproximar(BlockPos alvo) {
+        var mob=bolsa.corpo;
+        double distancia=mob.blockPosition().distSqr(alvo);
+        if (distancia<maisPerto) {
+            maisPerto=distancia;
+            parou=0;
+        }
+        if (++parou>200 || ++deslocamento>3000) return false;
+        return deslocamento%10!=1 || Caminho.viajar(mob,alvo,1);
     }
     boolean acabou() { return acabou; }
     String erro() { return erro; }

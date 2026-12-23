@@ -1,12 +1,32 @@
-# Bot Ajudante 0.4.0
+# Bot Ajudante 0.5.0
 
-Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. O salvamento da 0.3.1 é lido na chamada seguinte.
+Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.4.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.5.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
-## Usar pelo celular
+## Celular dentro do Minecraft
+
+1. Entre no mundo. O **Celular do Ajudante** é entregue automaticamente uma vez por jogador. Se o inventário estiver cheio ou se perder o item, libere um espaço e use `/bot celular`.
+2. Segure o celular na mão principal e clique com o botão direito. Toque em **Chamar ajudante**. O jogo continua rodando com a tela aberta.
+3. Abra **Alcance** antes de iniciar o trabalho. O padrão é 96 blocos. Escolha 32, 64, 96 ou 128. A preferência fica salva com o bot. No chat existe também `/bot raio 96`.
+4. Em **Pedidos**, toque em **+ Item**, selecione o recurso, informe a quantidade no teclado da tela e confirme. Toque na quantidade para editar ou no × para excluir. Depois de enviar, confira **Progresso**. Em **Madeira**, escolha uma espécie ou a árvore mais próxima.
+5. Use **Mochila** para conferir os 41 espaços a distância. A até oito blocos, toque em **Abrir inventário** para transferir itens. Em **Oficina**, escolha ferramenta e material. Para dar um machado diretamente, segure-o na outra mão.
+6. Mire em um baú ou barril ao abrir o celular e escolha **Depósito** e **Vincular baú**. Em **Chunk**, escolha as coordenadas e o Y final. Confira os limites antes de confirmar. Em **Aparência**, escolha um visual. Em **Comandos**, pause, continue, chame ou pare o ajudante.
+7. A barra inferior mostra o andamento. Clique nela para ler a mensagem inteira. Use a seta para voltar ou o × para fechar.
+
+O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta externa, porta HTTP ou celular físico. O painel antigo continua desligado por padrão.
+
+## Busca e trabalho a distância
+
+O raio horizontal é medido a partir da posição do bot ao receber a tarefa. A busca inclui até 16 blocos acima e abaixo dessa altura, com preferência pelos candidatos próximos. Ela examina até 4096 posições por tick. Cada viagem usa trechos de caminho transitável. O alcance para quebrar um bloco continua em 4,5 blocos, com visão e ferramenta adequadas. O bot não escava túneis por conta própria para alcançar minérios escondidos.
+
+Durante a tarefa e a entrega, o servidor mantém uma região de simulação em torno do bot e consulta uma vizinhança distante por vez. A região acompanha o bot sem mudar a distância de renderização do jogador. Buscar em terreno novo pode gerar chunks e aumentar o tamanho do mundo. Reduza o raio se houver lentidão.
+
+Fique no mesmo mundo e dimensão, vivo, fora do modo espectador e com o jogo sem pausa. Você pode se afastar. Ao concluir, pausar, cancelar ou sair, o mod libera as reservas temporárias. Se uma região inativa descarregar, use **Chamar** para recuperar a mochila e **Continuar** para retomar uma tarefa salva. Não há trabalho com o jogo fechado.
+
+## Painel opcional no navegador (0.4.0)
 
 1. No mundo de um jogador, use `/bot painel`. Se o PC tiver mais de uma rede, o chat mostra os IPs. Digite `/bot painel 1` ou o número da rede do celular.
 2. Com o celular no mesmo Wi-Fi ou na mesma rede local do PC, abra no navegador o endereço HTTP exibido, incluindo a porta 8787. Digite os oito dígitos do chat em até três minutos. Deixe o mundo aberto e sem pausa.
@@ -23,7 +43,7 @@ Use apenas em uma rede confiável. O HTTP local não cifra o tráfego. Não abra
 
 Em **Coleta**, escolha de um a dez recursos distintos, com 1 a 4096 unidades de cada. Toque em **+ Item** para acrescentar uma linha ou em **×** para excluir. O painel informa o pedido, os itens coletados de fato e o que falta. O status informa separadamente se o bot está entregando ou se o baú está cheio. A contagem é histórica e inclui o que você retirar da mochila. Guarde espaço no baú para eventuais excedentes de minérios.
 
-A lista aceita os nove tipos de troncos e quinze recursos de solo ou minério. Para os materiais de solo, o bot procura blocos expostos em até 12 blocos por eixo horizontal a partir da origem, entre três blocos abaixo e cinco acima. Ele não atravessa paredes para obter minérios. Terra, pedra e outros materiais de construções também podem ser escolhidos. Comece em uma área livre. Ferramentas com Toque Suave podem dar um item diferente do pedido. Se faltar recurso ou ferramenta, o bot informa o motivo e guarda o progresso. Corrija a causa e use **Continuar**.
+A lista aceita os nove tipos de troncos e quinze recursos de solo ou minério. Para os materiais de solo, o bot procura blocos expostos no raio configurado. Ele não atravessa paredes para obter minérios. Terra, pedra e outros materiais de construções também podem ser escolhidos. Comece em uma área livre. Ferramentas com Toque Suave podem dar um item diferente do pedido. Se faltar recurso ou ferramenta, o bot informa o motivo e guarda o progresso. Corrija a causa e use **Continuar**.
 
 ## Primeira coleta
 
@@ -33,7 +53,7 @@ A lista aceita os nove tipos de troncos e quinze recursos de solo ou minério. P
 4. Use `/bot madeira 32 carvalho` para pedir 32 troncos de carvalho. Com `/bot madeira 32`, o bot procura primeiro a árvore mais próxima, de qualquer espécie.
 5. O ajudante usa a melhor ferramenta adequada disponível. Ao terminar, caminha até o destino, guarda a coleta e espera perto do baú. Sem um depósito, ele entrega os itens a você e volta a seguir.
 
-O comando aceita de 1 a 4096 troncos. Use Tab para completar a espécie. Os nomes são `carvalho`, `betula`, `pinheiro` (ou `abeto`), `selva`, `acacia`, `carvalho_escuro`, `mangue`, `cerejeira` e `carvalho_palido`. A busca alcança 24 blocos na horizontal. O bot procura folhas naturais na coluna do tronco. Construções integradas à copa ainda podem parecer árvores. Ele não sobe na copa.
+O comando aceita de 1 a 4096 troncos. Use Tab para completar a espécie. Os nomes são `carvalho`, `betula`, `pinheiro` (ou `abeto`), `selva`, `acacia`, `carvalho_escuro`, `mangue`, `cerejeira` e `carvalho_palido`. O comando e a lista usam o mesmo raio configurável. O bot procura folhas naturais na coluna do tronco. Construções integradas à copa ainda podem parecer árvores. Ele não sobe na copa.
 
 ## Ferramentas
 
@@ -48,9 +68,9 @@ O comando aceita de 1 a 4096 troncos. Use Tab para completar a espécie. Os nome
 **A operação remove também blocos de construções. Não há comando para desfazer.** Prefira testar em uma cópia do mundo. Deixe o depósito fora da área.
 
 1. Entre na chunk e use `/bot chunk selecionar`, ou use `/bot chunk selecionar -2 3` com as coordenadas **da chunk** X e Z. Uma chunk mede 16 × 16 blocos. Nesse exemplo, o intervalo é de X −32 a −17 e de Z 48 a 63.
-2. Confira os limites na mensagem, saia da área e fique perto. Só selecionar não altera blocos.
+2. Confira os limites na mensagem e saia da área antes de iniciar. Só selecionar não altera blocos.
 3. Use `/bot chunk iniciar 60` para escavar da superfície até Y 60, inclusive. **Sem o número, `/bot chunk iniciar` vai até o limite inferior do mundo.** A escavação de cada coluna termina no primeiro bloco inquebrável, como a rocha matriz.
-4. Confira `/bot status`. O bot precisa que a região continue carregada. Ele trabalha uma camada por vez, respeita o alcance de 4,5 blocos e a durabilidade. Na aba **Chunk**, também é possível selecionar a área, limitar o Y e confirmar os limites antes de iniciar.
+4. Confira `/bot status`. O bot mantém a região ativa enquanto trabalha. Ele trabalha uma camada por vez, respeita o alcance de 4,5 blocos e a durabilidade. Na aba **Chunk**, também é possível selecionar a área, limitar o Y e confirmar os limites antes de iniciar.
 
 O bot só minera com os pés apoiados e o bloco visível. Procura uma entrada na borda, verifica se consegue voltar após a quebra e deixa uma escada de blocos do terreno ao longo do perímetro interno. Esses blocos permanecem na escavação. Não retire a escada durante a tarefa. Em copas altas, cavernas, desníveis ou bordas sem apoio pode ser preciso abrir passagem ou preparar uma rampa manualmente. A volta para o baú também depende de um caminho transitável e visão do destino.
 
@@ -73,8 +93,8 @@ Quando a mochila enche, o bot leva a coleta ao destino e retoma o trabalho. Ferr
 
 - Faça a primeira experiência em uma cópia. Escolha terreno plano, seco, com uma borda livre. Vincule um baú do lado de fora. Escolha Y um bloco abaixo dos pés para testar uma camada. Depois, teste três camadas e confira a saída.
 - Confira as animações ao trocar o visual e abra a mochila pelo telefone. Faça um pedido de dois recursos, teste um baú cheio, libere espaço e continue. Saia do mundo e use `/bot chamar` para verificar a restauração.
-- O teste no Chrome móvel do GitHub Actions usa o endereço de loopback do executor. As condições do seu Wi-Fi e a imagem final no cliente do jogo precisam ser conferidas no PC.
+- Teste a viagem em uma área livre com recurso visível e caminho de volta ao baú. Afaste-se na mesma dimensão, confira o progresso pelo item e volte para conferir a entrega.
 
 ## Compilar e testar
 
-Use JDK 25 e Gradle 9.8.0. No IntelliJ IDEA abra a pasta que contém `build.gradle`, escolha o JDK 25 em Gradle JVM e execute `build`. Na linha de comando execute `gradle build`. Os testes de servidor Fabric estão em `src/gametest`. O JAR de instalação fica em `build/libs`. Em Actions, o teste de navegador usa o Chrome e o ChromeDriver do executor Ubuntu, com um endereço de loopback temporário. Fora do Actions, o mesmo teste verifica a comunicação HTTP e o pareamento sem iniciar o navegador. O servidor de teste simula o jogador que abre a mochila.
+Use JDK 25 e Gradle 9.8.0. No IntelliJ IDEA abra a pasta que contém `build.gradle`, escolha o JDK 25 em Gradle JVM e execute `build`. Na linha de comando execute `gradle build`. Os testes de servidor Fabric estão em `src/gametest`. O JAR de instalação fica em `build/libs`. Em Actions, o teste de navegador usa o Chrome e o ChromeDriver do executor Ubuntu, com um endereço de loopback temporário. Fora do Actions, o mesmo teste verifica a comunicação HTTP e o pareamento sem iniciar o navegador. O servidor de teste simula o jogador que abre a mochila. Para exercitar a interface do item no cliente, execute `gradle runClientGameTest`.

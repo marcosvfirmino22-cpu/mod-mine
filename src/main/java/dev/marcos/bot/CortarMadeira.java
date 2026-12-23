@@ -15,7 +15,6 @@ import java.util.Set;
 /** A tarefa de procurar árvores naturais e cortar os troncos até juntar o que foi pedido. */
 final class CortarMadeira implements Trabalho {
 
-    private static final int PACIENCIA = 3000;
     private final Busca busca;
     private final Mob corpo;
     private final Mochila mochila;
@@ -25,7 +24,6 @@ final class CortarMadeira implements Trabalho {
     private final Set<BlockPos> ignorados = new HashSet<>();
     private int juntados = 0;
     private BlockPos alvo;
-    private int tentando = 0;
     private final BlockPos origem;
     private String motivo="Caminho bloqueado até a madeira.";
 
@@ -72,7 +70,7 @@ final class CortarMadeira implements Trabalho {
             if (busca.erro()!=null) { motivo=busca.erro(); return Estado.PAUSADO; }
             if (alvo==null) return !busca.acabou() ? Estado.TRABALHANDO :
                 ignorados.isEmpty() ? Estado.SEM_ARVORE : Estado.PAUSADO;
-            tentativaNova();
+            busca.reiniciar();
         }
         boolean carregado=mundo.isLoaded(alvo);
         if (carregado && (!tipo.aceita(mundo.getBlockState(alvo)) || !mochila.podeQuebrar(mundo,alvo))) {
@@ -83,13 +81,17 @@ final class CortarMadeira implements Trabalho {
         Vec3 mira = carregado ? pontoDeCorte(mundo, corpo, alvo) : null;
         if (mira == null || !corpo.onGround()) {
             quebra.limpar();
-            if (++tentando>PACIENCIA || (tentando%10==1 && !Caminho.viajar(corpo,alvo,1))) {
+            if (!busca.aproximar(alvo)) {
                 ignorados.add(alvo);
                 alvo=null;
                 corpo.getNavigation().stop();
                 if (ignorados.size()>=16) return Estado.PAUSADO;
             }
         } else {
+            if (Caminho.apoia(corpo,alvo)) {
+                quebra.limpar(); ignorados.add(alvo); alvo=null;
+                return Estado.TRABALHANDO;
+            }
             var resultado = quebra.cortar(alvo, mira, false);
             switch (resultado) {
                 case LOTADO -> { return Estado.LOTADO; }
@@ -105,9 +107,8 @@ final class CortarMadeira implements Trabalho {
         return Quebra.pontoDeCorte(mundo, corpo, pos);
     }
 
-    private void tentativaNova() { tentando=0; busca.reiniciar(); }
     @Override public void cancelar() { quebra.limpar(); corpo.getNavigation().stop(); busca.reiniciar(); }
-    @Override public void retomar() { tentativaNova(); alvo=null; ignorados.clear(); }
+    @Override public void retomar() { busca.reiniciar(); alvo=null; ignorados.clear(); }
 
     /**
      * Árvore natural tem folhas que não foram colocadas por um jogador encostadas nos troncos.

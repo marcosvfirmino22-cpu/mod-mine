@@ -63,7 +63,6 @@ final class Pedido implements Trabalho {
     private final Busca busca;
     private CortarMadeira corte;
     private BlockPos alvo;
-    private int tentativas;
     private String motivo="";
     private final Set<BlockPos> ignorados = new HashSet<>();
 
@@ -109,7 +108,7 @@ final class Pedido implements Trabalho {
     }
     public void retomar() {
         cancelar();
-        corte=null; alvo=null; tentativas=0; ignorados.clear();
+        corte=null; alvo=null; ignorados.clear();
     }
     private Estado pausa(String texto) {
         motivo=texto;
@@ -156,7 +155,6 @@ final class Pedido implements Trabalho {
             if (alvo==null) return !busca.acabou()?Estado.TRABALHANDO:
                 pausa(ignorados.isEmpty() ? "Sem "+r.nome+" exposto e seguro em "+bolsa.raio+" blocos da origem."
                     : "Sem caminho seguro até "+r.nome+".");
-            tentativas=0;
             busca.reiniciar();
         }
         boolean carregado=n.isLoaded(alvo);
@@ -167,7 +165,7 @@ final class Pedido implements Trabalho {
         var mira=carregado ? Quebra.pontoDeCorte(n,m,alvo) : null;
         if (mira==null || !m.onGround()) {
             quebra.limpar();
-            if (++tentativas>3000 || (tentativas%10==1 && !Caminho.viajar(m,alvo,1))) {
+            if (!busca.aproximar(alvo)) {
                 ignorados.add(alvo);
                 alvo=null;
                 m.getNavigation().stop();
