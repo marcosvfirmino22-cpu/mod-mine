@@ -162,7 +162,15 @@ final class Escavar implements Trabalho {
         // Planeja a caminhada até o primeiro ponto com visão e apoio. Nunca anda
         // na direção do bloco se o ponto de trabalho não estiver conectado à saída.
         for (var destino : mapa.keySet()) {
-            if (destino.equals(de)) continue;
+            if (destino.equals(de)) {
+                var centro=Vec3.atBottomCenterOf(de);
+                if (corpo.position().distanceToSqr(centro)>0.035) {
+                    corpo.getMoveControl().setWantedPosition(centro.x,centro.y,centro.z,Bot.PASSO);
+                    passos++;
+                    return Estado.TRABALHANDO;
+                }
+                continue;
+            }
             for (var p : opcoes) {
                 if (destino.distSqr(p)>58 || !visivel(p,destino,false) || !rota.voltarPossivel(destino,p)) continue;
                 if (Caminho.andar(corpo, mapa, destino)) {
@@ -239,7 +247,13 @@ final class Escavar implements Trabalho {
         if (atual.isAir()) { alvo = null; quebra.limpar(); return Estado.TRABALHANDO; }
         if (!contem(canto, alvo) || degrau(alvo) || alvo.getY() < fundo || !bolsa.podeQuebrar(mundo, alvo)
                 || atual.hasBlockEntity() || !atual.getFluidState().isEmpty()) return pausa("Bloco protegido em " + alvo.toShortString());
-        if (Caminho.apoia(corpo, alvo) || !rota.voltarPossivel(de,alvo))
+        if (Caminho.apoia(corpo,alvo)) {
+            cancelar();
+            alvo=null;
+            passos++;
+            return Estado.TRABALHANDO;
+        }
+        if (!rota.voltarPossivel(de,alvo))
             return pausa("Quebrar este bloco cortaria o caminho de saída. Confira a escada.");
         for (var jogador : mundo.players()) {
             if (!jogador.isSpectator() && jogador.blockPosition().below().equals(alvo))
@@ -251,7 +265,7 @@ final class Escavar implements Trabalho {
                 return pausa("Há líquido junto de " + alvo.toShortString() + ". Drene ou isole a área.");
         }
         var mira = Quebra.pontoDeCorte(mundo, corpo, alvo);
-        if (mira == null) return pausa("Não vejo o bloco em " + alvo.toShortString() + ".");
+        if (mira == null) { cancelar(); alvo=null; passos++; return Estado.TRABALHANDO; }
         switch (quebra.cortar(alvo, mira, true)) {
             case QUEBROU -> { quebrados++; alvo = null; passos = 0; }
             case LOTADO -> { return voltar(Estado.LOTADO); }

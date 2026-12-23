@@ -93,7 +93,7 @@ final class CortarMadeira implements Trabalho {
             switch (resultado) {
                 case LOTADO -> { return Estado.LOTADO; }
                 case BLOQUEADO, FERRAMENTA -> { ignorados.add(alvo); alvo = null; }
-                case QUEBROU -> { juntados += quebra.ultimoTotal; alvo = null; }
+                case QUEBROU -> { juntados += tipo == Madeira.QUALQUER ? quebra.ultimoTotal : quebra.ultimoDrop(tipo.item()); alvo = null; }
                 default -> {}
             }
         }

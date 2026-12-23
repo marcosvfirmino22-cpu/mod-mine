@@ -31,9 +31,16 @@ public final class Bot {
     private boolean seguindo = true, entregando, pausado, menu;
     private int espera, viagem;
     private Trabalho tarefa;
+    Pedido pedido;
     private BlockPos bau;
     private String base = "", area = "", motivo = "";
     BlockPos selecao;
+    private Aparencia visual = Aparencia.STEVE;
+    Aparencia aparencia() { return visual; }
+    void aparencia(Aparencia nova) {
+        visual = nova;
+        corpo.setCustomName(nova.marca());
+    }
 
     Bot(Mob corpo) {
         this.corpo = corpo;
@@ -60,7 +67,7 @@ public final class Bot {
             mob.getAttribute(atributo).setBaseValue(jogador.getBaseValue(atributo));
         }
         mob.removeAllGoals(goal -> true); // quem decide o que fazer é o nosso código
-        mob.setCustomName(Component.literal("Bot"));
+        mob.setCustomName(Aparencia.STEVE.marca());
         mob.setCustomNameVisible(true);
         mob.setPersistenceRequired();
     }
@@ -114,7 +121,7 @@ public final class Bot {
             tarefa.cancelar();
             if (estado != Trabalho.Estado.LOTADO) {
                 falar.accept(tarefa.descricao() + (estado == Trabalho.Estado.SEM_ARVORE
-                    ? " • Sem mais árvores ao alcance." : " • Concluído."));
+                    ? " • Sem mais árvores ao alcance." : " • Coleta encerrada. Vou entregar."));
                 tarefa = null;
             }
             entregando = true;
@@ -162,6 +169,7 @@ public final class Bot {
     void iniciar(Trabalho trabalho) {
         setSeguindo(false);
         tarefa = trabalho;
+        if (trabalho instanceof Pedido p) pedido = p;
         area = dimensao();
     }
 
@@ -226,17 +234,27 @@ public final class Bot {
     CompoundTag salvar() {
         var n = new CompoundTag();
         bolsa.salvar(n);
+        n.putString("visual", visual.name());
         if (bau != null) { n.putLong("bau", bau.asLong()); n.putString("base", base); }
         n.putString("area", area);
         n.putBoolean("entrega", entregando);
-        if (tarefa != null) tarefa.salvar(n);
+        if (pedido != null) {
+            pedido.salvar(n);
+            n.putBoolean("listaAtiva",tarefa==pedido);
+        }
+        if (tarefa != null && tarefa != pedido) tarefa.salvar(n);
         return n;
     }
 
     void carregar(CompoundTag n) {
         bolsa.carregar(n);
+        for (var a : Aparencia.values()) if (a.name().equals(n.getStringOr("visual", "STEVE"))) aparencia(a);
         if (n.contains("bau")) { bau = BlockPos.of(n.getLongOr("bau", 0)); base = n.getStringOr("base", ""); }
         area = n.getStringOr("area", "");
+        if (n.contains("linhas")) {
+            pedido = Pedido.restaurar(bolsa,n);
+            if (n.getBooleanOr("listaAtiva",false)) tarefa=pedido;
+        }
         if (n.contains("chunk")) tarefa = Escavar.restaurar(bolsa, n);
         if (n.contains("madeira")) tarefa = CortarMadeira.restaurar(bolsa, n);
         entregando = n.getBooleanOr("entrega", false);
