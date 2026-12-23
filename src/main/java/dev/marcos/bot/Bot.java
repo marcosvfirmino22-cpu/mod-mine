@@ -28,12 +28,19 @@ public final class Bot {
     static final double PASSO = 1.0;
     private final Mob corpo;
     final Mochila bolsa;
-    private boolean seguindo = true, entregando, pausado, menu, pousando;
+    private boolean seguindo = true, entregando, pausado, menu;
     private int espera, viagem;
     private Trabalho tarefa;
+    Pedido pedido;
     private BlockPos bau;
     private String base = "", area = "", motivo = "";
     BlockPos selecao;
+    private Aparencia visual = Aparencia.STEVE;
+    Aparencia aparencia() { return visual; }
+    void aparencia(Aparencia nova) {
+        visual = nova;
+        corpo.setCustomName(nova.marca());
+    }
 
     Bot(Mob corpo) {
         this.corpo = corpo;
@@ -60,7 +67,7 @@ public final class Bot {
             mob.getAttribute(atributo).setBaseValue(jogador.getBaseValue(atributo));
         }
         mob.removeAllGoals(goal -> true); // quem decide o que fazer é o nosso código
-        mob.setCustomName(Component.literal("Bot"));
+        mob.setCustomName(Aparencia.STEVE.marca());
         mob.setCustomNameVisible(true);
         mob.setPersistenceRequired();
     }
@@ -68,6 +75,24 @@ public final class Bot {
     /** A marca acompanha o corpo mesmo se o nome mudar ou a região for recarregada. */
     public static boolean ehAjudante(Entity alvo) {
         return alvo != null && alvo.getType() == EntityTypes.EVOKER && alvo.entityTags().contains(MARCA);
+    }
+
+    /** Como ao andar agachado na beirada, corte só a componente horizontal
+     * que levaria a uma queda maior que um degrau. O salto e a gravidade são do jogo. */
+    public static Vec3 evitarQueda(Entity e, Vec3 movimento) {
+        if (!(e.level() instanceof ServerLevel n) || !ehAjudante(e) || e.isInWater()) return movimento;
+        double x=e.getX(), z=e.getZ();
+        double dx=movimento.x, dz=movimento.z;
+        if (!apoio(n,x+dx,e.getY(),z)) dx=0;
+        if (!apoio(n,x+dx,e.getY(),z+dz)) dz=0;
+        return new Vec3(dx,movimento.y,dz);
+    }
+    private static boolean apoio(ServerLevel n,double x,double y,double z) {
+        var destino=BlockPos.containing(x,y+0.001,z);
+        if (!n.isLoaded(destino) || !n.getWorldBorder().isWithinBounds(destino)
+                || !n.getFluidState(destino).isEmpty()) return false;
+        return Caminho.piso(n,destino) || (Caminho.livre(n,destino) && (Caminho.piso(n,destino.below())
+            || (Caminho.livre(n,destino.below()) && Caminho.piso(n,destino.below(2)))));
     }
 
     String dimensao() { return corpo.level().dimension().identifier().toString(); }
@@ -100,10 +125,6 @@ public final class Bot {
     }
 
     void tick(LivingEntity dono, Consumer<ItemStack> entregar, Consumer<String> falar) {
-        if (pousando) {
-            corpo.fallDistance = 0;
-            if (corpo.onGround() || corpo.isNoGravity() || corpo.isInWater()) pousando = false;
-        }
         if (corpo.level() != dono.level() || menu || pausado) return;
         if (dono instanceof ServerPlayer jogador) bolsa.dono = jogador;
         if (tarefa != null && !entregando) {
@@ -118,7 +139,7 @@ public final class Bot {
             tarefa.cancelar();
             if (estado != Trabalho.Estado.LOTADO) {
                 falar.accept(tarefa.descricao() + (estado == Trabalho.Estado.SEM_ARVORE
-                    ? " • Sem mais árvores ao alcance." : " • Concluído."));
+                    ? " • Sem mais árvores ao alcance." : " • Coleta encerrada. Vou entregar."));
                 tarefa = null;
             }
             entregando = true;
@@ -128,10 +149,14 @@ public final class Bot {
         if (entregando) {
             if (bau != null && !base.equals(dimensao())) { pausar("O baú está em outra dimensão.", falar); return; }
             Vec3 pos = bau != null ? Vec3.atCenterOf(bau) : dono.position();
-            if (corpo.position().distanceToSqr(pos) > (bau == null ? 16 : 9)) {
-                if (++viagem > 1800) { pausar("Não alcancei o destino. Confira o caminho e o baú.", falar); return; }
+            boolean acessivel = bau == null ? corpo.hasLineOfSight(dono)
+                : Quebra.pontoDeCorte((ServerLevel)corpo.level(), corpo, bau) != null;
+            if (!corpo.onGround() || !acessivel || corpo.position().distanceToSqr(pos) > (bau == null ? 16 : 9)) {
+                if (++viagem > 600) { pausar("Não alcancei o destino. Confira o caminho e o baú.", falar); return; }
                 if (--espera <= 0) {
-                    corpo.getNavigation().moveTo(pos.x, pos.y, pos.z, PASSO);
+                    if (!Caminho.andarAte(corpo, BlockPos.containing(pos), 1)) {
+                        if (viagem > 60) { pausar("Sem caminho seguro ou visão até o destino.", falar); return; }
+                    }
                     espera = 10;
                 }
                 return;
@@ -162,6 +187,7 @@ public final class Bot {
     void iniciar(Trabalho trabalho) {
         setSeguindo(false);
         tarefa = trabalho;
+        if (trabalho instanceof Pedido p) pedido = p;
         area = dimensao();
     }
 
@@ -212,7 +238,6 @@ public final class Bot {
     void setSeguindo(boolean valor) {
         interromper();
         tarefa = null;
-        if (corpo.isNoGravity()) pousando = true;
         corpo.setNoGravity(false);
         seguindo = valor;
         pausado = entregando = false;
@@ -227,17 +252,27 @@ public final class Bot {
     CompoundTag salvar() {
         var n = new CompoundTag();
         bolsa.salvar(n);
+        n.putString("visual", visual.name());
         if (bau != null) { n.putLong("bau", bau.asLong()); n.putString("base", base); }
         n.putString("area", area);
         n.putBoolean("entrega", entregando);
-        if (tarefa != null) tarefa.salvar(n);
+        if (pedido != null) {
+            pedido.salvar(n);
+            n.putBoolean("listaAtiva",tarefa==pedido);
+        }
+        if (tarefa != null && tarefa != pedido) tarefa.salvar(n);
         return n;
     }
 
     void carregar(CompoundTag n) {
         bolsa.carregar(n);
+        for (var a : Aparencia.values()) if (a.name().equals(n.getStringOr("visual", "STEVE"))) aparencia(a);
         if (n.contains("bau")) { bau = BlockPos.of(n.getLongOr("bau", 0)); base = n.getStringOr("base", ""); }
         area = n.getStringOr("area", "");
+        if (n.contains("linhas")) {
+            pedido = Pedido.restaurar(bolsa,n);
+            if (n.getBooleanOr("listaAtiva",false)) tarefa=pedido;
+        }
         if (n.contains("chunk")) tarefa = Escavar.restaurar(bolsa, n);
         if (n.contains("madeira")) tarefa = CortarMadeira.restaurar(bolsa, n);
         entregando = n.getBooleanOr("entrega", false);

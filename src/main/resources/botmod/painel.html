@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10191b">
+<title>Ajudante • Controle local</title>
+<style>
+:root{color-scheme:dark;--bg:#0e171a;--card:#172427;--line:#304245;--ink:#f0f6f1;--muted:#adbfbc;--green:#aff28a;--gold:#ffd184;--red:#ffad9c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main,header,nav{max-width:640px;margin:auto;padding:0 16px}header,nav,.row,.head{display:flex;align-items:center;gap:10px}
+header{height:76px}header b{font-size:21px;letter-spacing:-.6px}header small{margin-left:auto}
+main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;vertical-align:middle}
+.logo{width:40px;height:40px;stroke:none;fill:var(--green)}
+h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:-.8px}h2{font-size:17px;margin-bottom:12px}p{overflow-wrap:anywhere}p+p{margin-top:8px}
+small,label,.info{color:var(--muted);font-size:13px}.info{margin:8px 0 14px}
+label{display:block;min-width:0}label>*{margin-top:5px}.row>*{flex:1;min-width:0}.row{align-items:end}
+button,input,select{font:inherit;font-size:16px;padding:11px;border:1px solid var(--line);border-radius:12px;background:#101b1f;color:var(--ink);width:100%;min-height:48px}
+button{font-size:14px;font-weight:650;background:#26373b;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.42;cursor:default}button:active{transform:scale(.98)}button:focus-visible,input:focus,select:focus{outline:2px solid var(--green)}
+button.primary{background:var(--green);color:#132610;border-color:transparent}button.danger{color:var(--red);background:#332626;border-color:#563e39}
+button.flat{background:transparent}button svg{margin-right:5px}article,#statusBox{background:var(--card);border:1px solid var(--line);border-radius:19px;padding:16px;margin-bottom:14px}
+#statusBox{background:linear-gradient(115deg,#203829,#152b29);border-color:#30523c}
+#statusBox small,.badge{color:var(--green);letter-spacing:1.5px;font-weight:700;font-size:11px;text-transform:uppercase}
+#status{margin-top:6px;font-size:16px;font-weight:550}.head{justify-content:space-between}.head span{font:13px monospace;color:var(--muted)}
+#login{margin-top:9vh;padding:24px}#login input{font:24px monospace;letter-spacing:5px;text-align:center;margin:10px 0 16px}
+.grid{display:grid;gap:9px;grid-template-columns:1fr 1fr}.gap{margin-top:12px}.gold{color:var(--gold)}
+nav{position:fixed;z-index:2;bottom:0;left:0;right:0;gap:2px;padding:8px 8px calc(9px + env(safe-area-inset-bottom));background:#142125;border-top:1px solid var(--line)}
+nav button{border:none;flex:1;min-width:0;background:none;color:var(--muted);font-size:12px;padding:7px 1px}
+nav svg{display:block;margin:0 auto 4px}nav button[aria-current=true]{color:var(--green);background:#24392d}
+[hidden]{display:none!important}#msg{position:fixed;bottom:calc(94px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:3;background:#ecf6ed;color:#10231d;font-size:14px;font-weight:600;padding:13px 17px;border-radius:13px;box-shadow:0 8px 30px #0005;width:min(90vw,540px)}
+#rows .row{margin:9px 0}#rows select{flex:2.3}#rows button{flex:0 0 43px;padding:4px;color:var(--red)}#rows button svg{margin:0}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+td,th{padding:10px 2px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}td:first-child,th:first-child{text-align:left}td:last-child{color:var(--green)}
+#slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#slots div{padding:8px;background:#101b1f;border-radius:9px;overflow-wrap:anywhere;font-size:12px;min-height:53px}
+#slots small{font-size:11px;display:block}#slots b{color:var(--green);float:right}#slots .cheio{outline:1px solid #40594a}
+#looks .ativo{border-color:var(--green);background:#243c2b;color:var(--green)}
+</style>
+</head>
+<body>
+<header><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path fill-rule="evenodd" d="M14 1h4v5h9v4h4v15h-5v4H6v-4H1V10h4V6h9zM6 11v11h20V11zM10 14h4v5h-4zm8 0h4v5h-4z"/></svg><b>Ajudante</b><small id="net">Rede local</small></header>
+<main>
+<article id="login">
+<span class="badge">Pareamento</span><h1>Conectar ao mundo</h1>
+<p class="info">No Minecraft, digite <b>/bot painel</b>. Use o código do chat em até 3 minutos.</p>
+<form id="pair"><label>Código de 8 dígitos<input id="pin" inputmode="numeric" autocomplete="off" pattern="[0-9]{8}" maxlength="8" required placeholder="00000000"></label>
+<button class="primary">Conectar</button></form>
+<p class="info">Use apenas em uma rede de confiança. A conexão local usa HTTP sem criptografia.</p>
+</article>
+<div id="app" hidden>
+<div id="statusBox" role="status"><div class="head"><small id="task">Agora</small><span id="pos"></span></div><p id="status"></p></div>
+<section id="home">
+<article><h2>Controles rápidos</h2><div class="grid">
+<button class="primary" data-act="chamar" data-icon="call">Chamar</button><button data-act="seguir" data-icon="follow">Seguir</button>
+<button data-act="pausar" data-icon="pause">Pausar</button><button data-act="continuar" data-icon="play">Continuar</button>
+<button data-act="parar" data-icon="stop">Cancelar</button><button data-act="inventario" data-icon="bag">Inventário</button>
+</div></article>
+<article><h2>Destino da coleta</h2><p class="info">Mire no baú ou barril no jogo. Para receber os itens pessoalmente, desvincule o baú.</p>
+<div class="row"><button data-act="bau">Vincular baú</button><button data-act="desvincular" class="flat">Desvincular</button></div></article>
+<article><h2>Oficina</h2><div class="row"><label>Ferramenta<select id="tool"><option value="PICARETA">Picareta</option><option value="MACHADO">Machado</option><option value="PA">Pá</option><option value="ENXADA">Enxada</option></select></label>
+<label>Material<select id="mat"><option value="PEDRA">Pedra</option><option value="MADEIRA">Madeira</option><option value="COBRE">Cobre</option><option value="FERRO">Ferro</option><option value="DIAMANTE">Diamante</option></select></label></div>
+<div class="row gap"><button id="craft">Fabricar</button><button data-act="machado">Dar machado</button></div></article>
+<div class="row"><button class="flat" data-act="status">Atualizar</button><button class="danger" data-act="remover">Remover bot</button></div>
+</section>
+<section id="collect" hidden>
+<article id="summary" hidden><h2>Último pedido</h2><table><thead><tr><th>Item</th><th>Pedido</th><th>Coletado</th><th>Falta</th></tr></thead><tbody id="progress"></tbody></table><p class="info">A coleta conta os itens obtidos. Confira o status da entrega e o baú.</p></article>
+<article><h2>Lista de coleta</h2><p class="info">Até 10 itens diferentes, de 1 a 4096 unidades. Minerais precisam estar expostos. Evite pedir perto de construções.</p>
+<form id="order"><div id="rows"></div><div class="row gap"><button id="add" type="button" class="flat">+ Item</button><button class="primary">Enviar lista</button></div></form></article>
+<article><h2>Madeira por espécie</h2><form id="woods"><div class="row"><label>Árvore<select id="wood"></select></label><label>Troncos<input id="qty" type="number" min="1" max="4096" value="32" required></label></div><button class="gap">Buscar madeira</button></form></article>
+</section>
+<section id="dig" hidden>
+<article><h2>Área de escavação</h2><p id="here" class="info"></p><button data-act="aqui">Selecionar minha chunk</button>
+<form id="choose"><div class="row gap"><label>Chunk X<input id="cx" type="number" required></label><label>Chunk Z<input id="cz" type="number" required></label></div><button class="flat gap">Selecionar por coordenadas</button></form></article>
+<article><h2>Confirmar escavação</h2><p id="area" class="gold"></p><p class="info">Saia da área. O bot preserva degraus, mas pode destruir construções. Comece com uma camada em uma cópia do mundo.</p>
+<form id="start"><label>Y final, inclusive<input type="number" id="depth" required></label><button id="digBtn" class="danger gap" disabled>Iniciar escavação</button></form></article>
+</section>
+<section id="bag" hidden><article><h2>Mochila e equipamento</h2><button class="primary" data-act="inventario">Abrir no Minecraft</button>
+<p class="info">Aproxime-se a até 8 blocos. A troca de itens é feita dentro do jogo. O painel mostra os 41 espaços em tempo real.</p><div id="slots"></div></article></section>
+<section id="look" hidden><article><h2>Aparência do ajudante</h2><p class="info">Só o visual muda. A altura de passagem, a velocidade e os equipamentos continuam iguais.</p><div id="looks" class="grid"></div></article>
+<article><h2>Conexão local</h2><p class="info">Para encerrar o painel e invalidar o acesso, digite <b>/bot painel fechar</b> no jogo.</p><button id="forget" class="flat">Esquecer acesso neste aparelho</button></article></section>
+</div></main>
+<p role="alert" id="msg" hidden></p>
+<nav hidden><button data-tab="home" data-icon="home" aria-current="true">Início</button><button data-tab="collect" data-icon="list">Coleta</button><button data-tab="dig" data-icon="pick">Chunk</button><button data-tab="bag" data-icon="bag">Mochila</button><button data-tab="look" data-icon="face">Visual</button></nav>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), all=q=>Array.from(document.querySelectorAll(q));
+const icons={home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',list:'M9 5H21M9 12H21M9 19H21M3 5H4M3 12H4M3 19H4',pick:'M3 21L15 9M8 3Q19 3 21 16L8 3M16 4L19 7',bag:'M8 6V3H16V6M5 6H19L21 12V21H3V12ZM7 21V14H17V21M9 10H15',face:'M3 7H21V20H3ZM12 3V7M8 12V15M16 12V15',call:'M4 12H20M12 4V20',follow:'M3 10L21 3L14 21L11 13Z',pause:'M8 5V19M16 5V19',play:'M6 4V20L20 12Z',stop:'M5 5H19V19H5Z'};
+for(const b of all('[data-icon]'))b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[b.dataset.icon]+'"/></svg>');
+let token=sessionStorage.getItem('ajudante'),data,busy=false,timer,ready=false;
+function note(s){clearTimeout(timer);$('msg').textContent=s;$('msg').hidden=false;timer=setTimeout(()=>$('msg').hidden=true,5100)}
+function forget(){token=null;sessionStorage.removeItem('ajudante');$('app').hidden=true;document.querySelector('nav').hidden=true;$('login').hidden=false;$('net').textContent='Rede local';$('pin').value='';ready=false;$('rows').replaceChildren()}
+async function post(url,body){
+ const h={'X-Ajudante':'1'};if(token)h.Authorization='Bearer '+token;
+ const res=await fetch(url,{method:'POST',headers:h,body,signal:AbortSignal.timeout(6500)});
+ if(res.status===401){forget();throw Error('Código inválido ou sessão expirada. Use /bot painel no jogo.')}
+ if(!res.ok)throw Error('Sem resposta do mundo. Confira se o jogo está pausado.');
+ return res;
+}
+$('pair').onsubmit=async e=>{e.preventDefault();try{token=await (await post('/parear',$('pin').value)).text();sessionStorage.setItem('ajudante',token);$('pin').value='';await send()}catch(e){note(e.message)}};
+async function send(action='estado'){
+ if(!token)return;
+ if(busy){if(action!=='estado') note('Aguarde a atualização e toque de novo.');return}
+ busy=true;
+ try{data=await (await post('/bot',action)).json();render();if(data.mensagem)note(data.mensagem)}
+ catch(e){$('net').textContent='Desconectado';if(action!=='estado'||!ready)note(e.message)}
+ finally{busy=false}
+}
+function options(el,list){el.replaceChildren();for(const [key,name] of Object.entries(list))el.add(new Option(name,key))}
+function add(){
+ if($('rows').children.length>=10)return;
+ const row=document.createElement('div');row.className='row';
+ row.innerHTML='<select aria-label="Item"></select><input type="number" aria-label="Quantidade" value="16" min="1" max="4096" required><button type="button" aria-label="Excluir item">×</button>';
+ const sel=row.firstChild;options(sel,data.recursos);sel.value=Object.keys(data.recursos).find(v=>!all('#rows select').some(s=>s.value===v));
+ row.lastChild.onclick=()=>{row.remove();$('add').disabled=false};$('rows').append(row);$('add').disabled=$('rows').children.length>=10;
+}
+function render(){
+ $('login').hidden=true;$('app').hidden=false;document.querySelector('nav').hidden=false;$('net').textContent='● Conectado';
+ $('task').textContent=data.ocupado?'Em serviço':'Agora';$('status').textContent=data.status;$('pos').textContent=data.pos||'';
+ $('here').textContent='Você está na chunk '+data.cx+', '+data.cz+' • Y '+data.y;
+ $('area').textContent=data.selecao||'Escolha uma chunk acima.';$('digBtn').disabled=!data.selecao||data.ocupado;
+ if(!ready){
+  options($('wood'),data.madeiras);$('cx').value=data.cx;$('cz').value=data.cz;
+  $('depth').min=data.min;$('depth').max=data.max;$('depth').value=Math.max(data.min,data.y-1);
+  $('looks').replaceChildren();
+  for(const [k,n] of Object.entries(data.visuais)){let b=document.createElement('button');b.textContent=n;b.dataset.skin=k;b.onclick=()=>send('visual '+k);$('looks').append(b)}
+  add();ready=true;
+ }
+ for(const b of all('[data-skin]')){b.classList.toggle('ativo',b.dataset.skin===data.visual);b.setAttribute('aria-pressed',b.dataset.skin===data.visual)}
+ $('slots').replaceChildren();
+ const nomes={28:'Mão',37:'Cabeça',38:'Peito',39:'Pernas',40:'Pés',41:'Mão extra'};
+ for(const s of data.slots){let el=document.createElement('div'),num=document.createElement('small'),q=document.createElement('b');num.textContent=nomes[s.slot]||'#'+s.slot;el.append(num);
+ if(s.qtd){el.className='cheio';q.textContent='×'+s.qtd;el.append(q,s.nome);el.title=s.id;if(s.usos!=null){let v=document.createElement('small');v.textContent=s.usos+' usos';el.append(v)}}else el.append('—');$('slots').append(el)}
+ $('summary').hidden=!data.linhas.length;$('progress').replaceChildren();
+ for(const l of data.linhas){const r=$('progress').insertRow();for(const v of [l.nome,l.pedido,l.coletado,l.falta])r.insertCell().textContent=v}
+}
+for(const b of all('[data-tab]'))b.onclick=()=>{for(const s of all('section'))s.hidden=s.id!==b.dataset.tab;for(const t of all('[data-tab]'))t.setAttribute('aria-current',b===t);window.scrollTo(0,0)};
+for(const b of all('[data-act]'))b.onclick=()=>{const a=b.dataset.act;if(a==='remover'&&!confirm('Remover o bot e devolver os itens?'))return;
+ if(data.ocupado&&['parar','seguir','chamar'].includes(a)&&!confirm(a==='chamar'?'Chamar o bot e pausar a tarefa?':'Cancelar a tarefa atual?'))return;send(a)};
+$('craft').onclick=()=>send('fabricar '+$('tool').value+' '+$('mat').value);
+$('add').onclick=add;
+$('woods').onsubmit=e=>{e.preventDefault();send('madeira '+$('wood').value+' '+$('qty').value)};
+$('order').onsubmit=e=>{e.preventDefault();const rows=all('#rows .row'),names=rows.map(r=>r.firstChild.value);if(!rows.length||names.length!==new Set(names).size)return note('Escolha de 1 a 10 itens diferentes.');
+ send('lista '+rows.map(r=>r.firstChild.value+':'+r.children[1].value).join(','))};
+$('choose').onsubmit=e=>{e.preventDefault();send('selecionar '+$('cx').value+' '+$('cz').value)};
+$('start').onsubmit=e=>{e.preventDefault();const y=$('depth').value;if(data.selecao&&confirm(data.selecao+' até Y '+y+'. Os blocos serão destruídos. Iniciar?'))send('iniciar '+data.x+' '+data.z+' '+y)};
+$('forget').onclick=forget;
+send();setInterval(()=>{if(!document.hidden)send()},2200);
+</script>
+</body></html>

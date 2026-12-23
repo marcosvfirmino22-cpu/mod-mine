@@ -1,0 +1,127 @@
+package dev.marcos.bot;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
+
+/** Pontos são os pés, nunca a cabeça. Cada aresta também pode ser percorrida na volta. */
+final class Caminho {
+    private final ServerLevel nivel;
+    private final BlockPos canto;
+    final BlockPos saida;
+
+    Caminho(ServerLevel nivel, BlockPos canto, BlockPos saida) {
+        this.nivel = nivel;
+        this.canto = canto;
+        this.saida = saida;
+    }
+
+    static boolean livre(ServerLevel n, BlockPos p) {
+        if (!n.isLoaded(p) || !n.getWorldBorder().isWithinBounds(p)) return false;
+        var b = n.getBlockState(p);
+        return b.getFluidState().isEmpty() && b.getCollisionShape(n, p).isEmpty()
+            && !b.is(Blocks.FIRE) && !b.is(Blocks.SOUL_FIRE) && !b.is(Blocks.POWDER_SNOW)
+            && !b.is(Blocks.SWEET_BERRY_BUSH) && !b.is(Blocks.WITHER_ROSE);
+    }
+
+    static boolean piso(ServerLevel n, BlockPos p) {
+        if (!n.isLoaded(p) || !n.getWorldBorder().isWithinBounds(p)) return false;
+        var b = n.getBlockState(p);
+        return b.isCollisionShapeFullBlock(n, p) && b.getFluidState().isEmpty()
+            && !b.is(Blocks.MAGMA_BLOCK) && !b.is(Blocks.POWDER_SNOW) && !b.is(Blocks.CACTUS);
+    }
+
+    static boolean seguro(ServerLevel n, BlockPos p) {
+        return piso(n, p.below()) && livre(n, p) && livre(n, p.above());
+    }
+
+    static boolean apoia(Mob mob, BlockPos p) {
+        var caixa = mob.getBoundingBox();
+        return p.getY() < caixa.minY && p.getY()+1.51 >= caixa.minY
+            && caixa.minX < p.getX()+1 && caixa.maxX > p.getX()
+            && caixa.minZ < p.getZ()+1 && caixa.maxZ > p.getZ();
+    }
+
+    static boolean andarAte(Mob mob, BlockPos p, int tolerancia) {
+        var nav = mob.getNavigation();
+        nav.stop();
+        var n=(ServerLevel)mob.level();
+        Path caminho=nav.createPath(p,tolerancia);
+        if (caminho!=null && caminho.canReach() && valido(n,caminho) && nav.moveTo(caminho,Bot.PASSO)) return true;
+
+        // Um baú ou minério não é uma posição onde se possa ficar em pé.
+        // Se a navegação comum rejeitar uma passarela estreita, procure um
+        // apoio lateral acessível com a mesma regra de ida e volta do poço.
+        var de=mob.blockPosition();
+        if (!mob.onGround() || !seguro(n,de) || de.distSqr(p)>48*48) return false;
+        var livre=new Caminho(n,null,null);
+        var area=livre.buscar(de,p,null,tolerancia);
+        for (var pos:area.keySet()) {
+            if (pos.equals(de) || pos.distManhattan(p)>tolerancia) continue;
+            return andar(mob,area,pos);
+        }
+        return false;
+    }
+
+    private static boolean valido(ServerLevel n,Path caminho) {
+        for (int i=1;i<caminho.getNodeCount();i++) {
+            var a=caminho.getNodePos(i-1);
+            var b=caminho.getNodePos(i);
+            if (Math.abs(a.getY()-b.getY())>1 || !seguro(n,b)) return false;
+        }
+        return true;
+    }
+
+    // Busca limitada à área e à borda. Para validar uma quebra retiramos o apoio
+    // da malha antes de tocar no mundo. A mesma malha guia a saída para o baú.
+    Map<BlockPos,BlockPos> buscar(BlockPos inicio, BlockPos ate, BlockPos retirar) {
+        return buscar(inicio,ate,retirar,0);
+    }
+
+    private Map<BlockPos,BlockPos> buscar(BlockPos inicio, BlockPos ate, BlockPos retirar,int tolerancia) {
+        Map<BlockPos,BlockPos> anterior = new LinkedHashMap<>();
+        if (!seguro(nivel, inicio) || inicio.below().equals(retirar)) return anterior;
+        anterior.put(inicio, inicio);
+        var fila = new ArrayDeque<BlockPos>();
+        fila.add(inicio);
+        while (!fila.isEmpty() && anterior.size() < 1536) {
+            var a = fila.remove();
+            if (ate!=null && a.distManhattan(ate)<=tolerancia) break;
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                var lateral = a.relative(dir);
+                if (canto!=null) {
+                    int x=lateral.getX()-canto.getX(), z=lateral.getZ()-canto.getZ();
+                    if (x < -1 || x > 16 || z < -1 || z > 16) continue;
+                }
+                var b = !livre(nivel, lateral) ? lateral.above()
+                    : piso(nivel, lateral.below()) ? lateral : lateral.below();
+                if (anterior.containsKey(b) || b.below().equals(retirar) || !seguro(nivel, b)) continue;
+                if (a.getY() != b.getY() && !livre(nivel, (a.getY() < b.getY() ? a : b).above(2))) continue;
+                anterior.put(b, a);
+                fila.add(b);
+            }
+        }
+        return anterior;
+    }
+
+    boolean voltarPossivel(BlockPos de, BlockPos retirar) {
+        return buscar(de, saida, retirar).containsKey(saida);
+    }
+
+    static boolean andar(Mob mob, Map<BlockPos,BlockPos> anterior, BlockPos ate) {
+        if (!anterior.containsKey(ate)) return false;
+        var passos = new ArrayList<Node>();
+        for (var p = ate; ; p = anterior.get(p)) {
+            passos.add(new Node(p.getX(), p.getY(), p.getZ()));
+            if (p.equals(anterior.get(p))) break;
+        }
+        Collections.reverse(passos);
+        if (passos.size() > 9) passos.subList(9, passos.size()).clear();
+        return mob.getNavigation().moveTo(new Path(passos, passos.getLast().asBlockPos(), true), Bot.PASSO);
+    }
+}

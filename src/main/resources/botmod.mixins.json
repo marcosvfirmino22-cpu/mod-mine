@@ -3,5 +3,6 @@
   "package": "dev.marcos.bot.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": ["IronGolemMixin", "MobMixin", "CorpoMixin"],
+  "client": ["VisualMixin"],
   "injectors": { "defaultRequire": 1 }
 }

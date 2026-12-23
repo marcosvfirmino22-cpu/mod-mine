@@ -1,18 +1,29 @@
-# Bot Ajudante 0.3.1
+# Bot Ajudante 0.4.0
 
-Mod para Minecraft Java 26.4.1 com Fabric. O ajudante usa o corpo de um invocador pacífico. Golens de ferro ignoram o ajudante e continuam atacando os invocadores comuns.
-
-## Correções da 0.3.1
-
-- A coleta continua marcada para depósito mesmo se você reorganizar a mochila.
-- A seleção da ferramenta considera o encantamento Eficiência e o material necessário para colher o bloco.
-- As duas metades do baú duplo devem ficar fora da área de escavação.
-- O bot leva em conta a altura da colisão de cercas e muros ao escavar.
-- Quando o jogo descarta a entidade ainda viva, a próxima chamada recupera os equipamentos e a mochila. A morte continua separada dessa recuperação.
+Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. O salvamento da 0.3.1 é lido na chamada seguinte.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.3.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.4.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+
+## Usar pelo celular
+
+1. No mundo de um jogador, use `/bot painel`. Se o PC tiver mais de uma rede, o chat mostra os IPs. Digite `/bot painel 1` ou o número da rede do celular.
+2. Com o celular no mesmo Wi-Fi ou na mesma rede local do PC, abra no navegador o endereço HTTP exibido, incluindo a porta 8787. Digite os oito dígitos do chat em até três minutos. Deixe o mundo aberto e sem pausa.
+3. Em **Início**, chame o bot, pause ou retome a tarefa, vincule o baú e fabrique ferramentas. Para vincular, mantenha a mira do jogador no baú. Para dar o machado, segure-o na mão principal.
+4. Em **Mochila**, confira os 41 espaços, quantidades e durabilidade. Para transferir itens, chegue a até oito blocos do bot e toque em **Abrir no Minecraft**. Feche outras telas do jogo primeiro.
+5. Em **Visual**, escolha Steve pelo modelo padrão do jogo, porco, vaca, ovelha, galinha, coelho ou aldeão. A escolha permanece no salvamento do bot. A troca não muda colisão, locomoção, tarefa ou itens. Não há sistema de fome. Comida fica na mochila.
+6. Use `/bot painel fechar` para encerrar. Um novo `/bot painel` na rede escolhida invalida a sessão anterior. O painel também fecha ao sair do mundo.
+
+**Privacidade.** O painel fica desligado até o dono do mundo local abri-lo. Usa apenas uma interface IPv4 privada e aceita conexões da mesma sub-rede. Cada código funciona uma vez, com limite de cinco erros. A chave de sessão fica na aba do navegador, vinculada ao IP do aparelho, e vence após 30 minutos sem atividade ou 8 horas de uso. Reabra o painel se esquecer o acesso ou perder a sessão. As ações são predefinidas. O painel não aceita comandos do console.
+
+Use apenas em uma rede confiável. O HTTP local não cifra o tráfego. Não abra o mundo para LAN e não encaminhe portas do roteador para usar o painel. Se o Windows pedir permissão de rede, limite-a à rede privada. Em Wi-Fi de convidados, o isolamento entre aparelhos pode bloquear a comunicação. Um servidor dedicado não abre o painel.
+
+## Lista de coleta
+
+Em **Coleta**, escolha de um a dez recursos distintos, com 1 a 4096 unidades de cada. Toque em **+ Item** para acrescentar uma linha ou em **×** para excluir. O painel informa o pedido, os itens coletados de fato e o que falta. O status informa separadamente se o bot está entregando ou se o baú está cheio. A contagem é histórica e inclui o que você retirar da mochila. Guarde espaço no baú para eventuais excedentes de minérios.
+
+A lista aceita os nove tipos de troncos e quinze recursos de solo ou minério. Para os materiais de solo, o bot procura blocos expostos em até 12 blocos por eixo horizontal a partir da origem, entre três blocos abaixo e cinco acima. Ele não atravessa paredes para obter minérios. Terra, pedra e outros materiais de construções também podem ser escolhidos. Comece em uma área livre. Ferramentas com Toque Suave podem dar um item diferente do pedido. Se faltar recurso ou ferramenta, o bot informa o motivo e guarda o progresso. Corrija a causa e use **Continuar**.
 
 ## Primeira coleta
 
@@ -39,7 +50,9 @@ O comando aceita de 1 a 4096 troncos. Use Tab para completar a espécie. Os nome
 1. Entre na chunk e use `/bot chunk selecionar`, ou use `/bot chunk selecionar -2 3` com as coordenadas **da chunk** X e Z. Uma chunk mede 16 × 16 blocos. Nesse exemplo, o intervalo é de X −32 a −17 e de Z 48 a 63.
 2. Confira os limites na mensagem, saia da área e fique perto. Só selecionar não altera blocos.
 3. Use `/bot chunk iniciar 60` para escavar da superfície até Y 60, inclusive. **Sem o número, `/bot chunk iniciar` vai até o limite inferior do mundo.** A escavação de cada coluna termina no primeiro bloco inquebrável, como a rocha matriz.
-4. Confira `/bot status`. O bot precisa que a região continue carregada. Ele trabalha uma camada por vez, respeita o alcance de 4,5 blocos e a durabilidade. Dentro do poço o invocador pode se suspender para alcançar a camada seguinte e sair pela borda. Fora da escavação ele caminha no ritmo de Sobrevivência.
+4. Confira `/bot status`. O bot precisa que a região continue carregada. Ele trabalha uma camada por vez, respeita o alcance de 4,5 blocos e a durabilidade. Na aba **Chunk**, também é possível selecionar a área, limitar o Y e confirmar os limites antes de iniciar.
+
+O bot só minera com os pés apoiados e o bloco visível. Procura uma entrada na borda, verifica se consegue voltar após a quebra e deixa uma escada de blocos do terreno ao longo do perímetro interno. Esses blocos permanecem na escavação. Não retire a escada durante a tarefa. Em copas altas, cavernas, desníveis ou bordas sem apoio pode ser preciso abrir passagem ou preparar uma rampa manualmente. A volta para o baú também depende de um caminho transitável e visão do destino.
 
 O bot interrompe a escavação se encontrar líquidos, recipientes ou outros blocos com dados próprios, bloqueios de acesso, falta de ferramenta obrigatória ou de saída segura. Resolva a causa indicada antes de usar `/bot continuar`. Ele não drena água ou lava. Mantenha jogadores e animais longe da área.
 
@@ -56,6 +69,12 @@ O bot interrompe a escavação se encontrar líquidos, recipientes ou outros blo
 
 Quando a mochila enche, o bot leva a coleta ao destino e retoma o trabalho. Ferramentas e provisões fornecidas ficam com ele. Se o baú encher, o restante da carga é preservado. Libere espaço ou vincule outro baú e use `/bot continuar`. O progresso fica salvo com o jogador. Após sair e entrar, use `/bot chamar`. Na morte do ajudante os itens caem no local, conforme as regras do mundo.
 
+## Conferência antes de usar no mundo principal
+
+- Faça a primeira experiência em uma cópia. Escolha terreno plano, seco, com uma borda livre. Vincule um baú do lado de fora. Escolha Y um bloco abaixo dos pés para testar uma camada. Depois, teste três camadas e confira a saída.
+- Confira as animações ao trocar o visual e abra a mochila pelo telefone. Faça um pedido de dois recursos, teste um baú cheio, libere espaço e continue. Saia do mundo e use `/bot chamar` para verificar a restauração.
+- O teste no Chrome móvel do GitHub Actions usa o endereço de loopback do executor. As condições do seu Wi-Fi e a imagem final no cliente do jogo precisam ser conferidas no PC.
+
 ## Compilar e testar
 
-Use JDK 25 e Gradle 9.8.0. No IntelliJ IDEA abra a pasta que contém `build.gradle`, escolha o JDK 25 em Gradle JVM e execute `build`. Na linha de comando execute `gradle build`. Os testes de servidor Fabric estão em `src/gametest`. O JAR de instalação fica em `build/libs`.
+Use JDK 25 e Gradle 9.8.0. No IntelliJ IDEA abra a pasta que contém `build.gradle`, escolha o JDK 25 em Gradle JVM e execute `build`. Na linha de comando execute `gradle build`. Os testes de servidor Fabric estão em `src/gametest`. O JAR de instalação fica em `build/libs`. Em Actions, o teste de navegador usa o Chrome e o ChromeDriver do executor Ubuntu, com um endereço de loopback temporário. Fora do Actions, o mesmo teste verifica a comunicação HTTP e o pareamento sem iniciar o navegador. O servidor de teste simula o jogador que abre a mochila.

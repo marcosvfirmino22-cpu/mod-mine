@@ -143,6 +143,7 @@ public class AutonomiaTest {
         var escavacao = Escavar.restaurar(b.bolsa, salvo);
         t.onEachTick(() -> {
             var estado = escavacao.tick();
+            t.assertTrue(!mob.isNoGravity(), "Desligou a gravidade durante o serviço");
             t.assertTrue(estado != Trabalho.Estado.PAUSADO, "Interrompeu a escavação " + escavacao.bloqueio());
             if (estado == Trabalho.Estado.TERMINOU) {
                 t.assertTrue(mundo.getBlockState(p).isAir() && mundo.getBlockState(p.east()).isAir(), "Não limpou a camada");
@@ -182,7 +183,7 @@ public class AutonomiaTest {
         var mob = b.corpo();
         var canto = Escavar.canto(mob.getBlockX() >> 4, mob.getBlockZ() >> 4);
         var p = canto.offset(15, mundo.getMaxY()-35, 7);
-        var borda = p.east();
+        var borda = p.east().north();
         var bau = borda.east().above();
         mundo.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState());
         mundo.setBlockAndUpdate(p.below(), Blocks.DIRT.defaultBlockState());
@@ -260,13 +261,15 @@ public class AutonomiaTest {
         var borda = inicio.west();
         var rocha = inicio.below();
         var protegido = rocha.below();
-        var profundo = protegido.east();
+        var profundo = protegido.east(2);
         var tarefa = new Escavar(b.bolsa, canto, y-2);
         t.onEachTick(() -> {
             if (t.getTick() < 300) return;
             if (t.getTick() == 300) {
                 mundo.setBlockAndUpdate(borda, Blocks.STONE.defaultBlockState());
-                mundo.setBlockAndUpdate(rocha, Blocks.BEDROCK.defaultBlockState());
+                // Piso real de apoio. Duas aberturas na rocha dão vista para o fundo.
+                for (int i=0; i<256; i++) if (i!=2 && i!=4)
+                    mundo.setBlockAndUpdate(rocha.offset(i&15,0,i>>4), Blocks.BEDROCK.defaultBlockState());
                 mundo.setBlockAndUpdate(protegido, Blocks.STONE.defaultBlockState());
                 mundo.setBlockAndUpdate(profundo, Blocks.DIRT.defaultBlockState());
                 mundo.setBlockAndUpdate(profundo.east(2), Blocks.DIRT.defaultBlockState());
@@ -275,17 +278,18 @@ public class AutonomiaTest {
                 b.bolsa.setItem(14, new ItemStack(Items.DIAMOND_SHOVEL));
             }
             var estado = tarefa.tick();
+            t.assertTrue(!mob.isNoGravity(), "Voo durante a mineração");
             t.assertTrue(estado != Trabalho.Estado.PAUSADO, tarefa.descricao() + " " + tarefa.bloqueio() + " " + mob.position());
             if (estado == Trabalho.Estado.TERMINOU) {
                 for (int i = 0; i < 256; i++) t.assertTrue(mundo.getBlockState(inicio.offset(i&15,0,i>>4)).isAir(), "Sobrou bloco " + i);
                 t.assertTrue(mundo.getBlockState(borda).is(Blocks.STONE) && mundo.getBlockState(rocha).is(Blocks.BEDROCK)
                     && mundo.getBlockState(protegido).is(Blocks.STONE), "Saiu da área ou atravessou rocha matriz");
                 t.assertTrue(b.bolsa.copia().countItem(Items.DIRT) == 258 && mob.getMainHandItem().getDamageValue() == 258,
-                    "Contagem ou desgaste incorreto");
+                    "Contagem ou desgaste incorreto: " + b.bolsa.copia().countItem(Items.DIRT) + "/" + mob.getMainHandItem().getDamageValue());
                 System.out.println("CAMADA_OK 256 blocos + 2 abaixo, 258 drops, borda e rocha matriz preservadas, tick " + t.getTick());
                 mob.discard();
                 mundo.removeBlock(borda, false);
-                mundo.removeBlock(rocha, false);
+                for (int i=0; i<256; i++) mundo.removeBlock(rocha.offset(i&15,0,i>>4), false);
                 mundo.removeBlock(protegido, false);
                 t.succeed();
             }

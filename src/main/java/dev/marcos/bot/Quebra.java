@@ -29,6 +29,10 @@ final class Quebra {
     private double progresso;
     private int pausa;
     int ultimoTotal;
+    private java.util.List<ItemStack> drops = java.util.List.of();
+    int ultimoDrop(net.minecraft.world.item.Item tipo) {
+        return drops.stream().filter(s -> s.is(tipo)).mapToInt(ItemStack::getCount).sum();
+    }
 
     Quebra(Mochila mochila) { this.mochila = mochila; corpo = mochila.corpo; }
     boolean esperar() {
@@ -44,7 +48,10 @@ final class Quebra {
 
     /** Mede até a face visível atingida pelo raio, sem atravessar uma parede. */
     static Vec3 pontoDeCorte(ServerLevel mundo, Mob corpo, BlockPos pos) {
-        Vec3 olho = corpo.getEyePosition();
+        return pontoDeCorte(mundo, corpo, pos, corpo.getEyePosition());
+    }
+
+    static Vec3 pontoDeCorte(ServerLevel mundo, Mob corpo, BlockPos pos, Vec3 olho) {
         Vec3 centro = Vec3.atCenterOf(pos);
         if (olho.distanceToSqr(centro) > (ALCANCE + 1) * (ALCANCE + 1)) return null;
         Vec3 mira = atingir(mundo, corpo, pos, olho, centro);
@@ -121,6 +128,7 @@ final class Quebra {
         limpar();
         if (!mochila.cabe(itens)) return Resultado.LOTADO;
         if (!mundo.destroyBlock(alvo, false)) return Resultado.BLOQUEADO;
+        drops = itens;
         ultimoTotal = 0;
         for (ItemStack item : itens) {
             ultimoTotal += item.getCount();

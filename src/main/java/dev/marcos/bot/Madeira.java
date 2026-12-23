@@ -17,6 +17,10 @@ enum Madeira {
     private final String bloco;
     Madeira(String nome, String bloco) { this.nome = nome; this.bloco = bloco; }
 
+    net.minecraft.world.item.Item item() {
+        return BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(bloco));
+    }
+
     boolean aceita(BlockState estado) {
         if (!estado.is(BlockTags.LOGS)) return false;
         if (this == QUALQUER) return true;

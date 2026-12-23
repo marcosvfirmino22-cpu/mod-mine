@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "botmod",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "name": "Bot Ajudante",
   "description": "Um bot que ajuda no seu mundo.",
   "environment": "*",
