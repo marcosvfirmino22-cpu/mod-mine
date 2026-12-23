@@ -219,6 +219,7 @@ final class Escavar implements Trabalho {
                 return pausa("Há um jogador em cima de " + alvo.toShortString() + ". Saia da área.");
         }
         for (Direction dir : Direction.values()) {
+            if (!mundo.isLoaded(alvo.relative(dir))) return pausa("Carregue a área ao redor de " + alvo.toShortString() + ".");
             if (!mundo.getFluidState(alvo.relative(dir)).isEmpty())
                 return pausa("Há líquido junto de " + alvo.toShortString() + ". Drene ou isole a área.");
         }

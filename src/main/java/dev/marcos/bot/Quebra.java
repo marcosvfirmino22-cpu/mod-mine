@@ -56,7 +56,15 @@ final class Quebra {
             Math.clamp(olho.x, pos.getX() + 0.0001, pos.getX() + 0.9999),
             Math.clamp(olho.y, pos.getY() + 0.01, pos.getY() + 0.99),
             Math.clamp(olho.z, pos.getZ() + 0.0001, pos.getZ() + 0.9999));
-        return atingir(mundo, corpo, pos, olho, face);
+        mira = atingir(mundo, corpo, pos, olho, face);
+        if (mira != null) return mira;
+        // Camadas finas de neve e blocos parciais podem não cobrir o centro do cubo.
+        for (var caixa : mundo.getBlockState(pos).getShape(mundo, pos).toAabbs()) {
+            var ponto = caixa.getCenter().add(pos.getX(), pos.getY(), pos.getZ());
+            mira = atingir(mundo, corpo, pos, olho, ponto);
+            if (mira != null) return mira;
+        }
+        return null;
     }
 
     private static Vec3 atingir(ServerLevel mundo, Mob corpo, BlockPos pos, Vec3 olho, Vec3 ponto) {

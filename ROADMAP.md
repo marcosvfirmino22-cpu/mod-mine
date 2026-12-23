@@ -6,8 +6,9 @@
 | 2 | Pegar madeira | Claude | testado pelo jogador na 0.2.0 |
 | 2.1 | Testes de coleta com golem, interrupção e construção vizinha | ChatGPT | testado no servidor, pilar diagonal preservado |
 | 2.2 | Ritmo de caminhada, alcance e corte no padrão de Sobrevivência | ChatGPT | implementado, conferir no mundo do jogador |
-| 2.3 | Inventário, coleta por espécie, baú, ferramentas e escavação por chunk | ChatGPT | em desenvolvimento |
-| 3 | Fabricar e usar ferramentas | | |
+| 2.3 | Inventário de jogador, coleta por espécie e depósito em baú | ChatGPT | 0.3.0, testado no servidor |
+| 3 | Fabricar, equipar e repor ferramentas | ChatGPT | 0.3.0, testado no servidor |
+| 3.1 | Escavar uma chunk por camadas, com seleção, pausa e retorno à base | ChatGPT | 0.3.0, validar em cópia do mundo |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |

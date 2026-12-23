@@ -73,7 +73,7 @@ final class CortarMadeira implements Trabalho {
         }
         retornando = false;
         if (quebra.esperar()) return Estado.TRABALHANDO;
-        if (alvo == null || !tipo.aceita(mundo.getBlockState(alvo))) {
+        if (alvo == null || !mundo.isLoaded(alvo) || !tipo.aceita(mundo.getBlockState(alvo))) {
             quebra.limpar();
             alvo = procurar(mundo);
             tentando = 0;
@@ -139,6 +139,7 @@ final class CortarMadeira implements Trabalho {
         while (!fila.isEmpty() && vistos.size() <= 128) {
             BlockPos atual = fila.poll();
             for (BlockPos vizinho : BlockPos.betweenClosed(atual.offset(-1, -1, -1), atual.offset(1, 1, 1))) {
+                if (!mundo.isLoaded(vizinho)) continue;
                 BlockState bloco = mundo.getBlockState(vizinho);
                 if (bloco.getBlock() instanceof LeavesBlock && !bloco.getValue(LeavesBlock.PERSISTENT)) return true;
                 if (vizinho.getX() == inicio.getX() && vizinho.getZ() == inicio.getZ()
