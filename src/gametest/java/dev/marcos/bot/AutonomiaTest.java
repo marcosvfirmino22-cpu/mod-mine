@@ -261,14 +261,14 @@ public class AutonomiaTest {
         var borda = inicio.west();
         var rocha = inicio.below();
         var protegido = rocha.below();
-        var profundo = protegido.east();
+        var profundo = protegido.east(2);
         var tarefa = new Escavar(b.bolsa, canto, y-2);
         t.onEachTick(() -> {
             if (t.getTick() < 300) return;
             if (t.getTick() == 300) {
                 mundo.setBlockAndUpdate(borda, Blocks.STONE.defaultBlockState());
                 // Piso real de apoio. Duas aberturas na rocha dão vista para o fundo.
-                for (int i=0; i<256; i++) if (i!=1 && i!=3)
+                for (int i=0; i<256; i++) if (i!=2 && i!=4)
                     mundo.setBlockAndUpdate(rocha.offset(i&15,0,i>>4), Blocks.BEDROCK.defaultBlockState());
                 mundo.setBlockAndUpdate(protegido, Blocks.STONE.defaultBlockState());
                 mundo.setBlockAndUpdate(profundo, Blocks.DIRT.defaultBlockState());
@@ -285,7 +285,7 @@ public class AutonomiaTest {
                 t.assertTrue(mundo.getBlockState(borda).is(Blocks.STONE) && mundo.getBlockState(rocha).is(Blocks.BEDROCK)
                     && mundo.getBlockState(protegido).is(Blocks.STONE), "Saiu da área ou atravessou rocha matriz");
                 t.assertTrue(b.bolsa.copia().countItem(Items.DIRT) == 258 && mob.getMainHandItem().getDamageValue() == 258,
-                    "Contagem ou desgaste incorreto");
+                    "Contagem ou desgaste incorreto: " + b.bolsa.copia().countItem(Items.DIRT) + "/" + mob.getMainHandItem().getDamageValue());
                 System.out.println("CAMADA_OK 256 blocos + 2 abaixo, 258 drops, borda e rocha matriz preservadas, tick " + t.getTick());
                 mob.discard();
                 mundo.removeBlock(borda, false);

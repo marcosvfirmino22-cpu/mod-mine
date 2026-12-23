@@ -14,6 +14,11 @@ public class PainelTest {
     @GameTest
     public void painelDoDono(GameTestHelper t) {
         var p=(ServerPlayer)t.makeMockServerPlayer(GameType.SURVIVAL);
+        // O jogador simulado não recebe um ouvinte de rede por padrão.
+        // O menu precisa dele para enfileirar o pacote de abertura da tela.
+        p.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(t.getLevel().getServer(),
+            new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND),p,
+            net.minecraft.server.network.CommonListenerCookie.createInitial(p.getGameProfile(),false));
         var pos=t.absolutePos(new BlockPos(2,1,2));
         p.snapTo(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
         Painel.responder(p,"chamar");
@@ -46,6 +51,8 @@ public class PainelTest {
         for (String pedido:new String[]{"FERRO:0","FERRO:1,FERRO:5","TNT:1",
                 "FERRO:1,OURO:2,TERRA:4,CARVAO:5,COBRE:6,ACACIA:1,ESCURO:2,SELVA:4,AREIA:3,ARGILA:5,CASCALHO:2"})
             t.assertTrue(!Painel.responder(p,"lista "+pedido).isEmpty() && !b.ocupado(),"Aceitou lista inválida");
+        Painel.responder(p,"lista FERRO:1,OURO:2,TERRA:4,CARVAO:5,COBRE:6,ACACIA:1,ESCURO:2,SELVA:4,AREIA:3,ARGILA:5");
+        t.assertTrue(b.pedido.linhas.size()==10 && b.ocupado(),"Recusou dez linhas distintas");
         Painel.responder(p,"remover");
         t.succeed();
     }
