@@ -152,9 +152,12 @@ public final class Bot {
         if (entregando) {
             if (bau != null && !base.equals(dimensao())) { pausar("O baú está em outra dimensão.", falar); return; }
             Vec3 pos = bau != null ? Vec3.atCenterOf(bau) : dono.position();
-            boolean acessivel = bau == null ? corpo.hasLineOfSight(dono)
-                : Quebra.pontoDeCorte((ServerLevel)corpo.level(), corpo, bau) != null;
-            if (!corpo.onGround() || !acessivel || corpo.position().distanceToSqr(pos) > (bau == null ? 16 : 9)) {
+            // Só consulte a linha de visão no alcance de entrega. Um dono distante
+            // pode estar separado do bot por muitas chunks ainda descarregadas.
+            boolean perto = corpo.onGround() && corpo.position().distanceToSqr(pos) <= (bau == null ? 16 : 9);
+            boolean acessivel = perto && (bau == null ? corpo.hasLineOfSight(dono)
+                : Quebra.pontoDeCorte((ServerLevel)corpo.level(), corpo, bau) != null);
+            if (!acessivel) {
                 if (++viagem > 3600) { pausar("Não alcancei o destino. Confira o caminho e o baú.", falar); return; }
                 if (--espera <= 0) {
                     if (!Caminho.viajar(corpo, BlockPos.containing(pos), 1)) {
