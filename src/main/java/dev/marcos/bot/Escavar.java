@@ -21,6 +21,7 @@ final class Escavar implements Trabalho {
     private BlockPos alvo;
     private final BitSet fechadas = new BitSet(256);
     private int alturaLivre = Integer.MIN_VALUE;
+    private double alturaCamada;
     private String motivo;
     private Estado voltando;
     private Vec3 saida;
@@ -105,7 +106,15 @@ final class Escavar implements Trabalho {
         return false;
     }
 
+    private double topo(BlockPos p) {
+        var forma = mundo.getBlockState(p).getCollisionShape(mundo, p);
+        return p.getY() + (forma.isEmpty() ? 1.0 : Math.max(1.0, forma.max(Direction.Axis.Y)));
+    }
+
     private boolean aproximar() {
+        // Cercas e muros têm colisão acima do cubo. Cruze a camada acima do obstáculo.
+        double destino = topo(alvo);
+        double transito = Math.max(alturaLivre, Math.max(alturaCamada, destino));
         if (!sobreArea) {
             int x = Math.clamp(corpo.getBlockX(), canto.getX(), canto.getX()+15);
             int z = Math.clamp(corpo.getBlockZ(), canto.getZ(), canto.getZ()+15);
@@ -118,7 +127,7 @@ final class Escavar implements Trabalho {
                     }
                     return false;
                 }
-                entrada = new Vec3(x+0.5, Math.max(corpo.getY(), Math.max(alturaLivre, Math.max(y + 1.0, altura(x, z)))), z+0.5);
+                entrada = new Vec3(x+0.5, Math.max(corpo.getY(), Math.max(transito, altura(x, z))), z+0.5);
             }
             if (corpo.getY() < entrada.y - 0.12) {
                 mover(new Vec3(corpo.getX(), entrada.y, corpo.getZ()));
@@ -130,12 +139,12 @@ final class Escavar implements Trabalho {
         }
         // No fundo irregular, passe por cima da rocha matriz antes de descer na próxima coluna.
         boolean alinhado = Math.abs(corpo.getX()-alvo.getX()-0.5) <= 0.12 && Math.abs(corpo.getZ()-alvo.getZ()-0.5) <= 0.12;
-        double h = alinhado ? y + 1.0 : Math.max(y + 1.0, alturaLivre);
+        double h = alinhado ? destino : transito;
         if (Math.abs(corpo.getY() - h) > 0.12) {
             mover(new Vec3(corpo.getX(), h, corpo.getZ()));
             return false;
         }
-        return mover(new Vec3(alvo.getX()+0.5, h, alvo.getZ()+0.5)) && h == y + 1.0;
+        return mover(new Vec3(alvo.getX()+0.5, h, alvo.getZ()+0.5)) && h == destino;
     }
 
     private Vec3 bordaSegura() {
@@ -184,6 +193,7 @@ final class Escavar implements Trabalho {
         if (alvo == null) {
             // No máximo quatro camadas vazias por tick, mesmo em mundos com grandes vãos.
             for (int camada = 0; camada < 4 && y >= fundo; camada++) {
+                alturaCamada = y + 1.0;
                 double melhor = Double.MAX_VALUE;
                 for (int i = 0; i < 256; i++) {
                     if (fechadas.get(i)) continue;
@@ -197,6 +207,7 @@ final class Escavar implements Trabalho {
                         alturaLivre = Math.max(alturaLivre, y+1);
                         continue;
                     }
+                    alturaCamada = Math.max(alturaCamada, topo(p));
                     double d = corpo.position().distanceToSqr(Vec3.atCenterOf(p));
                     if (d < melhor) { melhor = d; alvo = p; }
                 }
@@ -226,7 +237,7 @@ final class Escavar implements Trabalho {
         var mira = Quebra.pontoDeCorte(mundo, corpo, alvo);
         if (mira == null) return pausa("Não vejo o bloco em " + alvo.toShortString() + ".");
         switch (quebra.cortar(alvo, mira, true)) {
-            case QUEBROU -> { alvo = null; passos = 0; }
+            case QUEBROU -> { corpo.setDeltaMovement(Vec3.ZERO); alvo = null; passos = 0; }
             case LOTADO -> { return voltar(Estado.LOTADO); }
             case BLOQUEADO -> { return pausa("Proteção em " + alvo.toShortString() + "."); }
             case FERRAMENTA -> { return pausa("Preciso de uma ferramenta adequada para " + atual.getBlock().getName().getString()

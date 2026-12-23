@@ -74,6 +74,18 @@ final class Quebra {
         return olho.distanceToSqr(hit.getLocation()) <= ALCANCE * ALCANCE ? hit.getLocation() : null;
     }
 
+    /** A escolha da ferramenta e o tempo de quebra usam a mesma velocidade. */
+    static double velocidade(ServerLevel mundo, ItemStack ferramenta, BlockState bloco) {
+        double base = ferramenta.getDestroySpeed(bloco);
+        if (base > 1 && ferramenta.isEnchanted()) {
+            var eficiencia = mundo.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.EFFICIENCY);
+            int nivel = ferramenta.getEnchantments().getLevel(eficiencia);
+            if (nivel > 0) base += nivel * nivel + 1;
+        }
+        return base;
+    }
+
     Resultado cortar(BlockPos alvo, Vec3 mira, boolean minerando) {
         ServerLevel mundo = (ServerLevel) corpo.level();
         BlockState bloco = mundo.getBlockState(alvo);
@@ -92,13 +104,7 @@ final class Quebra {
         corpo.getLookControl().setLookAt(mira.x, mira.y, mira.z);
 
         ItemStack ferramenta = corpo.getMainHandItem();
-        double velocidade = ferramenta.getDestroySpeed(bloco);
-        if (velocidade > 1 && ferramenta.isEnchanted()) {
-            var eficiencia = mundo.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
-                .getOrThrow(Enchantments.EFFICIENCY);
-            int nivel = ferramenta.getEnchantments().getLevel(eficiencia);
-            if (nivel > 0) velocidade += nivel * nivel + 1;
-        }
+        double velocidade = velocidade(mundo, ferramenta, bloco);
         if (!corpo.onGround()) velocidade /= 5;
         if (corpo.isEyeInFluid(FluidTags.WATER)) velocidade /= 5;
 

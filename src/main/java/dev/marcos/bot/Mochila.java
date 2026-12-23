@@ -1,5 +1,6 @@
 package dev.marcos.bot;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -104,11 +105,11 @@ final class Mochila extends SimpleContainer {
 
     boolean equipar(Predicate<ItemStack> aceita, BlockState bloco) {
         int melhor = -1;
-        float velocidade = -1;
+        double velocidade = -1;
         for (int i = 0; i < 36; i++) {
             var s = getItem(i);
             if (s.isEmpty() || !aceita.test(s) || (bloco.requiresCorrectToolForDrops() && !s.isCorrectToolForDrops(bloco))) continue;
-            float valor = s.getDestroySpeed(bloco);
+            double valor = Quebra.velocidade((ServerLevel) corpo.level(), s, bloco);
             if (valor > velocidade || (valor == velocidade && i == MAO)) {
                 melhor = i;
                 velocidade = valor;
@@ -116,6 +117,51 @@ final class Mochila extends SimpleContainer {
         }
         if (melhor >= 0) trocar(melhor, MAO);
         return melhor >= 0;
+    }
+
+    record Lote(ItemStack tipo, int coleta, int provisao) {}
+
+    /** Fotografa somente os tipos da coleta antes de abrir o inventário. */
+    List<Lote> lotes() {
+        var lotes = new ArrayList<Lote>();
+        for (int i = 0; i < 36; i++) {
+            if (normalizar(i) == 0) continue;
+            var item = getItem(i);
+            if (lotes.stream().anyMatch(l -> ItemStack.isSameItemSameComponents(l.tipo(), item))) continue;
+            int coleta = 0, total = 0;
+            for (int j = 0; j < 36; j++) {
+                if (!ItemStack.isSameItemSameComponents(getItem(j), item)) continue;
+                coleta += normalizar(j);
+                total += getItem(j).getCount();
+            }
+            lotes.add(new Lote(item.copyWithCount(1), coleta, total - coleta));
+        }
+        return lotes;
+    }
+
+    /** O menu pode dividir ou juntar pilhas. Repor as marcas nunca cria itens. */
+    void reconciliar(List<Lote> lotes) {
+        for (Lote lote : lotes) {
+            int total = 0, marcada = 0;
+            for (int i = 0; i < 36; i++) {
+                if (!ItemStack.isSameItemSameComponents(lote.tipo(), getItem(i))) continue;
+                total += getItem(i).getCount();
+                marcada += normalizar(i);
+            }
+            int falta = Math.min(lote.coleta(), Math.max(0, total - lote.provisao())) - marcada;
+            for (int i = 0; falta < 0 && i < 36; i++) {
+                if (!ItemStack.isSameItemSameComponents(lote.tipo(), getItem(i))) continue;
+                int n = Math.min(-falta, carga[i]);
+                marcar(i, carga[i] - n);
+                falta += n;
+            }
+            for (int i = 0; falta > 0 && i < 36; i++) {
+                if (!ItemStack.isSameItemSameComponents(lote.tipo(), getItem(i))) continue;
+                int n = Math.min(falta, getItem(i).getCount() - carga[i]);
+                marcar(i, carga[i] + n);
+                falta -= n;
+            }
+        }
     }
 
     boolean temCarga() {

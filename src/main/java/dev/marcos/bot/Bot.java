@@ -86,8 +86,18 @@ public final class Bot {
         return menu;
     }
 
-    boolean bauNaArea(BlockPos p) { return bau != null && base.equals(dimensao()) && Escavar.contem(p, bau); }
-    void marcarBau(BlockPos p) { bau = p; base = dimensao(); viagem = 0; espera = 0; }
+    boolean bauNaArea(BlockPos p) {
+        return bau != null && base.equals(dimensao()) && Deposito.ocupa((ServerLevel)corpo.level(), bau, p);
+    }
+
+    boolean marcarBau(BlockPos p) {
+        if (p != null && tarefa instanceof Escavar esc && area.equals(dimensao())
+                && Deposito.ocupa((ServerLevel)corpo.level(), p, esc.canto)) return false;
+        bau = p;
+        base = dimensao();
+        viagem = espera = 0;
+        return true;
+    }
 
     void tick(LivingEntity dono, Consumer<ItemStack> entregar, Consumer<String> falar) {
         if (pousando) {
@@ -170,8 +180,13 @@ public final class Bot {
         falar.accept(causa + " Use /bot continuar.");
     }
 
+    boolean depositoEmRisco() {
+        return tarefa instanceof Escavar esc && area.equals(dimensao()) && bauNaArea(esc.canto);
+    }
+
     boolean continuar() {
         if (!pausado || (!area.equals(dimensao()) && tarefa != null)) return false;
+        if (depositoEmRisco()) return false;
         pausado = false;
         motivo = "";
         espera = viagem = 0;

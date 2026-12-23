@@ -1,5 +1,6 @@
 package dev.marcos.bot;
 
+import java.util.List;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -15,11 +16,13 @@ final class MenuBot extends AbstractContainerMenu {
     private final Player dono;
     private final Mochila bolsa;
     private final Runnable aoFechar;
+    private final List<Mochila.Lote> lotes;
     MenuBot(int id, Inventory inv, Player dono, Mochila bolsa, Runnable aoFechar) {
         super(MenuType.GENERIC_9x5, id);
         this.dono = dono;
         this.bolsa = bolsa;
         this.aoFechar = aoFechar;
+        this.lotes = bolsa.lotes();
         var espacos = new SimpleContainer(4);
         for (int i = 0; i < 45; i++) {
             int n = i;
@@ -62,6 +65,7 @@ final class MenuBot extends AbstractContainerMenu {
 
     @Override public void removed(Player p) {
         super.removed(p);
+        bolsa.reconciliar(lotes);
         aoFechar.run();
     }
 }
