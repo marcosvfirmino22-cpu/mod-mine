@@ -1,10 +1,10 @@
-# Bot Ajudante 0.7.0
+# Bot Ajudante 0.7.1
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.7.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.7.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -22,7 +22,7 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 
 1. Abra **Mochila** perto do bot e coloque pedregulho, terra ou outros blocos de construção em um dos 36 espaços comuns. Em **Alcance**, confira **Blocos para obras**.
 2. Peça um minério exposto e dê uma picareta adequada. Nos pedidos, na busca de madeira e nas entregas, o bot tenta andar primeiro. Quando o caminho acaba, procura uma margem segura e planeja uma travessia reta.
-3. Para construir também enquanto acompanha você, ative **Alcance → Construir ao seguir** ou use `/bot obras sim`. Essa opção fica salva e vem desligada. Com ela ligada, se ficar sem rota, ele pausa em vez de aparecer ao seu lado para encurtar o caminho. Para voltar ao modo anterior, use `/bot obras nao`.
+3. O ajudante constrói pontes e escadas também enquanto acompanha você, usando blocos reais da mochila. Essa opção vem ligada. Se preferir que ele não gaste blocos ao seguir, desative **Alcance → Construir ao seguir** ou use `/bot obras nao`; reative com `/bot obras sim`. Com obras ligadas, se ficar sem rota ele pausa em vez de aparecer ao seu lado para encurtar o caminho.
 4. A barra de status mostra o avanço. Se faltar material para o trecho, reponha na mochila e use **Comandos → Continuar**. Cada bloco colocado consome uma unidade e fica no mundo.
 
 O bot aproveita os blocos soltos e as sobras das novas escavações de chunk que ainda carrega. A carga dos pedidos e a carga salva antes da versão 0.7.0 ficam reservadas para entrega. Ele prioriza materiais como pedregulho, pedra, terra, tufo, ardósia, arenito e tijolos. Só usa tábuas longe de lava. Ignora cascalho, areia, minérios, baús e blocos personalizados. A escavação da chunk mantém sua própria rota de saída e suas proteções.
