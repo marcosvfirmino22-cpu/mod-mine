@@ -55,7 +55,10 @@ final class Busca {
             parou=0;
         }
         if (++parou>200 || ++deslocamento>3000) return false;
-        return deslocamento%10!=1 || ponte.viajar(alvo);
+        if (deslocamento%10!=1) return true;
+        // Um único resultado sem rota pode ser temporário: mantenha o alvo e
+        // tente novamente antes de descartá-lo da tarefa.
+        return ponte.viajar(alvo) || ponte.erro()==null;
     }
     boolean acabou() { return acabou; }
     String erro() { return erro; }

@@ -107,6 +107,22 @@ public class EscadaTest {
         t.succeed();
     }
 
+    @GameTest public void migrarPreferenciaDeObras(GameTestHelper t) {
+        var mob=t.spawn(EntityTypes.EVOKER,2,1,2);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var legado=new net.minecraft.nbt.CompoundTag();
+        legado.putBoolean("construirAoSeguir",false);
+        b.bolsa.carregar(legado);
+        t.assertTrue(b.bolsa.construirAoSeguir,"Não migrou a configuração antiga para construção automática");
+        b.obrasAoSeguir(false);
+        var salvo=b.salvar();
+        b.carregar(salvo);
+        t.assertTrue(!b.bolsa.construirAoSeguir,"Não preservou a opção manual de desativar obras");
+        b.remover();
+        t.succeed();
+    }
+
     @GameTest(maxTicks=500)
     public void obrasNoModoSeguir(GameTestHelper t) {
         for (int x : new int[]{0,1,6,7}) t.setBlock(x,20,3,Blocks.STONE);
@@ -115,9 +131,8 @@ public class EscadaTest {
         var b=new Bot(mob);
         var dono=t.spawn(EntityTypes.ARMOR_STAND,7,21,3);
         b.bolsa.setItem(1,new ItemStack(Items.BRICKS,8));
+        t.assertTrue(b.bolsa.construirAoSeguir,"Construção ao seguir deve iniciar ligada");
         t.onEachTick(()-> {
-            if (t.getTick()<25) t.assertTrue(Ponte.blocos(b.bolsa)==8,"Gastou blocos sem autorização");
-            if (t.getTick()==25) b.obrasAoSeguir(true);
             var de=mob.position();
             b.tick(dono,s->{},s->{});
             t.assertTrue(de.distanceToSqr(mob.position())<1 && !b.status().contains("Pausa"),b.status());
@@ -126,6 +141,33 @@ public class EscadaTest {
                 b.remover();
                 t.succeed();
             }
+        });
+    }
+
+    @GameTest(maxTicks=300)
+    public void tentaDeNovoQuandoCaminhoAparece(GameTestHelper t) {
+        int y=30;
+        t.setBlock(1,y,3,Blocks.STONE);
+        t.setBlock(0,y,2,Blocks.BARREL);
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+        b.bolsa.setItem(1,new ItemStack(Items.COBBLESTONE,16));
+        var alvo=t.absolutePos(new BlockPos(7,y+1,3));
+        var busca=new Busca(b.bolsa,mob.blockPosition());
+        for(int i=0;i<11;i++)
+            t.assertTrue(busca.aproximar(alvo),"Descartou o alvo na primeira tentativa sem rota");
+        for(int x=6;x<=8;x++) t.setBlock(x,y,3,Blocks.STONE);
+        boolean[] planejou={false};
+        t.onEachTick(()->{
+            t.assertTrue(busca.aproximar(alvo),"Descartou o alvo após a rota ficar possível");
+            if(busca.ponte.ativa()) {
+                planejou[0]=true;
+                t.assertTrue(busca.ponte.status().contains("Ponte"),busca.ponte.status());
+                b.remover();
+                t.succeed();
+            } else if(t.getTick()>100) t.assertTrue(planejou[0],"Não tentou novamente construir após a rota aparecer");
         });
     }
 
