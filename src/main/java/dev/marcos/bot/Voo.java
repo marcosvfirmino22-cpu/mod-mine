@@ -46,7 +46,7 @@ final class Voo {
                 p.getY()-corpo.getY(),p.getZ()+0.5-corpo.getZ());
             if (caixa.intersects(new AABB(bloco).inflate(0.15))) return false;
             var olho=Vec3.atBottomCenterOf(p).add(0,corpo.getEyeHeight(),0);
-            return Quebra.pontoDeCorte(mundo,corpo,base,olho)!=null;
+            return Quebra.pontoDeColocacao(mundo,corpo,base,bloco,olho)!=null;
         });
     }
 

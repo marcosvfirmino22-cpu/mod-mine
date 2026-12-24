@@ -32,6 +32,28 @@ public class PonteTest {
     @GameTest(maxTicks=1200)
     public void ponteComVooDesligadoAnda(GameTestHelper t) { obraAerea(t,false,false,false); }
 
+    @GameTest
+    public void colocacaoAereaExigeFaceVisivel(GameTestHelper t) {
+        t.setBlock(3,10,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,11,3);
+        Bot.prepararCorpo(mob);
+        var mundo=t.getLevel();
+        var base=t.absolutePos(new BlockPos(3,10,3));
+        var bloco=base.east();
+        var centro=Vec3.atCenterOf(base);
+        t.assertTrue(Quebra.pontoDeColocacao(mundo,mob,base,bloco,centro.add(-2,0,0))==null,
+            "Permitiu colocar pela face oposta do apoio");
+        t.assertTrue(Quebra.pontoDeColocacao(mundo,mob,base,bloco,centro.add(2,0,0))!=null,
+            "Não encontrou a face adjacente visível");
+        t.assertTrue(Quebra.pontoDeColocacao(mundo,mob,base,bloco,centro.add(8,0,0))==null,
+            "Permitiu colocar fora do alcance normal");
+        t.setBlock(5,10,3,Blocks.STONE);
+        t.assertTrue(Quebra.pontoDeColocacao(mundo,mob,base,bloco,centro.add(3,0,0))==null,
+            "Permitiu colocar através de uma parede");
+        mob.discard();
+        t.succeed();
+    }
+
     private static void obraAerea(GameTestHelper t,boolean escada,boolean queda,boolean voo) {
         int y=!voo ? 120 : queda ? (escada ? 240 : 210) : (escada ? 180 : 150);
         int borda=escada ? 4 : 1;

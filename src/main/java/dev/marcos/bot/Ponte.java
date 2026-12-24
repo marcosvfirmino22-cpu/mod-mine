@@ -294,7 +294,8 @@ final class Ponte {
             if (!bolsa.bot.pairarNaObra(base,p)) return falha("Sem rota aérea segura para construir.");
             if (!bolsa.bot.pairandoObra()) return true;
         }
-        var mira=mirar(base,mob.getEyePosition());
+        var mira=aerea ? Quebra.pontoDeColocacao(mundo,mob,base,p,mob.getEyePosition())
+            : mirar(base,mob.getEyePosition());
         if (!aerea && mira==null && p.getY()<apoio.getY()-1) {
             mob.getMoveControl().setWantedPosition(apoio.getX()+0.5+0.28*(p.getX()-apoio.getX()),apoio.getY(),
                 apoio.getZ()+0.5+0.28*(p.getZ()-apoio.getZ()),Bot.PASSO);
