@@ -40,6 +40,7 @@ public class PonteTest {
         for (int x=0;x<=borda;x++) t.setBlock(x,y,3,Blocks.STONE);
         for (int x=margem;x<=9;x++)
             for (int h=0;h<=altura;h++) t.setBlock(x,y+h,3,Blocks.STONE);
+        if (queda) t.setBlock(1,y-5,5,Blocks.STONE);
         var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
         Bot.prepararCorpo(mob);
         var b=new Bot(mob);
@@ -49,11 +50,26 @@ public class PonteTest {
         var ponte=new Ponte(b.bolsa);
         var alvo=t.absolutePos(new BlockPos(9,y+altura+1,3));
         var dono=t.spawn(EntityTypes.ARMOR_STAND,0,y+1,4);
-        boolean[] iniciou={false}, voou={false};
+        boolean[] iniciou={false}, voou={false}, emQueda={false}, resgatou={false}, pousou={false};
         int[] antesDaQueda={-1};
         float vida=mob.getHealth();
         t.onEachTick(()->{
+            if (emQueda[0] && mob.fallDistance<=2.2) {
+                t.assertTrue(!mob.onGround() && mob.getHealth()==vida,"Caiu antes do resgate");
+                return;
+            }
             b.tick(dono,s->{},s->{});
+            if (emQueda[0]) {
+                t.assertTrue(b.vooAtivo() && mob.isNoGravity() && !b.obraAerea(),
+                    "A queda não interrompeu a obra para o resgate");
+                emQueda[0]=false;
+                resgatou[0]=true;
+            }
+            if (resgatou[0] && !b.vooAtivo() && mob.onGround()) {
+                t.assertTrue(mob.getY()<t.absolutePos(new BlockPos(1,y,3)).getY(),
+                    "O resgate não pousou no apoio inferior isolado");
+                pousou[0]=true;
+            }
             if (!voo) t.assertTrue(!mob.isNoGravity() && b.aparencia()==Aparencia.STEVE,
                 "A obra voou com voo automático desligado");
             if (!iniciou[0] || ponte.ativa()) {
@@ -63,11 +79,12 @@ public class PonteTest {
                 int colocados=16-Ponte.blocos(b.bolsa);
                 if (queda && antesDaQueda[0]<0 && colocados>0 && ponte.ativa() && b.vooAtivo()) {
                     antesDaQueda[0]=colocados;
-                    var pos=t.absolutePos(new BlockPos(1,y+7,3));
+                    var pos=t.absolutePos(new BlockPos(1,y+2,5));
                     mob.teleportTo(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5);
                     mob.setNoGravity(false);
-                    mob.setDeltaMovement(new Vec3(0,-0.5,0));
-                    mob.fallDistance=3;
+                    mob.setDeltaMovement(Vec3.ZERO);
+                    mob.resetFallDistance();
+                    emQueda[0]=true;
                 }
             } else if (!b.vooAtivo() && mob.onGround()) {
                 int colocados=0;
@@ -75,7 +92,8 @@ public class PonteTest {
                     if (b.bolsa.ponte(t.absolutePos(new BlockPos(x,y+h,3)))) colocados++;
                 t.assertTrue(voou[0]==voo && colocados>0 && Ponte.blocos(b.bolsa)==16-colocados
                     && b.aparencia()==Aparencia.STEVE && mob.getHealth()==vida
-                    && (!queda || (antesDaQueda[0]>0 && colocados>antesDaQueda[0])),
+                    && (!queda || (resgatou[0] && pousou[0]
+                        && antesDaQueda[0]>0 && colocados>antesDaQueda[0])),
                     "A obra não voou, não consumiu blocos ou não pousou em segurança");
                 b.remover();
                 t.succeed();

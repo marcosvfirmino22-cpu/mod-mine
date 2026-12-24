@@ -338,9 +338,22 @@ public final class Bot {
         if (vivo() && corpo.level()==dono.level()) {
             boolean dano=corpo.getHealth()<ultimaVida;
             ultimaVida=corpo.getHealth();
-            if (!vooAtivo && esperaResgate==0 && corpo.fallDistance>2.2
-                    && (vooHabilitado || visual==Aparencia.PAPAGAIO))
-                if (!iniciarVooAutomatico(null,true)) esperaResgate=10;
+            if (esperaResgate==0 && corpo.fallDistance>2.2
+                    && (vooHabilitado || visual==Aparencia.PAPAGAIO)) {
+                if (vooAtivo) {
+                    if (modoObra) obraInterrompida=true;
+                    modoObra=false;
+                    blocoObraVoo=null;
+                    pairandoObra=false;
+                    destinoVoo=null;
+                    corpo.getNavigation().stop();
+                    corpo.setNoGravity(true);
+                    corpo.setDeltaMovement(Vec3.ZERO);
+                    corpo.resetFallDistance();
+                    rotaVooValida=voo.iniciar(null);
+                    esperaRota=20;
+                } else if (!iniciarVooAutomatico(null,true)) esperaResgate=10;
+            }
             boolean liquido=corpo.isInWater() || corpo.isInLava();
             noLiquido=liquido ? noLiquido+1 : 0;
             if (dano) Caminho.lembrar(corpo);
