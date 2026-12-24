@@ -50,9 +50,15 @@ public final class Bot {
     private Aparencia visualAnterior;
     private boolean vooHabilitado=true, vooAtivo, vooAutomatico, modoObra;
     private BlockPos destinoVoo;
-    private int intervaloVoo;
+    private int intervaloVoo, esperaResgate, esperaRota;
+    private boolean rotaVooValida;
     Aparencia aparencia() { return visual; }
     void aparencia(Aparencia nova) {
+        if (vooAtivo || (!corpo.onGround() && visual==Aparencia.PAPAGAIO)) {
+            visualAnterior=nova==Aparencia.PAPAGAIO ? null : nova;
+            vooAutomatico=visualAnterior!=null;
+            return;
+        }
         vooAtivo=vooAutomatico=modoObra=false;
         visualAnterior=null;
         destinoVoo=null;
@@ -102,7 +108,8 @@ public final class Bot {
     }
 
     boolean iniciarVooManual(BlockPos alvo) {
-        if (visual!=Aparencia.PAPAGAIO || corpo.isInWater() || corpo.isInLava()) return false;
+        if (visual!=Aparencia.PAPAGAIO || visualAnterior!=null || modoObra
+                || corpo.isInWater() || corpo.isInLava()) return false;
         return iniciarVoo(alvo,false);
     }
 
@@ -114,6 +121,8 @@ public final class Bot {
         }
         destinoVoo=alvo==null ? null : alvo.immutable();
         vooAtivo=true;
+        rotaVooValida=true;
+        esperaRota=esperaResgate=0;
         vooAutomatico=automatico && visualAnterior!=null;
         modoObra=false;
         corpo.getNavigation().stop();
@@ -154,16 +163,30 @@ public final class Bot {
             if (visualAnterior!=null && !modoObra) restaurarVisualSeSeguro();
             return false;
         }
+        corpo.resetFallDistance();
+        bolsa.regioes.acompanhar((ServerLevel)corpo.level(),corpo.blockPosition());
         if (corpo.isInWater() || corpo.isInLava()) return true;
-        if (voo.tick()) {
-            if (voo.destinoSeguro()) {
+        if (!rotaVooValida) {
+            corpo.setDeltaMovement(Vec3.ZERO);
+            if (esperaRota>0) esperaRota--;
+            else {
+                rotaVooValida=voo.iniciar(null);
+                esperaRota=20;
+            }
+            return true;
+        }
+        var resultado=voo.tick();
+        if (resultado!=Voo.Resultado.VOANDO) {
+            if (resultado==Voo.Resultado.POUSOU && voo.destinoSeguro()) {
                 vooAtivo=false;
                 destinoVoo=null;
                 corpo.setNoGravity(false);
                 corpo.setDeltaMovement(Vec3.ZERO);
                 if (vooAutomatico) restaurarVisualSeSeguro();
-            } else if (!voo.iniciar(destinoVoo)) {
+            } else {
                 corpo.setDeltaMovement(Vec3.ZERO);
+                rotaVooValida=voo.iniciar(destinoVoo) || voo.iniciar(null);
+                esperaRota=20;
             }
         }
         return true;
@@ -252,12 +275,13 @@ public final class Bot {
 
     void tick(LivingEntity dono, Consumer<ItemStack> entregar, Consumer<String> falar) {
         if (intervaloVoo>0) intervaloVoo--;
+        if (esperaResgate>0) esperaResgate--;
         if (vivo() && corpo.level()==dono.level()) {
             boolean dano=corpo.getHealth()<ultimaVida;
             ultimaVida=corpo.getHealth();
-            if (!vooAtivo && corpo.fallDistance>2.2
+            if (!vooAtivo && esperaResgate==0 && corpo.fallDistance>2.2
                     && (vooHabilitado || visual==Aparencia.PAPAGAIO))
-                iniciarVooAutomatico(null,true);
+                if (!iniciarVooAutomatico(null,true)) esperaResgate=10;
             boolean liquido=corpo.isInWater() || corpo.isInLava();
             noLiquido=liquido ? noLiquido+1 : 0;
             if (dano) Caminho.lembrar(corpo);
@@ -316,7 +340,11 @@ public final class Bot {
                 if (retorno.ativa() || --espera <= 0) {
                     if (!retorno.viajar(BlockPos.containing(pos))) {
                         if (retorno.erro()!=null) { pausar(retorno.erro(),falar); return; }
-                        if (viagem > 60 && corpo.onGround()) { pausar("Sem caminho seguro ou visão até o destino.", falar); return; }
+                        if (viagem > 60 && corpo.onGround()
+                                && !iniciarVooAutomatico(BlockPos.containing(pos))) {
+                            pausar("Sem caminho seguro ou visão até o destino.", falar);
+                            return;
+                        }
                     }
                     espera = 10;
                 }
@@ -347,8 +375,10 @@ public final class Bot {
 
     private void seguir(LivingEntity dono,Consumer<String> falar) {
         double distancia = corpo.distanceToSqr(dono); // distância ao quadrado
-        if (visual==Aparencia.PAPAGAIO && visualAnterior==null && distancia>9 && !vooAtivo) {
+        if (visual==Aparencia.PAPAGAIO && visualAnterior==null && distancia>9 && !vooAtivo
+                && espera<=0) {
             if (iniciarVooManual(dono.blockPosition())) return;
+            espera=10;
         }
         if (distancia <= 9) {
             retorno.limpar();
@@ -381,7 +411,9 @@ public final class Bot {
                     return;
                 }
                 if (retorno.ativa()) semAvanco=0;
-            } else if (!retorno.ativa()) Caminho.viajar(corpo, destino, 2);
+            } else if (!retorno.ativa() && !Caminho.viajar(corpo, destino, 2)) {
+                iniciarVooAutomatico(destino);
+            }
             espera = 10;
         }
     }
@@ -421,6 +453,12 @@ public final class Bot {
         retorno.limpar();
         if (tarefa != null) tarefa.cancelar();
         corpo.getNavigation().stop();
+        if (vooAtivo) {
+            destinoVoo=null;
+            corpo.setDeltaMovement(Vec3.ZERO);
+            rotaVooValida=voo.iniciar(null);
+            esperaRota=20;
+        }
         espera = 0;
     }
 
@@ -486,10 +524,11 @@ public final class Bot {
         n.putString("visual", (visualAnterior!=null && !vooAtivo ? visualAnterior : visual).name());
         n.putBoolean("vooHabilitado",vooHabilitado);
         n.putInt("intervaloVoo",intervaloVoo);
-        if (vooAtivo && visualAnterior!=null) {
+        if (vooAtivo) {
             n.putBoolean("vooEmAndamento",true);
             n.putBoolean("vooAutomatico",vooAutomatico);
-            n.putString("visualAnteriorVoo",visualAnterior.name());
+            n.putString("dimensaoVoo",dimensao());
+            if (visualAnterior!=null) n.putString("visualAnteriorVoo",visualAnterior.name());
             if (destinoVoo!=null) n.putLong("destinoVoo",destinoVoo.asLong());
         } else if (visualAnterior==null && visual==Aparencia.PAPAGAIO) n.putString("visual",visual.name());
         if (bau != null) { n.putLong("bau", bau.asLong()); n.putString("base", base); }
@@ -517,14 +556,16 @@ public final class Bot {
         if (n.getBooleanOr("vooEmAndamento",false)) {
             visualAnterior=null;
             for (var a:Aparencia.values())
-                if (a.name().equals(n.getStringOr("visualAnteriorVoo","STEVE"))) visualAnterior=a;
-            if (visualAnterior!=null) {
+                if (a.name().equals(n.getStringOr("visualAnteriorVoo",""))) visualAnterior=a;
+            if (visualAnterior!=null || visual==Aparencia.PAPAGAIO) {
                 definirVisual(Aparencia.PAPAGAIO);
-                destinoVoo=n.contains("destinoVoo") ? BlockPos.of(n.getLongOr("destinoVoo",0)) : null;
+                destinoVoo=n.contains("destinoVoo") && dimensao().equals(n.getStringOr("dimensaoVoo",dimensao()))
+                    ? BlockPos.of(n.getLongOr("destinoVoo",0)) : null;
                 vooAutomatico=n.getBooleanOr("vooAutomatico",true);
                 vooAtivo=true;
                 corpo.setNoGravity(true);
-                voo.iniciar(destinoVoo);
+                rotaVooValida=voo.iniciar(destinoVoo) || voo.iniciar(null);
+                esperaRota=20;
             }
         } else corpo.setNoGravity(false);
         if (n.contains("bau")) { bau = BlockPos.of(n.getLongOr("bau", 0)); base = n.getStringOr("base", ""); }

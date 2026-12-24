@@ -195,6 +195,48 @@ public class VooTest {
         });
     }
 
+    @GameTest(maxTicks=300)
+    public void trocarVisualDuranteVoo(GameTestHelper t) {
+        for (int x=1;x<=2;x++) t.setBlock(x,10,3,Blocks.STONE);
+        for (int x=6;x<=7;x++) t.setBlock(x,10,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,2,11,3);
+        Bot.prepararCorpo(mob);
+        var bot=new Bot(mob);
+        bot.aparencia(Aparencia.PAPAGAIO);
+        var destino=t.absolutePos(new BlockPos(6,11,3));
+        t.assertTrue(bot.iniciarVooManual(destino),"Não iniciou o voo manual");
+        bot.vooHabilitado(false);
+        bot.aparencia(Aparencia.VACA);
+        t.assertTrue(bot.vooAtivo() && mob.isNoGravity() && bot.aparencia()==Aparencia.PAPAGAIO,
+            "A troca interrompeu o voo antes do pouso");
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,6,11,3);
+        t.onEachTick(()->{
+            bot.tick(dono,s->{},s->{});
+            if (bot.aparencia()==Aparencia.VACA) {
+                t.assertTrue(mob.onGround() && !mob.isNoGravity(),"Mudou o visual antes do pouso");
+                bot.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest
+    public void salvarVooManual(GameTestHelper t) {
+        for (int x=1;x<=2;x++) t.setBlock(x,10,3,Blocks.STONE);
+        for (int x=6;x<=7;x++) t.setBlock(x,10,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,2,11,3);
+        Bot.prepararCorpo(mob);
+        var bot=new Bot(mob);
+        bot.aparencia(Aparencia.PAPAGAIO);
+        t.assertTrue(bot.iniciarVooManual(t.absolutePos(new BlockPos(6,11,3))),"Não iniciou voo manual");
+        var salvo=bot.salvar();
+        bot.carregar(salvo);
+        t.assertTrue(bot.vooAtivo() && mob.isNoGravity() && bot.aparencia()==Aparencia.PAPAGAIO,
+            "O voo manual não foi restaurado");
+        bot.remover();
+        t.succeed();
+    }
+
     @GameTest
     public void visualPapagaioManualPermanece(GameTestHelper t) {
         var mob=t.spawn(EntityTypes.EVOKER,2,1,3);

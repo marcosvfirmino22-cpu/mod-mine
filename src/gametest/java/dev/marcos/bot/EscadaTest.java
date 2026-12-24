@@ -26,7 +26,7 @@ public class EscadaTest {
 
     private void obra(GameTestHelper t,int altura,boolean vao,boolean falta,boolean exigirPapagaio) {
         // Separe os minérios dos cenários vizinhos além do alcance vertical de busca.
-        int y=falta ? 48 : altura<0 ? 72 : altura==0 ? 96 : altura==1 ? 120 : vao ? 144 : 168;
+        int y=exigirPapagaio ? 192 : falta ? 48 : altura<0 ? 72 : altura==0 ? 96 : altura==1 ? 120 : vao ? 144 : 168;
         t.setBlock(0,y,4,Blocks.STONE);
         // O minério fica além do alcance da ponta da ponte, obrigando a subir.
         int alvo=altura==1 ? 11 : 9;

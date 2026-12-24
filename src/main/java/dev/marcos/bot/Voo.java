@@ -1,19 +1,19 @@
 package dev.marcos.bot;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.PriorityQueue;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 final class Voo {
+    enum Resultado { VOANDO, POUSOU, BLOQUEADO }
     private static final Direction[] DIRECOES = {
         Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP
     };
@@ -33,13 +33,16 @@ final class Voo {
         var mundo = (ServerLevel)corpo.level();
         var inicio = corpo.blockPosition();
         var anteriores = new LinkedHashMap<BlockPos, BlockPos>();
-        var fila = new ArrayDeque<BlockPos>();
+        var distancias = new LinkedHashMap<BlockPos, Integer>();
+        var fila = new PriorityQueue<BlockPos>(Comparator.comparingDouble(p ->
+            distancias.get(p) + (alvo==null ? 0 : Math.sqrt(p.distSqr(alvo)))));
         anteriores.put(inicio, inicio);
+        distancias.put(inicio,0);
         fila.add(inicio);
         BlockPos fim = null;
         while (!fila.isEmpty() && anteriores.size() < 4096) {
             var atual = fila.remove();
-            if (seguro(mundo, atual) && (alvo == null || perto(atual, alvo))) {
+            if (seguro(mundo, atual) && (alvo == null || (!atual.equals(inicio) && perto(atual, alvo)))) {
                 fim = atual;
                 break;
             }
@@ -50,6 +53,7 @@ final class Voo {
                         || Math.abs(seguinte.getY()-inicio.getY()) > 16
                         || anteriores.containsKey(seguinte) || !espacoLivre(mundo, seguinte)) continue;
                 anteriores.put(seguinte, atual);
+                distancias.put(seguinte,distancias.get(atual)+1);
                 fila.add(seguinte);
             }
         }
@@ -72,19 +76,22 @@ final class Voo {
         var caixaAtual = corpo.getBoundingBox();
         double dx=pos.getX()+0.5-corpo.getX(), dy=pos.getY()-corpo.getY(), dz=pos.getZ()+0.5-corpo.getZ();
         var caixa=caixaAtual.move(dx,dy,dz);
-        var minimo=BlockPos.containing(caixa.minX-0.2,caixa.minY+1.0e-5,caixa.minZ-0.2);
-        var maximo=BlockPos.containing(caixa.maxX+0.2,caixa.maxY-1.0e-5,caixa.maxZ+0.2);
+        var minimo=BlockPos.containing(caixa.minX-0.2+1.0e-5,caixa.minY+1.0e-5,caixa.minZ-0.2+1.0e-5);
+        var maximo=BlockPos.containing(caixa.maxX+0.2-1.0e-5,caixa.maxY-1.0e-5,caixa.maxZ+0.2-1.0e-5);
         for (var bloco : BlockPos.betweenClosed(minimo,maximo)) {
+            if (!Caminho.livre(mundo, bloco)) return false;
             var estado=mundo.getBlockState(bloco);
-            if (!Caminho.livre(mundo, bloco) || estado.is(Blocks.CAMPFIRE) || estado.is(Blocks.SOUL_CAMPFIRE)
+            if (estado.is(Blocks.CAMPFIRE) || estado.is(Blocks.SOUL_CAMPFIRE)
                     || estado.is(Blocks.MAGMA_BLOCK) || estado.is(Blocks.CACTUS)) return false;
         }
         return mundo.noCollision(corpo, caixa);
     }
 
-    boolean tick() {
+    Resultado tick() {
+        var mundo=(ServerLevel)corpo.level();
         while (proximo < rota.size()) {
             var bloco=rota.get(proximo);
+            if (!espacoLivre(mundo,bloco)) return Resultado.BLOQUEADO;
             var destino=new Vec3(bloco.getX()+0.5,bloco.getY(),bloco.getZ()+0.5);
             var delta=destino.subtract(corpo.position());
             double distancia=delta.length();
@@ -96,17 +103,18 @@ final class Voo {
             }
             if (distancia >= distanciaAnterior-0.01) parado++;
             else parado=0;
-            if (parado>40) return true;
+            if (parado>40) return Resultado.BLOQUEADO;
             distanciaAnterior=distancia;
             corpo.setDeltaMovement(delta.scale(Math.min(0.24,0.24/distancia)));
-            return false;
+            return Resultado.VOANDO;
         }
+        if (!seguro(mundo,corpo.blockPosition())) return Resultado.BLOQUEADO;
         if (!corpo.onGround()) {
             corpo.setDeltaMovement(new Vec3(0,-0.12,0));
-            return false;
+            return Resultado.VOANDO;
         }
         corpo.setDeltaMovement(Vec3.ZERO);
-        return true;
+        return Resultado.POUSOU;
     }
 
     boolean destinoSeguro() {
