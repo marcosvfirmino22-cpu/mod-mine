@@ -23,13 +23,15 @@ public class EscadaTest {
         // Separe os minérios dos cenários vizinhos além do alcance vertical de busca.
         int y=falta ? 48 : altura<0 ? 72 : altura==0 ? 96 : altura==1 ? 120 : vao ? 144 : 168;
         t.setBlock(0,y,4,Blocks.STONE);
+        // O minério fica além do alcance da ponta da ponte, obrigando a subir.
+        int alvo=altura==1 ? 11 : 9;
         int borda=altura<0 ? 1 : vao ? 2 : 4;
         int fim=altura<0 ? 2 : vao ? 6 : 5;
         for (int x=0;x<=borda;x++) t.setBlock(x,y,3,Blocks.STONE);
-        for (int x=fim;x<=9;x++) {
+        for (int x=fim;x<=alvo;x++) {
             for (int h=Math.min(altura,0);h<=altura;h++) t.setBlock(x,y+h,3,Blocks.STONE);
         }
-        t.setBlock(9,y+altura+1,3,Blocks.IRON_ORE);
+        t.setBlock(alvo,y+altura+1,3,Blocks.IRON_ORE);
         t.setBlock(0,y+1,2,Blocks.BARREL);
         var n=t.getLevel();
         var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
@@ -68,7 +70,7 @@ public class EscadaTest {
             }
             if (!b.ocupado()) {
                 int colocados=0,pedras=0;
-                for(int x=0;x<=9;x++) for (int h=-2;h<6;h++) {
+                for(int x=0;x<=alvo;x++) for (int h=-2;h<6;h++) {
                     var p=t.absolutePos(new BlockPos(x,y+h,3));
                     if (b.bolsa.ponte(p)) {
                         colocados++;
