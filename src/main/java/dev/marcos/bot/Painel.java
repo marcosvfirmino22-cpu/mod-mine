@@ -82,6 +82,13 @@ final class Painel {
         dono=null;
     }
 
+    private static String hora(long ticks) {
+        long minutos=(ticks*60)/1000;
+        long horas=(6+minutos/60)%24;
+        long resto=minutos%60;
+        return String.format(java.util.Locale.ROOT,"%02d:%02d",horas,resto);
+    }
+
     static String responder(ServerPlayer p,String acao) {
         var dados=new JsonObject();
         var bot=BotMod.atual(p);
@@ -104,6 +111,8 @@ final class Painel {
         dados.addProperty("y",p.getBlockY());
         dados.addProperty("min",p.level().getMinY());
         dados.addProperty("max",p.level().getMaxY());
+        dados.addProperty("hora",hora(p.level().getDayTime()%24000));
+        dados.addProperty("dimensao",p.level().dimension().identifier().toString());
         var visuais=new JsonObject();
         for (var a:Aparencia.values()) visuais.addProperty(a.name(),a.nome);
         dados.add("visuais",visuais);
@@ -126,6 +135,13 @@ final class Painel {
             dados.addProperty("visual",bot.aparencia().name());
             dados.addProperty("pos",bot.corpo().blockPosition().toShortString());
             dados.addProperty("ocupado",bot.ocupado());
+            dados.addProperty("vida",Math.max(0,Math.round(bot.corpo().getHealth())));
+            dados.addProperty("vidaMax",Math.max(1,Math.round(bot.corpo().getMaxHealth())));
+            dados.addProperty("distancia",Math.round(Math.sqrt(p.distanceToSqr(bot.corpo()))));
+            dados.addProperty("pausado",bot.status().startsWith("Pausa"));
+            dados.addProperty("notificacao",bot.status().startsWith("Pausa")
+                ? "Pausa • " + bot.status().substring("Pausa • ".length())
+                : bot.status());
             if (bot.selecao!=null) {
                 dados.addProperty("selecao",Escavar.limites(bot.selecao));
                 dados.addProperty("x",bot.selecao.getX()>>4);

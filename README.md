@@ -1,10 +1,14 @@
-# Bot Ajudante 0.7.0
+# Bot Ajudante 0.8.0
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
+## Celular 0.8.0
+
+O celular ganhou uma interface em retrato com grade paginada de aplicativos, status do bot, hora do mundo, vida, posição e avisos. Os aplicativos existentes continuam reais: Comandos, Mochila, Pedidos, Madeira, Mineração, Oficina, Armazém, Aparência, Alcance, Tarefas, Avisos e GPS. O catálogo de pedidos permite pesquisar recursos por nome em português, com ou sem acentos.
+
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.7.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.8.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 

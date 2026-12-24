@@ -24,7 +24,7 @@ public final class TelaCelular extends Screen {
         CASA("Ajudante"), CONTROLE("Comandos"), BOLSA("Mochila"), BAU("Entrega"), VISUAL("Aparência"),
         LISTA("Lista de coleta"), CATALOGO("Escolher item"), PROGRESSO("Progresso"),
         MADEIRA("Madeira"), CHUNK("Escavação"), FERRAMENTA("Oficina"), ALCANCE("Alcance"),
-        ESTADO("Detalhes"), NUMERO("Quantidade"), CONFIRMAR("Confirmar");
+        ESTADO("Detalhes"), NOTIFICACOES("Notificações"), NUMERO("Quantidade"), CONFIRMAR("Confirmar");
         final String titulo;
         Aba(String t) { titulo=t; }
     }
@@ -40,7 +40,8 @@ public final class TelaCelular extends Screen {
     private JsonObject dados;
     private Aba aba=Aba.CASA;
     private GuiGraphicsExtractor g;
-    private int x,y,mx,my,pulso,avisoAte,folha,paginaLista,paginaColeta;
+    private int x,y,mx,my,pulso,avisoAte,folha,paginaLista,paginaColeta,paginaApps;
+    private String buscaCatalogo="";
     private String madeira="QUALQUER", tipo="PICARETA", material="PEDRA", aviso="", pergunta="", acao="";
     private int quantidade=32,cx,cz,fundo;
     private int min,max;
@@ -83,6 +84,23 @@ public final class TelaCelular extends Screen {
     @Override public boolean keyPressed(KeyEvent tecla) {
         int k=tecla.key();
         if (k==256) { voltar(); return true; }
+        if (aba==Aba.CATALOGO) {
+            if (k==259) {
+                if (!buscaCatalogo.isEmpty()) buscaCatalogo=buscaCatalogo.substring(0,buscaCatalogo.length()-1);
+                folha=0;
+                return true;
+            }
+            if (k>=65 && k<=90) {
+                buscaCatalogo+=Character.toUpperCase((char)k);
+                folha=0;
+                return true;
+            }
+            if (k==32) {
+                buscaCatalogo+=" ";
+                folha=0;
+                return true;
+            }
+        }
         if (aba==Aba.NUMERO) {
             if (k>=48 && k<=57) digitar(""+(k-48));
             else if (k>=320 && k<=329) digitar(""+(k-320));
@@ -123,6 +141,10 @@ public final class TelaCelular extends Screen {
         var z=new Zona(a,b,w,h,acao); zonas.add(z);
         return z.contem(mx,my);
     }
+    private static String normalizar(String texto) {
+        return java.text.Normalizer.normalize(texto,java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}","").toLowerCase(Locale.ROOT);
+    }
     private void botao(int a,int b,int w,int h,String msg,int cor,Runnable acao) {
         boolean sobre=zona(a,b,w,h,acao);
         caixa(a,b,w,h,sobre?0xff3b5661:cor);
@@ -139,6 +161,14 @@ public final class TelaCelular extends Screen {
         caixa(a,b,99,27,sobre?0xff335562:CARTAO);
         item(icone,a+5,b+5);
         frase(cabe(titulo,72),a+25,b+9,TEXTO);
+    }
+    private void appCelular(int i,Item icone,String titulo,Aba abre) {
+        int coluna=i%3, linha=i/3;
+        int a=10+coluna*67,b=68+linha*38;
+        boolean sobre=zona(a,b,63,34,()->entrar(abre));
+        caixa(a,b,63,34,sobre?0xff335562:CARTAO);
+        item(icone,a+23,b+3);
+        centro(cabe(titulo,58),a+31,b+24,TEXTO);
     }
     private void pagina(int b,int atual,int total,IntConsumer ir) {
         if (total<2) return;
@@ -182,14 +212,17 @@ public final class TelaCelular extends Screen {
             case ESTADO -> {
                 paragrafo(texto("status"),12,35,196,8,TEXTO);
                 paragrafo(ultimoRetorno,12,119,196,6,AZUL);
-                frase(cabe("Posição • "+texto("pos"),196),12,184,CINZA);
+                frase(cabe("Posição • "+texto("pos")+" • "+numero("distancia")+" blocos",196),12,174,CINZA);
+                frase(cabe(texto("dimensao"),196),12,184,CINZA);
             }
+            case NOTIFICACOES -> notificacoes();
         }
         if (aba!=Aba.ESTADO) {
-            boolean sobre=zona(9,198,202,26,()->entrar(Aba.ESTADO));
-            caixa(9,198,202,26,sobre?CARTAO:0xff172a32);
+            botao(9,198,62,26,"Início",CARTAO,()->{while(!historico.isEmpty()) historico.pop();aba=Aba.CASA;});
+            boolean sobre=zona(75,198,136,26,()->entrar(Aba.ESTADO));
+            caixa(75,198,136,26,sobre?CARTAO:0xff172a32);
             String s=pulso<avisoAte?aviso:texto("status");
-            paragrafo(s,13,201,190,2,pulso<avisoAte?OURO:CINZA);
+            paragrafo(s,79,201,128,2,pulso<avisoAte?OURO:CINZA);
             if (sobre) g.setTooltipForNextFrame(Component.literal("Ver detalhes"),g.mouseX(),g.mouseY());
         } else botao(10,200,200,20,"Atualizar",CARTAO,()->enviar("estado"));
         caixa(91,226,38,2,0xff698991);
@@ -204,18 +237,35 @@ public final class TelaCelular extends Screen {
             largo(159,"Chamar ajudante",()->enviar("chamar"));
             return;
         }
-        frase(cabe(texto("pos"),125),12,34,AZUL);
-        frase(numero("raio")+" blocos",150,34,CINZA);
-        app(0,Items.COMPASS,"Comandos",Aba.CONTROLE);
-        app(1,Items.CHEST,"Mochila",Aba.BOLSA);
-        app(2,Items.WRITABLE_BOOK,"Pedidos",Aba.LISTA);
-        app(3,Items.OAK_LOG,"Madeira",Aba.MADEIRA);
-        app(4,Items.DIAMOND_PICKAXE,"Chunk",Aba.CHUNK);
-        app(5,Items.CRAFTING_TABLE,"Oficina",Aba.FERRAMENTA);
-        app(6,Items.BARREL,"Depósito",Aba.BAU);
-        app(7,Items.LEATHER_HELMET,"Aparência",Aba.VISUAL);
-        app(8,Items.SPYGLASS,"Alcance",Aba.ALCANCE);
-        app(9,Items.CLOCK,"Progresso",Aba.PROGRESSO);
+        frase(cabe(texto("hora")+" • "+texto("pos"),118),12,34,AZUL);
+        frase(cabe(numero("vida")+"/"+numero("vidaMax")+" vida",75),145,34,CINZA);
+        botao(10,46,96,18,"Pausar",CARTAO,()->enviar("pausar"));
+        botao(114,46,96,18,"Continuar",VERDE,()->enviar("continuar"));
+        if (paginaApps<0) paginaApps=0;
+        paginaApps=Math.min(paginaApps,1);
+        var apps=new ArrayList<Object[]>();
+        if (paginaApps==0) {
+            apps.add(new Object[]{Items.COMPASS,"Comandos",Aba.CONTROLE});
+            apps.add(new Object[]{Items.CHEST,"Mochila",Aba.BOLSA});
+            apps.add(new Object[]{Items.WRITABLE_BOOK,"Pedidos",Aba.LISTA});
+            apps.add(new Object[]{Items.OAK_LOG,"Madeira",Aba.MADEIRA});
+            apps.add(new Object[]{Items.DIAMOND_PICKAXE,"Mineração",Aba.CHUNK});
+            apps.add(new Object[]{Items.CRAFTING_TABLE,"Oficina",Aba.FERRAMENTA});
+            apps.add(new Object[]{Items.BARREL,"Armazém",Aba.BAU});
+            apps.add(new Object[]{Items.LEATHER_HELMET,"Aparência",Aba.VISUAL});
+            apps.add(new Object[]{Items.SPYGLASS,"Alcance",Aba.ALCANCE});
+        } else {
+            apps.add(new Object[]{Items.CLOCK,"Tarefas",Aba.PROGRESSO});
+            apps.add(new Object[]{Items.BELL,"Avisos",Aba.NOTIFICACOES});
+            apps.add(new Object[]{Items.MAP,"GPS",Aba.ESTADO});
+        }
+        for (int i=0;i<apps.size();i++) {
+            var app=apps.get(i);
+            appCelular(i,(Item)app[0],(String)app[1],(Aba)app[2]);
+        }
+        botao(10,183,46,12,"<",CARTAO,()->paginaApps=paginaApps==0?1:0);
+        centro((paginaApps+1)+" / 2",110,185,CINZA);
+        botao(164,183,46,12,">",CARTAO,()->paginaApps=paginaApps==0?1:0);
     }
     private void comandos() {
         opcao(0,38,29,"Pausar",false,()->enviar("pausar"));
@@ -239,6 +289,14 @@ public final class TelaCelular extends Screen {
         largo(110,"Vincular baú",()->enviar("bau"));
         botao(10,136,200,21,"Voltar a entregar a mim",CARTAO,()->enviar("desvincular"));
         paragrafo("Toque na barra inferior para conferir o destino atual.",12,166,196,3,CINZA);
+    }
+    private void notificacoes() {
+        frase("Aviso atual",12,36,AZUL);
+        paragrafo(texto("notificacao").isEmpty()?texto("status"):texto("notificacao"),12,48,196,5,
+            sim("pausado")?OURO:TEXTO);
+        ret(12,102,196,1,0xff355058);
+        paragrafo(ultimoRetorno.isEmpty()?"Sem novas mensagens do servidor.":ultimoRetorno,12,112,196,5,CINZA);
+        largo(174,"Atualizar",()->enviar("estado"));
     }
     private void alcance() {
         centro("Raio de coleta",110,38,AZUL);
@@ -304,9 +362,19 @@ public final class TelaCelular extends Screen {
     private void catalogo() {
         var rec=dados.getAsJsonObject("recursos");
         var chaves=List.copyOf(rec.keySet());
-        for (int i=folha*10;i<Math.min(chaves.size(),folha*10+10);i++) {
-            String id=chaves.get(i),nome=rec.get(id).getAsString();
-            opcao(i%10,35,26,nome,lista.containsKey(id),()-> {
+        var filtradas=new ArrayList<String>();
+        for (var id:chaves) {
+            var nome=rec.get(id).getAsString();
+            if (buscaCatalogo.isEmpty() || normalizar(nome).contains(normalizar(buscaCatalogo))
+                || normalizar(id).contains(normalizar(buscaCatalogo))) filtradas.add(id);
+        }
+        caixa(10,33,200,19,CARTAO);
+        frase(cabe(buscaCatalogo.isEmpty()?"Pesquisar em português...":buscaCatalogo,170),15,39,CINZA);
+        botao(178,35,30,15,"x",CARTAO,()->{buscaCatalogo="";folha=0;});
+        folha=Math.min(folha,Math.max(0,(filtradas.size()-1)/8));
+        for (int i=folha*8;i<Math.min(filtradas.size(),folha*8+8);i++) {
+            String id=filtradas.get(i),nome=rec.get(id).getAsString();
+            opcao(i%8,55,22,nome,lista.containsKey(id),()-> {
                 voltar();
                 quantidade(nome,lista.getOrDefault(id,16),1,4096,v->{
                     lista.put(id,v);
@@ -314,7 +382,8 @@ public final class TelaCelular extends Screen {
                 });
             });
         }
-        pagina(175,folha,(chaves.size()+9)/10,v->folha=v);
+        if (filtradas.isEmpty()) paragrafo("Nenhum recurso encontrado.",12,114,196,3,OURO);
+        pagina(175,folha,(filtradas.size()+7)/8,v->folha=v);
     }
     private void progresso() {
         JsonArray linhas=dados.getAsJsonArray("linhas");

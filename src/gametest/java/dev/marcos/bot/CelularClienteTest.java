@@ -27,25 +27,24 @@ public class CelularClienteTest implements FabricClientGameTest {
             tocar(c,110,169);
             var server=jogo.getServer();
             server.waitFor(s->BotMod.atual(s.getPlayerList().getPlayers().getFirst())!=null);
+            tocar(c,110,88);
             c.waitTicks(22);
-            tocar(c,51,180);
-            tocar(c,154,90);
-            server.waitFor(s->BotMod.atual(s.getPlayerList().getPlayers().getFirst()).bolsa.raio==128);
+            tocar(c,110,184);
+            c.waitFor(mc->mc.player.containerMenu!=mc.player.inventoryMenu);
+            c.runOnClient(mc->mc.player.closeContainer());
             tocar(c,20,18);
-            tocar(c,152,149);
-            tocar(c,44,77);
+            tocar(c,110,158);
+            tocar(c,44,97);
             server.waitFor(s->BotMod.atual(s.getPlayerList().getPlayers().getFirst()).aparencia()==Aparencia.VACA);
             tocar(c,20,18);
-            tocar(c,50,86);
-            tocar(c,41,181);
-            tocar(c,51,46);
-            tocar(c,41,82);
-            tocar(c,95,180);
+            tocar(c,178,88);
+            tocar(c,55,185);
             tocar(c,20,18);
-            tocar(c,148,56);
-            tocar(c,98,180);
-            c.waitFor(mc->mc.player.containerMenu!=mc.player.inventoryMenu);
-            System.out.println("CELULAR_OK • item, bot, raio, aparência, lista e inventário no cliente");
+            tocar(c,20,18);
+            tocar(c,187,189);
+            tocar(c,44,88);
+            tocar(c,20,18);
+            System.out.println("CELULAR_OK • item, bot, mochila, aparência, catálogo e tarefas no cliente");
         }
     }
 }

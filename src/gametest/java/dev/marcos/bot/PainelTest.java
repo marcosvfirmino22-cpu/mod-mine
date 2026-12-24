@@ -28,6 +28,8 @@ public class PainelTest {
         var estado=com.google.gson.JsonParser.parseString(Painel.responder(p,"estado")).getAsJsonObject();
         var slots=estado.getAsJsonArray("slots");
         t.assertTrue(slots.size()==41 && slots.get(4).getAsJsonObject().get("qtd").getAsInt()==6,"Mochila não sincronizada");
+        t.assertTrue(estado.has("hora") && estado.has("dimensao") && estado.has("vida")
+            && estado.has("distancia") && estado.has("notificacao"),"Estado visual do celular não sincronizado");
         Painel.responder(p,"inventario");
         t.assertTrue(p.containerMenu instanceof MenuBot,"Não abriu a tela no jogo");
         p.closeContainer();
