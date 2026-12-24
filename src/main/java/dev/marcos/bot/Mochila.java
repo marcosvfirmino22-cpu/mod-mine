@@ -42,7 +42,7 @@ final class Mochila extends SimpleContainer {
     // Só o saldo da escavação pode complementar as provisões. O restante da carga
     // pertence aos pedidos. A conta acompanha a espécie, mesmo após mover uma pilha.
     private final Map<Item,Integer> escavados=new HashMap<>();
-    boolean construirAoSeguir;
+    boolean construirAoSeguir = true;
 
     int escavado(Item tipo) {
         int limite=escavados.getOrDefault(tipo,0);
@@ -289,6 +289,7 @@ final class Mochila extends SimpleContainer {
 
     void salvar(CompoundTag nbt) {
         nbt.putBoolean("construirAoSeguir",construirAoSeguir);
+        nbt.putBoolean("preferenciaObrasMigrada",true);
         var saldo=new HashMap<Item,Integer>();
         if (!pontes.isEmpty()) {
             nbt.putString("mundoPontes",corpo.level().dimension().identifier().toString());
@@ -311,7 +312,8 @@ final class Mochila extends SimpleContainer {
     }
 
     void carregar(CompoundTag nbt) {
-        construirAoSeguir=nbt.getBooleanOr("construirAoSeguir",false);
+        construirAoSeguir=!nbt.getBooleanOr("preferenciaObrasMigrada",false)
+            || nbt.getBooleanOr("construirAoSeguir",true);
         escavados.clear();
         if (corpo.level().dimension().identifier().toString().equals(nbt.getStringOr("mundoPontes","")))
             for (long p:nbt.getLongArray("pontes").orElse(new long[0])) marcarPonte(BlockPos.of(p));

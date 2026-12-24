@@ -16,7 +16,9 @@
 | 3.6 | 0.6.0 • Segurança na travessia e pontes com provisões da mochila | ChatGPT | implementado, conferir no mundo do jogador |
 | 3.7 | 0.6.1 • Sair da água, não pausar em água rasa e seguir sem atraso | Claude | testado no servidor, conferir no jogo |
 | 3.8 | 0.7.0 • Pontes e escadas com os blocos da mochila e da escavação | ChatGPT | implementado, conferir no mundo do jogador |
-| 3.9 | 0.8.0 • Celular redesenhado, com status, apps, catálogo pesquisável e notificações | ChatGPT | em implementação |
+| 3.9 | 0.7.1 • Pontes/escadas automáticas ao seguir e nova tentativa de rota | Copilot | integrado no PR #16 |
+| 3.10 | 0.8.0 • Celular redesenhado, com status, apps, catálogo pesquisável e notificações | Copilot | incluído na 0.8.1 |
+| 3.11 | 0.8.1 • Integração do celular e das rotas, correções de GPS e pesquisa | ChatGPT | conferir no mundo do jogador |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |

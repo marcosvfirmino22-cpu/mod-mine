@@ -1,23 +1,21 @@
-# Bot Ajudante 0.8.0
+# Bot Ajudante 0.8.1
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
-## Celular 0.8.0
-
-O celular ganhou uma interface em retrato com grade paginada de aplicativos, status do bot, hora do mundo, vida, posição e avisos. Os aplicativos existentes continuam reais: Comandos, Mochila, Pedidos, Madeira, Mineração, Oficina, Armazém, Aparência, Alcance, Tarefas, Avisos e GPS. O catálogo de pedidos permite pesquisar recursos por nome em português, com ou sem acentos.
-
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.8.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.8.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
+
+A tela inicial mostra hora, posição e vida. Use as setas abaixo dos nove aplicativos para abrir **Tarefas**, **Avisos** e **GPS**. O GPS mostra a dimensão do ajudante e calcula a distância quando você está na mesma dimensão. A barra inferior abre os detalhes do trabalho.
 
 1. Entre no mundo. O **Celular do Ajudante** é entregue automaticamente uma vez por jogador. Se o inventário estiver cheio ou se perder o item, libere um espaço e use `/bot celular`.
 2. Segure o celular na mão principal e clique com o botão direito. Toque em **Chamar ajudante**. O jogo continua rodando com a tela aberta.
 3. Abra **Alcance** antes de iniciar o trabalho. O padrão é 96 blocos. Escolha 32, 64, 96 ou 128. A preferência fica salva com o bot. No chat existe também `/bot raio 96`.
-4. Em **Pedidos**, toque em **+ Item**, selecione o recurso, informe a quantidade no teclado da tela e confirme. Toque na quantidade para editar ou no × para excluir. Depois de enviar, confira **Progresso**. Em **Madeira**, escolha uma espécie ou a árvore mais próxima.
+4. Em **Pedidos**, toque em **+ Item**, digite o nome com ou sem acentos, selecione o recurso, informe a quantidade no teclado da tela e confirme. Toque na quantidade para editar ou no × para excluir. Depois de enviar, confira **Progresso**. Em **Madeira**, escolha uma espécie ou a árvore mais próxima.
 5. Use **Mochila** para conferir os 41 espaços a distância. A até oito blocos, toque em **Abrir inventário** para transferir itens. Em **Oficina**, escolha ferramenta e material. Para dar um machado diretamente, segure-o na outra mão.
-6. Mire em um baú ou barril ao abrir o celular e escolha **Depósito** e **Vincular baú**. Em **Chunk**, escolha as coordenadas e o Y final. Confira os limites antes de confirmar. Em **Aparência**, escolha um visual. Em **Comandos**, pause, continue, chame ou pare o ajudante.
+6. Mire em um baú ou barril ao abrir o celular e escolha **Armazém** e **Vincular baú**. Em **Mineração**, escolha as coordenadas e o Y final. Confira os limites antes de confirmar. Em **Aparência**, escolha um visual. Em **Comandos**, pause, continue, chame ou pare o ajudante.
 7. A barra inferior mostra o andamento. Clique nela para ler a mensagem inteira. Use a seta para voltar ou o × para fechar.
 
 O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta externa, porta HTTP ou celular físico. O painel antigo continua desligado por padrão.
@@ -26,7 +24,7 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 
 1. Abra **Mochila** perto do bot e coloque pedregulho, terra ou outros blocos de construção em um dos 36 espaços comuns. Em **Alcance**, confira **Blocos para obras**.
 2. Peça um minério exposto e dê uma picareta adequada. Nos pedidos, na busca de madeira e nas entregas, o bot tenta andar primeiro. Quando o caminho acaba, procura uma margem segura e planeja uma travessia reta.
-3. Para construir também enquanto acompanha você, ative **Alcance → Construir ao seguir** ou use `/bot obras sim`. Essa opção fica salva e vem desligada. Com ela ligada, se ficar sem rota, ele pausa em vez de aparecer ao seu lado para encurtar o caminho. Para voltar ao modo anterior, use `/bot obras nao`.
+3. O ajudante constrói pontes e escadas também enquanto acompanha você, usando blocos reais da mochila. Ao entrar pela primeira vez com um salvamento da 0.7.0 ou 0.8.0, essa opção é ativada. A escolha feita na 0.7.1 ou posterior fica salva. Se preferir que ele não gaste blocos ao seguir, desative **Alcance → Construir ao seguir** ou use `/bot obras nao`. Reative com `/bot obras sim`. Com obras ligadas, ele pausa se ficar sem rota segura. Na coleta, ele tenta alcançar o mesmo alvo novamente se o caminho estiver bloqueado por pouco tempo.
 4. A barra de status mostra o avanço. Se faltar material para o trecho, reponha na mochila e use **Comandos → Continuar**. Cada bloco colocado consome uma unidade e fica no mundo.
 
 O bot aproveita os blocos soltos e as sobras das novas escavações de chunk que ainda carrega. A carga dos pedidos e a carga salva antes da versão 0.7.0 ficam reservadas para entrega. Ele prioriza materiais como pedregulho, pedra, terra, tufo, ardósia, arenito e tijolos. Só usa tábuas longe de lava. Ignora cascalho, areia, minérios, baús e blocos personalizados. A escavação da chunk mantém sua própria rota de saída e suas proteções.

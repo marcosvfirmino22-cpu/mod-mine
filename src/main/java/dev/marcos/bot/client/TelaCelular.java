@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -86,20 +87,12 @@ public final class TelaCelular extends Screen {
         if (k==256) { voltar(); return true; }
         if (aba==Aba.CATALOGO) {
             if (k==259) {
-                if (!buscaCatalogo.isEmpty()) buscaCatalogo=buscaCatalogo.substring(0,buscaCatalogo.length()-1);
+                if (!buscaCatalogo.isEmpty()) buscaCatalogo=buscaCatalogo.substring(0,buscaCatalogo.offsetByCodePoints(buscaCatalogo.length(),-1));
                 folha=0;
                 return true;
             }
-            if (k>=65 && k<=90) {
-                buscaCatalogo+=Character.toUpperCase((char)k);
-                folha=0;
-                return true;
-            }
-            if (k==32) {
-                buscaCatalogo+=" ";
-                folha=0;
-                return true;
-            }
+            // O caractere real chega em charTyped, inclusive com teclado ABNT2.
+            if (k==32 || k>=65 && k<=90) return true;
         }
         if (aba==Aba.NUMERO) {
             if (k>=48 && k<=57) digitar(""+(k-48));
@@ -111,6 +104,16 @@ public final class TelaCelular extends Screen {
             return true;
         }
         return super.keyPressed(tecla);
+    }
+
+    @Override public boolean charTyped(CharacterEvent evento) {
+        if (aba!=Aba.CATALOGO) return super.charTyped(evento);
+        int c=evento.codepoint();
+        if (buscaCatalogo.length()<48 && (Character.isLetterOrDigit(c) || c==' ' || c=='-' || c=='_')) {
+            buscaCatalogo+=Character.toString(c);
+            folha=0;
+        }
+        return true;
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent evento,boolean duplo) {
@@ -155,13 +158,6 @@ public final class TelaCelular extends Screen {
     }
     private void largo(int b,String msg,Runnable acao) { botao(10,b,200,20,msg,VERDE,acao); }
     private void item(Item i,int a,int b) { g.item(icones.computeIfAbsent(i,ItemStack::new),x+a,y+b); }
-    private void app(int i,Item icone,String titulo,Aba abre) {
-        int a=10+i%2*101,b=47+i/2*30;
-        boolean sobre=zona(a,b,99,27,()->entrar(abre));
-        caixa(a,b,99,27,sobre?0xff335562:CARTAO);
-        item(icone,a+5,b+5);
-        frase(cabe(titulo,72),a+25,b+9,TEXTO);
-    }
     private void appCelular(int i,Item icone,String titulo,Aba abre) {
         int coluna=i%3, linha=i/3;
         int a=10+coluna*67,b=68+linha*38;
@@ -211,9 +207,12 @@ public final class TelaCelular extends Screen {
             }
             case ESTADO -> {
                 paragrafo(texto("status"),12,35,196,8,TEXTO);
-                paragrafo(ultimoRetorno,12,119,196,6,AZUL);
-                frase(cabe("Posição • "+texto("pos")+" • "+numero("distancia")+" blocos",196),12,174,CINZA);
-                frase(cabe(texto("dimensao"),196),12,184,CINZA);
+                paragrafo(ultimoRetorno,12,119,196,4,AZUL);
+                if (sim("ativo")) {
+                    frase(cabe("Posição • "+texto("pos"),196),12,161,CINZA);
+                    frase(cabe(texto("dimensao"),196),12,173,CINZA);
+                    frase(dados.has("distancia") ? "Distância • "+numero("distancia")+" blocos" : "Em outra dimensão",12,185,AZUL);
+                }
             }
             case NOTIFICACOES -> notificacoes();
         }
@@ -361,15 +360,15 @@ public final class TelaCelular extends Screen {
     }
     private void catalogo() {
         var rec=dados.getAsJsonObject("recursos");
-        var chaves=List.copyOf(rec.keySet());
+        String filtro=normalizar(buscaCatalogo.strip());
         var filtradas=new ArrayList<String>();
-        for (var id:chaves) {
+        for (var id:rec.keySet()) {
             var nome=rec.get(id).getAsString();
-            if (buscaCatalogo.isEmpty() || normalizar(nome).contains(normalizar(buscaCatalogo))
-                || normalizar(id).contains(normalizar(buscaCatalogo))) filtradas.add(id);
+            if (filtro.isEmpty() || normalizar(nome).contains(filtro)
+                || normalizar(id).contains(filtro)) filtradas.add(id);
         }
         caixa(10,33,200,19,CARTAO);
-        frase(cabe(buscaCatalogo.isEmpty()?"Pesquisar em português...":buscaCatalogo,170),15,39,CINZA);
+        frase(cabe(buscaCatalogo.isEmpty()?"Pesquisar em português...":buscaCatalogo,158),15,39,CINZA);
         botao(178,35,30,15,"x",CARTAO,()->{buscaCatalogo="";folha=0;});
         folha=Math.min(folha,Math.max(0,(filtradas.size()-1)/8));
         for (int i=folha*8;i<Math.min(filtradas.size(),folha*8+8);i++) {

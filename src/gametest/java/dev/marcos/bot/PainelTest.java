@@ -12,6 +12,27 @@ import net.minecraft.world.level.block.Blocks;
 
 public class PainelTest {
     @GameTest
+    public void obrasEPausaNoCelular(GameTestHelper t) {
+        var p=(ServerPlayer)t.makeMockServerPlayer(GameType.SURVIVAL);
+        var inicial=com.google.gson.JsonParser.parseString(Painel.responder(p,"chamar")).getAsJsonObject();
+        var bot=BotMod.atual(p);
+        t.assertTrue(inicial.get("obras").getAsBoolean() && bot.dimensao().equals(inicial.get("dimensao").getAsString()),
+            "Obras ou dimensão incorretas no celular");
+        var pausa=com.google.gson.JsonParser.parseString(Painel.responder(p,"pausar")).getAsJsonObject();
+        t.assertTrue(pausa.get("pausado").getAsBoolean() && bot.pausado(),"Seguir não pausou");
+        Painel.responder(p,"continuar");
+        t.assertTrue(!bot.pausado(),"Não retomou");
+        bot.pausar("Sem apoio.",s->{});
+        Painel.responder(p,"pausar");
+        t.assertTrue(bot.status().contains("Sem apoio."),"Perdeu o motivo da pausa");
+        Painel.responder(p,"obras nao");
+        var retorno=com.google.gson.JsonParser.parseString(Painel.responder(p,"chamar")).getAsJsonObject();
+        t.assertTrue(!retorno.get("obras").getAsBoolean(),"Chamar reativou as obras");
+        Painel.responder(p,"remover");
+        t.succeed();
+    }
+
+    @GameTest
     public void painelDoDono(GameTestHelper t) {
         var p=(ServerPlayer)t.makeMockServerPlayer(GameType.SURVIVAL);
         // O jogador simulado não recebe um ouvinte de rede por padrão.

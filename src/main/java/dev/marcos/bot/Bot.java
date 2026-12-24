@@ -104,6 +104,8 @@ public final class Bot {
     }
 
     String dimensao() { return corpo.level().dimension().identifier().toString(); }
+    boolean pausado() { return pausado; }
+    boolean podePausar() { return seguindo || ocupado(); }
     boolean ocupado() { return tarefa != null || entregando; }
     boolean perto(ServerPlayer jogador) {
         return jogador.level() == corpo.level() && jogador.distanceToSqr(corpo) <= 64 && !jogador.isSpectator();

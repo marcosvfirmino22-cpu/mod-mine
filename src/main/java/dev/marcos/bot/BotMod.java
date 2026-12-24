@@ -320,7 +320,8 @@ public class BotMod implements ModInitializer {
                 bot.selecao = null;
             }
             case "pausar" -> {
-                if (!bot.ocupado()) return "Sem tarefa em andamento.";
+                if (bot.pausado()) return bot.status();
+                if (!bot.podePausar()) return "Sem tarefa em andamento.";
                 bot.pausar("Pausa manual.", s -> {});
             }
             case "continuar" -> {

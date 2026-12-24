@@ -112,7 +112,6 @@ final class Painel {
         dados.addProperty("min",p.level().getMinY());
         dados.addProperty("max",p.level().getMaxY());
         dados.addProperty("hora",hora(p.level().getOverworldClockTime()%24000));
-        dados.addProperty("dimensao",p.level().dimension().identifier().toString());
         var visuais=new JsonObject();
         for (var a:Aparencia.values()) visuais.addProperty(a.name(),a.nome);
         dados.add("visuais",visuais);
@@ -126,9 +125,11 @@ final class Painel {
         var linhas=new JsonArray();
         dados.add("slots",slots);
         dados.add("linhas",linhas);
-        dados.addProperty("ativo",bot!=null && bot.vivo());
-        dados.addProperty("status",bot==null ? "Chame o ajudante para começar." : bot.status());
-        if (bot!=null && bot.vivo()) {
+        boolean ativo=bot!=null && bot.vivo();
+        String status=ativo ? bot.status() : "Chame o ajudante para começar.";
+        dados.addProperty("ativo",ativo);
+        dados.addProperty("status",status);
+        if (ativo) {
             dados.addProperty("raio",bot.bolsa.raio);
             dados.addProperty("blocosObra",Ponte.blocos(bot.bolsa));
             dados.addProperty("obras",bot.bolsa.construirAoSeguir);
@@ -137,11 +138,11 @@ final class Painel {
             dados.addProperty("ocupado",bot.ocupado());
             dados.addProperty("vida",Math.max(0,Math.round(bot.corpo().getHealth())));
             dados.addProperty("vidaMax",Math.max(1,Math.round(bot.corpo().getMaxHealth())));
-            dados.addProperty("distancia",Math.round(Math.sqrt(p.distanceToSqr(bot.corpo()))));
-            dados.addProperty("pausado",bot.status().startsWith("Pausa"));
-            dados.addProperty("notificacao",bot.status().startsWith("Pausa")
-                ? "Pausa • " + bot.status().substring("Pausa • ".length())
-                : bot.status());
+            dados.addProperty("dimensao",bot.dimensao());
+            if (p.level()==bot.corpo().level())
+                dados.addProperty("distancia",Math.round(Math.sqrt(p.distanceToSqr(bot.corpo()))));
+            dados.addProperty("pausado",bot.pausado());
+            dados.addProperty("notificacao",status);
             if (bot.selecao!=null) {
                 dados.addProperty("selecao",Escavar.limites(bot.selecao));
                 dados.addProperty("x",bot.selecao.getX()>>4);
