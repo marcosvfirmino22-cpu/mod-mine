@@ -289,8 +289,9 @@ final class Ponte {
                 apoio.getZ()+0.5+0.28*(p.getZ()-apoio.getZ()),Bot.PASSO);
             return true;
         }
-        if (mira==null || !mundo.getEntities(mob,new AABB(p)).isEmpty())
-            return falha("Sem face segura e livre para construir.");
+        if (mira==null) return falha("Sem visão da face de apoio para construir em "+p.toShortString()+".");
+        if (!mundo.getEntities(mob,new AABB(p)).isEmpty())
+            return falha("Há uma entidade no espaço da construção em "+p.toShortString()+".");
         if (mob.getBoundingBox().intersects(new AABB(p))) {
             if (aerea) return falha("Sem espaço seguro para colocar o bloco.");
             mob.getMoveControl().setWantedPosition(apoio.getX()+0.5,apoio.getY(),apoio.getZ()+0.5,Bot.PASSO);

@@ -73,7 +73,7 @@ public class PonteTest {
             if (!voo) t.assertTrue(!mob.isNoGravity() && b.aparencia()==Aparencia.STEVE,
                 "A obra voou com voo automático desligado");
             if (!iniciou[0] || ponte.ativa()) {
-                t.assertTrue(ponte.viajar(alvo),"A obra falhou: "+ponte.erro());
+                t.assertTrue(ponte.viajar(alvo),"A obra falhou: "+ponte.erro()+" • "+mob.position());
                 iniciou[0]|=ponte.ativa();
                 voou[0]|=mob.isNoGravity() && b.aparencia()==Aparencia.PAPAGAIO;
                 int colocados=16-Ponte.blocos(b.bolsa);
