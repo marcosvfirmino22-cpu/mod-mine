@@ -91,8 +91,13 @@ public final class Bot {
     boolean vooAtivo() { return vooAtivo; }
 
     boolean iniciarVooAutomatico(BlockPos alvo) {
+        return iniciarVooAutomatico(alvo,false);
+    }
+
+    private boolean iniciarVooAutomatico(BlockPos alvo, boolean emergencia) {
         boolean manual=visual==Aparencia.PAPAGAIO && visualAnterior==null;
-        if ((!manual && (!vooHabilitado || intervaloVoo>0)) || modoObra || corpo.isInWater() || corpo.isInLava()) return false;
+        if ((!manual && (!vooHabilitado || (!emergencia && intervaloVoo>0)))
+                || (!emergencia && modoObra) || corpo.isInWater() || corpo.isInLava()) return false;
         return iniciarVoo(alvo,!manual);
     }
 
@@ -250,9 +255,9 @@ public final class Bot {
         if (vivo() && corpo.level()==dono.level()) {
             boolean dano=corpo.getHealth()<ultimaVida;
             ultimaVida=corpo.getHealth();
-            if (!vooAtivo && !modoObra && corpo.fallDistance>2.2
+            if (!vooAtivo && corpo.fallDistance>2.2
                     && (vooHabilitado || visual==Aparencia.PAPAGAIO))
-                iniciarVooAutomatico(null);
+                iniciarVooAutomatico(null,true);
             boolean liquido=corpo.isInWater() || corpo.isInLava();
             noLiquido=liquido ? noLiquido+1 : 0;
             if (dano) Caminho.lembrar(corpo);

@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 public class VooTest {
     @GameTest
@@ -63,6 +64,41 @@ public class VooTest {
             if (mob.onGround() && bot.aparencia()==Aparencia.STEVE) {
                 t.assertTrue(mob.getHealth()==vida && !mob.isNoGravity() && mob.fallDistance==0,
                     "A queda causou dano ou não restaurou a aparência: "+mob.getHealth()+" "+bot.aparencia());
+                bot.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=300)
+    public void quedasDuranteObraEIntervalo(GameTestHelper t) {
+        for (int x=0;x<8;x++) for (int z=0;z<8;z++) t.setBlock(x,10,z,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,3,19,3);
+        Bot.prepararCorpo(mob);
+        var bot=new Bot(mob);
+        bot.aparencia(Aparencia.VACA);
+        bot.iniciarObra();
+        t.assertTrue(bot.aparencia()==Aparencia.PAPAGAIO,"Não iniciou o modo de obra");
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,6,11,6);
+        float vida=mob.getHealth();
+        int[] etapa={0};
+        long[] primeiroResgate={-1};
+        t.onEachTick(()->{
+            bot.tick(dono,s->{},s->{});
+            t.assertTrue(mob.getHealth()==vida,"A queda causou dano");
+            if (etapa[0]==0 && bot.vooAtivo()) {
+                primeiroResgate[0]=t.getTick();
+                etapa[0]=1;
+            } else if (etapa[0]==1 && mob.onGround() && bot.aparencia()==Aparencia.VACA) {
+                var inicio=t.absolutePos(new BlockPos(3,19,3));
+                mob.teleportTo(inicio.getX()+0.5,inicio.getY(),inicio.getZ()+0.5);
+                mob.setDeltaMovement(Vec3.ZERO);
+                etapa[0]=2;
+            } else if (etapa[0]==2 && bot.vooAtivo()) {
+                t.assertTrue(t.getTick()-primeiroResgate[0]<60,"A segunda queda ocorreu fora do intervalo");
+                etapa[0]=3;
+            } else if (etapa[0]==3 && mob.onGround() && bot.aparencia()==Aparencia.VACA) {
+                t.assertTrue(mob.getHealth()==vida,"A segunda queda causou dano");
                 bot.remover();
                 t.succeed();
             }
