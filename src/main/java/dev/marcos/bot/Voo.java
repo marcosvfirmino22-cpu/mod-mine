@@ -89,7 +89,7 @@ final class Voo {
 
     private static boolean perto(BlockPos pos, BlockPos alvo) {
         return Math.abs(pos.getY()-alvo.getY()) <= 2
-            && Math.abs(pos.getX()-alvo.getX()) + Math.abs(pos.getZ()-alvo.getZ()) <= 2;
+            && Math.abs(pos.getX()-alvo.getX()) + Math.abs(pos.getZ()-alvo.getZ()) <= 1;
     }
 
     private boolean seguro(ServerLevel mundo, BlockPos pos) {
