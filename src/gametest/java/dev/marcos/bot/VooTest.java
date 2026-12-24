@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -156,7 +157,7 @@ public class VooTest {
 
     @GameTest
     public void vooNaoPeloComando(GameTestHelper t) {
-        var p=t.makeMockServerPlayer(GameType.SURVIVAL);
+        var p=(ServerPlayer)t.makeMockServerPlayer(GameType.SURVIVAL);
         Painel.responder(p,"chamar");
         var bot=BotMod.atual(p);
         t.assertTrue(bot!=null && bot.vooHabilitado(),"O voo automático não veio ligado");
