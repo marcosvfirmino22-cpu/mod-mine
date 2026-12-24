@@ -4,7 +4,6 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -12,36 +11,41 @@ import net.minecraft.world.level.block.Blocks;
 public class VooTest {
     @GameTest
     public void sonsPorAparencia(GameTestHelper t) {
-        var ambiente=SoundEvents.EVOKER_AMBIENT;
-        var dano=SoundEvents.EVOKER_HURT;
-        var morte=SoundEvents.EVOKER_DEATH;
+        var ambiente=Aparencia.evento("entity.evoker.ambient");
+        var dano=Aparencia.evento("entity.evoker.hurt");
+        var morte=Aparencia.evento("entity.evoker.death");
         var aparencias=new Aparencia[]{Aparencia.PORCO,Aparencia.VACA,Aparencia.OVELHA,Aparencia.GALINHA,
             Aparencia.COELHO,Aparencia.ALDEAO,Aparencia.PAPAGAIO};
-        var ambientes=new net.minecraft.sounds.SoundEvent[]{SoundEvents.PIG_AMBIENT,SoundEvents.COW_AMBIENT,
-            SoundEvents.SHEEP_AMBIENT,SoundEvents.CHICKEN_AMBIENT,SoundEvents.RABBIT_AMBIENT,
-            SoundEvents.VILLAGER_AMBIENT,SoundEvents.PARROT_AMBIENT};
-        var danos=new net.minecraft.sounds.SoundEvent[]{SoundEvents.PIG_HURT,SoundEvents.COW_HURT,
-            SoundEvents.SHEEP_HURT,SoundEvents.CHICKEN_HURT,SoundEvents.RABBIT_HURT,
-            SoundEvents.VILLAGER_HURT,SoundEvents.PARROT_HURT};
-        var mortes=new net.minecraft.sounds.SoundEvent[]{SoundEvents.PIG_DEATH,SoundEvents.COW_DEATH,
-            SoundEvents.SHEEP_DEATH,SoundEvents.CHICKEN_DEATH,SoundEvents.RABBIT_DEATH,
-            SoundEvents.VILLAGER_DEATH,SoundEvents.PARROT_DEATH};
+        String[] entidades={"pig","cow","sheep","chicken","rabbit","villager","parrot"};
         for (int i=0;i<aparencias.length;i++) {
-            t.assertTrue(Aparencia.somDoInvocador(aparencias[i],ambiente)==ambientes[i]
-                && Aparencia.somDoInvocador(aparencias[i],dano)==danos[i]
-                && Aparencia.somDoInvocador(aparencias[i],morte)==mortes[i],"Sons incorretos para "+aparencias[i]);
+            var somAmbiente=Aparencia.evento("entity."+entidades[i]+".ambient");
+            var somDano=Aparencia.evento("entity."+entidades[i]+".hurt");
+            var somMorte=Aparencia.evento("entity."+entidades[i]+".death");
+            t.assertTrue(ambiente!=null && dano!=null && morte!=null
+                && somAmbiente!=null && somDano!=null && somMorte!=null
+                && Aparencia.somDoInvocador(aparencias[i],ambiente)==somAmbiente
+                && Aparencia.somDoInvocador(aparencias[i],dano)==somDano
+                && Aparencia.somDoInvocador(aparencias[i],morte)==somMorte,"Sons incorretos para "+aparencias[i]);
         }
         t.assertTrue(Aparencia.somDoInvocador(Aparencia.STEVE,ambiente)==null
-            && Aparencia.somDoInvocador(Aparencia.STEVE,dano)==SoundEvents.PLAYER_HURT
-            && Aparencia.somDoInvocador(Aparencia.STEVE,morte)==SoundEvents.PLAYER_DEATH
-            && Aparencia.somDoInvocador(Aparencia.PAPAGAIO,SoundEvents.EVOKER_CAST_SPELL)==null,
+            && Aparencia.somDoInvocador(Aparencia.STEVE,dano)==Aparencia.evento("entity.player.hurt")
+            && Aparencia.somDoInvocador(Aparencia.STEVE,morte)==Aparencia.evento("entity.player.death")
+            && Aparencia.somDoInvocador(Aparencia.PAPAGAIO,Aparencia.evento("entity.evoker.cast_spell"))==null,
             "Sobrou som de invocador ou som ambiente de Steve");
-        t.assertTrue(Aparencia.somDePasso(Aparencia.PORCO)==SoundEvents.PIG_STEP
-            && Aparencia.somDePasso(Aparencia.VACA)==SoundEvents.COW_STEP
-            && Aparencia.somDePasso(Aparencia.OVELHA)==SoundEvents.SHEEP_STEP
-            && Aparencia.somDePasso(Aparencia.GALINHA)==SoundEvents.CHICKEN_STEP
-            && Aparencia.somDePasso(Aparencia.COELHO)==SoundEvents.RABBIT_JUMP
-            && Aparencia.somDePasso(Aparencia.PAPAGAIO)==SoundEvents.PARROT_STEP
+        var passoPorco=Aparencia.evento("entity.pig.step");
+        var passoVaca=Aparencia.evento("entity.cow.step");
+        var passoOvelha=Aparencia.evento("entity.sheep.step");
+        var passoGalinha=Aparencia.evento("entity.chicken.step");
+        var passoCoelho=Aparencia.evento("entity.rabbit.jump");
+        var passoPapagaio=Aparencia.evento("entity.parrot.step");
+        t.assertTrue(passoPorco!=null && passoVaca!=null && passoOvelha!=null && passoGalinha!=null
+            && passoCoelho!=null && passoPapagaio!=null
+            && Aparencia.somDePasso(Aparencia.PORCO)==passoPorco
+            && Aparencia.somDePasso(Aparencia.VACA)==passoVaca
+            && Aparencia.somDePasso(Aparencia.OVELHA)==passoOvelha
+            && Aparencia.somDePasso(Aparencia.GALINHA)==passoGalinha
+            && Aparencia.somDePasso(Aparencia.COELHO)==passoCoelho
+            && Aparencia.somDePasso(Aparencia.PAPAGAIO)==passoPapagaio
             && Aparencia.somDePasso(Aparencia.ALDEAO)==null,"Passos incompatíveis com os eventos da versão");
         t.succeed();
     }
