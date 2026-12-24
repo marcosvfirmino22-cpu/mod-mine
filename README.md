@@ -1,10 +1,10 @@
-# Bot Ajudante 0.6.1
+# Bot Ajudante 0.7.0
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.6.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.7.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -18,13 +18,16 @@ Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0
 
 O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta externa, porta HTTP ou celular físico. O painel antigo continua desligado por padrão.
 
-## Pontes e perigo no caminho
+## Pontes e escadas com os blocos da mochila
 
-1. Abra **Mochila** perto do bot e coloque pedregulho ou terra em um dos 36 espaços comuns. Para ferro, dê também uma picareta adequada. Em **Pedidos**, selecione o minério exposto.
-2. O bot procura um caminho a pé. Se ficar bloqueado em uma borda, verifica se há uma margem firme adiante. Pode construir uma ponte reta de até 16 blocos, com largura de um bloco. Quando o líquido está no nível da margem, o primeiro bloco serve de degrau em terra. Deixe espaço livre para subir.
-3. Acompanhe a construção na barra de status do celular. Se faltar material, reponha o que falta e escolha **Comandos → Continuar**. O bot reavalia o trecho restante. A ponte fica no mundo.
+1. Abra **Mochila** perto do bot e coloque pedregulho, terra ou outros blocos de construção em um dos 36 espaços comuns. Em **Alcance**, confira **Blocos para obras**.
+2. Peça um minério exposto e dê uma picareta adequada. Nos pedidos, na busca de madeira e nas entregas, o bot tenta andar primeiro. Quando o caminho acaba, procura uma margem segura e planeja uma travessia reta.
+3. Para construir também enquanto acompanha você, ative **Alcance → Construir ao seguir** ou use `/bot obras sim`. Essa opção fica salva e vem desligada. Com ela ligada, se ficar sem rota, ele pausa em vez de aparecer ao seu lado para encurtar o caminho. Para voltar ao modo anterior, use `/bot obras nao`.
+4. A barra de status mostra o avanço. Se faltar material para o trecho, reponha na mochila e use **Comandos → Continuar**. Cada bloco colocado consome uma unidade e fica no mundo.
 
-A construção é automática durante pedidos, busca de madeira e entrega. O bot usa blocos comuns sem personalização que você deixou como provisão. Aceita pedregulho, pedregulho de ardósia, terra, pedra, andesito, granito, diorito, tufo, netherrack e pedra-negra. A carga coletada para entrega fica reservada. A ponte ocupa espaços de ar e conserva os líquidos. A escavação da chunk mantém a escada e as proteções existentes.
+O bot aproveita os blocos soltos e as sobras das novas escavações de chunk que ainda carrega. A carga dos pedidos e a carga salva antes da versão 0.7.0 ficam reservadas para entrega. Ele prioriza materiais como pedregulho, pedra, terra, tufo, ardósia, arenito e tijolos. Só usa tábuas longe de lava. Ignora cascalho, areia, minérios, baús e blocos personalizados. A escavação da chunk mantém sua própria rota de saída e suas proteções.
+
+Uma ponte reta pode ter até 16 blocos. Quando o líquido está na altura da margem, o bot começa com um degrau em terra. Uma escada pode vencer até seis níveis em oito colunas. São degraus de blocos inteiros, com um nível por passo. Na subida sobre um vão, um degrau pode gastar dois blocos. Para construir para baixo, o bot precisa enxergar um apoio sólido ao alcance. A rota precisa de espaço para a cabeça e de piso firme na chegada. Ele não substitui líquidos nem escava uma parede para abrir passagem.
 
 O ajudante evita quedas de mais de um degrau, água, lava, magma e outros pisos perigosos. Se perder vida, pegar fogo, cair na lava ou ficar preso na água enquanto trabalha, pausa e avisa o motivo. Em água rasa, sai e continua a tarefa. Sem margem por perto, volta para o lado do dono quando este está em terra. Na navegação entre pontos, evita o último ponto onde tomou dano durante cerca de um minuto após sair dali. Na água ou lava tenta nadar até uma borda livre próxima. Correntes fortes, fogo e quedas ainda podem matá-lo. Confira a segurança antes de continuar.
 

@@ -1,0 +1,181 @@
+package dev.marcos.bot;
+
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+
+public class EscadaTest {
+    @GameTest(maxTicks=1300) public void subirParaBuscarFerro(GameTestHelper t) { obra(t,4,false,false); }
+    @GameTest(maxTicks=1300) public void subirSobreVao(GameTestHelper t) { obra(t,3,true,false); }
+    @GameTest(maxTicks=1300) public void descerPeloDegrau(GameTestHelper t) { obra(t,-2,false,false); }
+    @GameTest(maxTicks=1300) public void escadaIncompleta(GameTestHelper t) { obra(t,4,false,true); }
+    @GameTest(maxTicks=1300) public void usarTabuas(GameTestHelper t) { obra(t,0,true,false); }
+
+    @GameTest(maxTicks=1300) public void margemMaisAlta(GameTestHelper t) { obra(t,1,true,false); }
+
+    private void obra(GameTestHelper t,int altura,boolean vao,boolean falta) {
+        // Separe os minérios dos cenários vizinhos além do alcance vertical de busca.
+        int y=falta ? 48 : altura<0 ? 72 : altura==0 ? 96 : altura==1 ? 120 : vao ? 144 : 168;
+        t.setBlock(0,y,4,Blocks.STONE);
+        // O minério fica além do alcance da ponta da ponte, obrigando a subir.
+        int alvo=altura==1 ? 11 : 9;
+        int borda=altura<0 ? 1 : vao ? 2 : 4;
+        int fim=altura<0 ? 2 : vao ? 6 : 5;
+        for (int x=0;x<=borda;x++) t.setBlock(x,y,3,Blocks.STONE);
+        for (int x=fim;x<=alvo;x++) {
+            for (int h=Math.min(altura,0);h<=altura;h++) t.setBlock(x,y+h,3,Blocks.STONE);
+        }
+        t.setBlock(alvo,y+altura+1,3,Blocks.IRON_ORE);
+        t.setBlock(0,y+1,2,Blocks.BARREL);
+        var n=t.getLevel();
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var inicio=mob.blockPosition();
+        var bau=t.absolutePos(new BlockPos(0,y+1,2));
+        b.marcarBau(bau);
+        b.bolsa.raio=32;
+        b.bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+        b.bolsa.setItem(1,new ItemStack(Items.GRAVEL,9));
+        b.bolsa.guardar(new ItemStack(Items.COBBLESTONE,3));
+        if (altura==0) b.bolsa.setItem(3,new ItemStack(Items.OAK_PLANKS,8));
+        else b.bolsa.guardar(new ItemStack(Items.COBBLESTONE,falta?1:12),true);
+        int[] saldo={Ponte.blocos(b.bolsa)};
+        t.assertTrue(saldo[0]==(altura==0?8:falta?1:12),"Contou carga como material");
+        b.iniciar(Pedido.ler(b.bolsa,"FERRO:1"));
+        boolean[] retomou={false};
+        int[] extremos={0,0};
+        float vida=mob.getHealth();
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,0,y+1,4);
+        t.onEachTick(()->{
+            b.tick(dono,s->{},s->{});
+            String msg=b.status()+" "+mob.position()+" saldo "+Ponte.blocos(b.bolsa)+" tick "+t.getTick();
+            t.assertTrue(!mob.isNoGravity() && mob.getY()>=inicio.getY()+Math.min(0,altura)-0.01 && mob.getHealth()==vida,msg);
+            if (mob.onGround()) {
+                extremos[0]=Math.min(extremos[0],mob.getBlockY()-inicio.getY());
+                extremos[1]=Math.max(extremos[1],mob.getBlockY()-inicio.getY());
+            }
+            if (b.status().contains("Pausa")) {
+                t.assertTrue(falta && !retomou[0] && b.status().contains("Escada") && b.status().contains("falta")
+                    && Ponte.blocos(b.bolsa)==1,msg);
+                b.bolsa.setItem(7,new ItemStack(Items.DIRT,5));
+                retomou[0]=b.continuar();
+                return;
+            }
+            if (!b.ocupado()) {
+                int colocados=0,pedras=0;
+                for(int x=0;x<=alvo;x++) for (int h=-2;h<6;h++) {
+                    var p=t.absolutePos(new BlockPos(x,y+h,3));
+                    if (b.bolsa.ponte(p)) {
+                        colocados++;
+                        if (n.getBlockState(p).is(Blocks.COBBLESTONE)) pedras++;
+                        else t.assertTrue(n.getBlockState(p).is(altura==0?Blocks.OAK_PLANKS:Blocks.DIRT),msg);
+                    }
+                }
+                var caixa=Deposito.abrir(b.bolsa,bau);
+                msg+=" consumiu "+colocados+" extremos "+extremos[0]+" a "+extremos[1]+" caixa "+caixa.countItem(Items.COBBLESTONE);
+                t.assertTrue(colocados>0 && retomou[0]==falta && caixa.countItem(Items.RAW_IRON)==1,msg);
+                t.assertTrue(caixa.countItem(Items.COBBLESTONE)==3+(altura==0?0:falta?1:12)-pedras
+                    && b.bolsa.getItem(1).getCount()==9 && (altura!=0 || b.bolsa.getItem(3).getCount()==8-colocados),msg);
+                t.assertTrue(altura>0 ? extremos[1]>=Math.min(2,altura) : altura==0 || extremos[0]<0,msg);
+                System.out.println("OBRA_OK altura "+altura+" vão "+vao+" retomou "+retomou[0]+" colocou "+colocados+" piso "+extremos[0]+" a "+extremos[1]);
+                b.remover();
+                t.succeed();
+            } else if (t.getTick()>1200) t.assertTrue(false,msg);
+        });
+    }
+
+    @GameTest public void estoqueSalvo(GameTestHelper t) {
+        var p=(ServerPlayer)t.makeMockServerPlayer(GameType.SURVIVAL);
+        BotMod.executar(p,"chamar");
+        var b=BotMod.atual(p);
+        b.bolsa.guardar(new ItemStack(Items.DIRT,61));
+        b.bolsa.guardar(new ItemStack(Items.DIRT,10),true);
+        Painel.responder(p,"obras sim");
+        BotMod.executar(p,"chamar");
+        b=BotMod.atual(p);
+        t.assertTrue(b.bolsa.construirAoSeguir && Ponte.blocos(b.bolsa)==10,"Perdeu ajuste ou reserva");
+        b.bolsa.consumirBloco(0);
+        t.assertTrue(Ponte.blocos(b.bolsa)==9 && b.bolsa.countItem(Items.DIRT)==70,"Saldo duplicado");
+        BotMod.executar(p,"remover");
+        t.succeed();
+    }
+
+    @GameTest(maxTicks=500)
+    public void obrasNoModoSeguir(GameTestHelper t) {
+        for (int x : new int[]{0,1,6,7}) t.setBlock(x,20,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,21,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,7,21,3);
+        b.bolsa.setItem(1,new ItemStack(Items.BRICKS,8));
+        t.onEachTick(()-> {
+            if (t.getTick()<25) t.assertTrue(Ponte.blocos(b.bolsa)==8,"Gastou blocos sem autorização");
+            if (t.getTick()==25) b.obrasAoSeguir(true);
+            var de=mob.position();
+            b.tick(dono,s->{},s->{});
+            t.assertTrue(de.distanceToSqr(mob.position())<1 && !b.status().contains("Pausa"),b.status());
+            if (mob.distanceToSqr(dono)<=9) {
+                t.assertTrue(Ponte.blocos(b.bolsa)==4,"Saldo ao seguir");
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=300)
+    public void semMargemAoSeguir(GameTestHelper t) {
+        t.setBlock(1,45,3,Blocks.STONE);
+        t.setBlock(9,54,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,46,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,9,55,3);
+        b.obrasAoSeguir(true);
+        b.bolsa.setItem(1,new ItemStack(Items.STONE,20));
+        var inicio=mob.blockPosition();
+        t.onEachTick(()-> {
+            b.tick(dono,s->{},s->{});
+            t.assertTrue(Ponte.blocos(b.bolsa)==20 && mob.blockPosition().equals(inicio),b.status());
+            if (b.status().contains("Pausa")) {
+                t.assertTrue(b.status().contains("margem"),b.status());
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=300)
+    public void naoQueimarTabuas(GameTestHelper t) {
+        for(int x=0;x<=7;x++) {
+            if(x<=1 || x>=6) { t.setBlock(x,20,3,Blocks.STONE); t.setBlock(x,19,3,Blocks.STONE); }
+            else {
+                t.setBlock(x,18,3,Blocks.STONE);
+                t.setBlock(x,19,2,Blocks.GLASS);
+                t.setBlock(x,19,4,Blocks.GLASS);
+                t.setBlock(x,19,3,Blocks.LAVA);
+            }
+        }
+        t.setBlock(7,21,3,Blocks.IRON_ORE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,21,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.bolsa.setItem(0,new ItemStack(Items.OAK_PLANKS,10));
+        b.iniciar(Pedido.ler(b.bolsa,"FERRO:1"));
+        t.onEachTick(()->{
+            b.tick(mob,s->{},s->{});
+            t.assertTrue(Ponte.blocos(b.bolsa)==10,"Usou tábuas junto da lava");
+            if (b.status().contains("Pausa")) {
+                t.assertTrue(b.status().contains("lava"),b.status());
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+}

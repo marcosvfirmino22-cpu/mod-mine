@@ -14,6 +14,9 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** 27 espaços, 9 atalhos e 5 equipamentos. O equipamento só existe no corpo. */
@@ -34,6 +37,30 @@ final class Mochila extends SimpleContainer {
     boolean podeQuebrar(ServerLevel mundo, BlockPos pos) {
         return mundo.isLoaded(pos) && mundo.getWorldBorder().isWithinBounds(pos)
             && (dono == null || (dono.level() == mundo && dono.mayBuild() && !dono.isSpectator() && mundo.mayInteract(dono, pos)));
+    }
+
+    // Só o saldo da escavação pode complementar as provisões. O restante da carga
+    // pertence aos pedidos. A conta acompanha a espécie, mesmo após mover uma pilha.
+    private final Map<Item,Integer> escavados=new HashMap<>();
+    boolean construirAoSeguir;
+
+    int escavado(Item tipo) {
+        int limite=escavados.getOrDefault(tipo,0);
+        if (limite==0) return 0;
+        int disponivel=0;
+        for (int i=0;i<36;i++) if (getItem(i).is(tipo)) disponivel+=normalizar(i);
+        if (limite>disponivel) escavados.put(tipo,disponivel);
+        return Math.min(disponivel,limite);
+    }
+
+    private void descontar(Item tipo,int n) {
+        escavados.computeIfPresent(tipo,(k,v)->v<=n ? null : v-n);
+    }
+
+    void consumirBloco(int slot) {
+        var s=getItem(slot);
+        if (normalizar(slot)==s.getCount()) descontar(s.getItem(),1);
+        removeItem(slot,1);
     }
 
     int coletado(int i) { return normalizar(i); }
@@ -196,7 +223,10 @@ final class Mochila extends SimpleContainer {
         return true;
     }
 
-    void guardar(ItemStack novo) {
+    void guardar(ItemStack novo) { guardar(novo,false); }
+    void guardar(ItemStack novo,boolean escavacao) {
+        Item tipo=novo.getItem();
+        escavado(tipo); // encerra saldos retirados antes desta coleta
         int falta = novo.getCount();
         for (int fase = 0; fase < 2; fase++) {
             for (int i = 0; i < 36 && falta > 0; i++) {
@@ -211,12 +241,14 @@ final class Mochila extends SimpleContainer {
             }
         }
         if (falta != 0) throw new IllegalStateException("Faltou reservar espaço para a coleta");
+        if (escavacao && Ponte.material(novo)) escavados.merge(tipo,novo.getCount(),Integer::sum);
     }
 
     void entregar(Consumer<ItemStack> destino) {
         for (int i = 0; i < 36; i++) {
             int n = normalizar(i);
             if (n == 0) continue;
+            descontar(getItem(i).getItem(),n);
             marcar(i, 0);
             destino.accept(removeItem(i, n));
         }
@@ -236,6 +268,7 @@ final class Mochila extends SimpleContainer {
                     int inserir = Math.min(n, Math.min(item.getMaxStackSize(), bau.getMaxStackSize()) - s.getCount());
                     if (inserir <= 0) continue;
                     bau.setItem(j, item.copyWithCount(s.getCount() + inserir));
+                    descontar(item.getItem(),inserir);
                     n -= inserir;
                     marcar(i, n);
                     removeItem(i, inserir);
@@ -255,6 +288,8 @@ final class Mochila extends SimpleContainer {
     }
 
     void salvar(CompoundTag nbt) {
+        nbt.putBoolean("construirAoSeguir",construirAoSeguir);
+        var saldo=new HashMap<Item,Integer>();
         if (!pontes.isEmpty()) {
             nbt.putString("mundoPontes",corpo.level().dimension().identifier().toString());
             nbt.putLongArray("pontes",pontes.stream().mapToLong(Long::longValue).toArray());
@@ -263,12 +298,21 @@ final class Mochila extends SimpleContainer {
         for (int i = 0; i < 41; i++) {
             if (!getItem(i).isEmpty()) {
                 nbt.put("item" + i, ItemStack.CODEC.encodeStart(ops, getItem(i)).getOrThrow());
-                if (i < 36 && normalizar(i) > 0) nbt.putInt("lote" + i, carga[i]);
+                if (i < 36 && normalizar(i) > 0) {
+                    nbt.putInt("lote" + i, carga[i]);
+                    Item tipo=getItem(i).getItem();
+                    int livre=saldo.computeIfAbsent(tipo,this::escavado);
+                    int parte=Math.min(livre,carga[i]);
+                    if (parte>0) nbt.putInt("obra"+i,parte);
+                    saldo.put(tipo,livre-parte);
+                }
             }
         }
     }
 
     void carregar(CompoundTag nbt) {
+        construirAoSeguir=nbt.getBooleanOr("construirAoSeguir",false);
+        escavados.clear();
         if (corpo.level().dimension().identifier().toString().equals(nbt.getStringOr("mundoPontes","")))
             for (long p:nbt.getLongArray("pontes").orElse(new long[0])) marcarPonte(BlockPos.of(p));
         var ops = corpo.level().registryAccess().createSerializationContext(NbtOps.INSTANCE);
@@ -276,7 +320,11 @@ final class Mochila extends SimpleContainer {
             var dado = nbt.get("item" + i);
             if (dado == null) continue;
             setItem(i, ItemStack.CODEC.parse(ops, dado).getOrThrow());
-            if (i < 36) marcar(i, Math.max(0, Math.min(getItem(i).getCount(), nbt.getIntOr("lote" + i, 0))));
+            if (i < 36) {
+                marcar(i, Math.max(0, Math.min(getItem(i).getCount(), nbt.getIntOr("lote" + i, 0))));
+                int livre=Math.min(carga[i],nbt.getIntOr("obra"+i,0));
+                if (livre>0) escavados.merge(getItem(i).getItem(),livre,Integer::sum);
+            }
         }
     }
 }

@@ -74,7 +74,7 @@ final class Quebra {
         return null;
     }
 
-    private static Vec3 atingir(ServerLevel mundo, Mob corpo, BlockPos pos, Vec3 olho, Vec3 ponto) {
+    static Vec3 atingir(ServerLevel mundo, Mob corpo, BlockPos pos, Vec3 olho, Vec3 ponto) {
         var hit = mundo.clip(new ClipContext(olho, ponto, ClipContext.Block.OUTLINE,
             ClipContext.Fluid.NONE, corpo));
         if (hit.getType() != HitResult.Type.BLOCK || !pos.equals(hit.getBlockPos())) return null;
@@ -132,7 +132,7 @@ final class Quebra {
         ultimoTotal = 0;
         for (ItemStack item : itens) {
             ultimoTotal += item.getCount();
-            mochila.guardar(item);
+            mochila.guardar(item,minerando);
         }
         if (!ferramenta.isEmpty() && dureza > 0) ferramenta.hurtAndBreak(1, corpo, EquipmentSlot.MAINHAND);
         if (velocidade < resistencia) pausa = PAUSA_ENTRE_BLOCOS;

@@ -121,6 +121,8 @@ final class Painel {
         dados.addProperty("status",bot==null ? "Chame o ajudante para começar." : bot.status());
         if (bot!=null && bot.vivo()) {
             dados.addProperty("raio",bot.bolsa.raio);
+            dados.addProperty("blocosObra",Ponte.blocos(bot.bolsa));
+            dados.addProperty("obras",bot.bolsa.construirAoSeguir);
             dados.addProperty("visual",bot.aparencia().name());
             dados.addProperty("pos",bot.corpo().blockPosition().toShortString());
             dados.addProperty("ocupado",bot.ocupado());

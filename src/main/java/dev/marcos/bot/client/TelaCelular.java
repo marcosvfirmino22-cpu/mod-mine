@@ -244,7 +244,11 @@ public final class TelaCelular extends Screen {
         centro("Raio de coleta",110,38,AZUL);
         int i=0;
         for (int r:new int[]{32,64,96,128}) opcao(i++,55,29,r+" blocos",numero("raio")==r,()->enviar("raio "+r));
-        paragrafo("O bot carrega o terreno ao caminhar. Áreas maiores podem demorar mais. Ajuste antes de enviar a tarefa.",12,119,196,7,CINZA);
+        centro("Blocos para obras • "+numero("blocosObra"),110,118,AZUL);
+        boolean obras=sim("obras");
+        botao(10,133,200,20,"Construir ao seguir • "+(obras?"Sim":"Não"),obras?VERDE:CARTAO,
+            ()->enviar(obras?"obras nao":"obras sim"));
+        paragrafo("Em coletas e entregas, pontes e escadas são automáticas. A carga dos pedidos fica reservada.",12,160,196,3,CINZA);
     }
 
     private void mochila() {
