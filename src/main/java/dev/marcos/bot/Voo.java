@@ -126,7 +126,7 @@ final class Voo {
             var destino=new Vec3(bloco.getX()+0.5,bloco.getY(),bloco.getZ()+0.5);
             var delta=destino.subtract(corpo.position());
             double distancia=delta.length();
-            if (distancia < 0.04) {
+            if (distancia < 0.04 && corpo.blockPosition().equals(bloco)) {
                 proximo++;
                 parado=0;
                 distanciaAnterior=Double.MAX_VALUE;
@@ -159,16 +159,4 @@ final class Voo {
         return corpo.onGround() && Caminho.seguro((ServerLevel)corpo.level(), corpo.blockPosition());
     }
 
-    String diagnostico() {
-        var proximoBloco=proximo<rota.size() ? rota.get(proximo) : null;
-        var movimento=proximoBloco==null ? Vec3.ZERO
-            : Vec3.atBottomCenterOf(proximoBloco).subtract(corpo.position());
-        double distancia=movimento.length();
-        if (distancia>0) movimento=movimento.scale(Math.min(1,0.24/distancia));
-        return "rota "+proximo+"/"+rota.size()+" pairar "+pairar+" destino "+alvo
-            +" seguro "+seguro((ServerLevel)corpo.level(),corpo.blockPosition())
-            +" próximo "+proximoBloco+" livre "+(proximoBloco==null || espacoLivre((ServerLevel)corpo.level(),proximoBloco))
-            +" deslocamento livre "+espacoLivre((ServerLevel)corpo.level(),corpo.getBoundingBox().move(movimento),0.15)
-            +" chão "+corpo.onGround()+" velocidade "+corpo.getDeltaMovement();
-    }
 }

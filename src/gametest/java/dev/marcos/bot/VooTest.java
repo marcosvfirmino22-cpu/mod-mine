@@ -147,8 +147,6 @@ public class VooTest {
             bot.tick(dono,s->{},s->{});
             t.assertTrue(!mob.isInLava() && !mob.isOnFire()
                 && t.getLevel().noCollision(mob,mob.getBoundingBox()),"O voo entrou em perigo ou atravessou um bloco");
-            if (t.getTick()==250)
-                System.out.println("DESVIO_VOO "+mob.position()+" "+bot.aparencia()+" ativo "+bot.vooAtivo());
             if (bot.aparencia()==Aparencia.GALINHA && mob.onGround()) {
                 t.assertTrue(mob.getBlockX()>=5,"Não alcançou o outro lado da parede");
                 bot.remover();
