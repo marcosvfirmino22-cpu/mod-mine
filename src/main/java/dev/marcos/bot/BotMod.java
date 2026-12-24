@@ -58,6 +58,9 @@ public class BotMod implements ModInitializer {
             }
             dispatcher.register(Commands.literal("bot")
                 .then(Commands.literal("celular").executes(c->Bot.avisar(c,Celular.entregar(c.getSource().getPlayerOrException()))))
+                .then(Commands.literal("obras")
+                    .then(Commands.literal("sim").executes(c->acao(c,"obras sim")))
+                    .then(Commands.literal("nao").executes(c->acao(c,"obras nao"))))
                 .then(Commands.literal("raio").then(Commands.argument("blocos",IntegerArgument.integer(32,128))
                     .executes(c->acao(c,"raio "+IntegerArgument.getInteger(c,"blocos")))))
                 .then(Commands.literal("painel").executes(c -> painel.abrir(c.getSource().getPlayerOrException(), 0))
@@ -206,6 +209,11 @@ public class BotMod implements ModInitializer {
             };
             if (a.length==2) return switch (a[0]) {
                 case "iniciar" -> escavar(bot,p,Integer.parseInt(a[1]));
+                case "obras" -> {
+                    if (!a[1].equals("sim") && !a[1].equals("nao")) yield "Escolha sim ou nao.";
+                    bot.obrasAoSeguir(a[1].equals("sim"));
+                    yield bot.bolsa.construirAoSeguir ? "Construção ao seguir ativada." : "Construção ao seguir desativada.";
+                }
                 case "raio" -> {
                     int raio=Integer.parseInt(a[1]);
                     if (!Busca.RAIOS.contains(raio)) yield "Escolha 32, 64, 96 ou 128 blocos.";

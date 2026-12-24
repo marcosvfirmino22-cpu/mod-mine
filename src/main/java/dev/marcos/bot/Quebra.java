@@ -132,7 +132,7 @@ final class Quebra {
         ultimoTotal = 0;
         for (ItemStack item : itens) {
             ultimoTotal += item.getCount();
-            mochila.guardar(item);
+            mochila.guardar(item,minerando);
         }
         if (!ferramenta.isEmpty() && dureza > 0) ferramenta.hurtAndBreak(1, corpo, EquipmentSlot.MAINHAND);
         if (velocidade < resistencia) pausa = PAUSA_ENTRE_BLOCOS;

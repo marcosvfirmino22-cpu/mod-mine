@@ -142,7 +142,7 @@ public final class Bot {
             if (dano) Caminho.lembrar(corpo);
             // Água rasa não para a tarefa: ele sai dela e continua. Só pausa se ficar preso.
             boolean preso=corpo.isInWater() && noLiquido>100;
-            if ((corpo.isInLava() || corpo.isOnFire() || dano || preso) && ocupado() && !pausado) {
+            if ((corpo.isInLava() || corpo.isOnFire() || dano || preso) && (ocupado() || retorno.ativa()) && !pausado) {
                 String risco=corpo.isInLava() ? "lava" : preso ? "água" :
                     corpo.isOnFire() ? "fogo" : "dano recebido";
                 pausar("Perigo • "+risco+". Verifique o caminho.",falar);
@@ -214,13 +214,19 @@ public final class Bot {
             seguindo = bau == null;
             if (!seguindo) falar.accept("Depósito concluído. Vou esperar perto do baú.");
         }
-        if (seguindo) seguir(dono);
+        if (seguindo) seguir(dono,falar);
     }
 
     /** Vai a pé. Só se teletransporta se ficar muito longe ou parar de avançar. */
-    private void seguir(LivingEntity dono) {
+    void obrasAoSeguir(boolean ativar) {
+        bolsa.construirAoSeguir=ativar;
+        if (seguindo && !ocupado()) { retorno.limpar(); espera=0; }
+    }
+
+    private void seguir(LivingEntity dono,Consumer<String> falar) {
         double distancia = corpo.distanceToSqr(dono); // distância ao quadrado
         if (distancia <= 9) {
+            retorno.limpar();
             corpo.getNavigation().stop();
             espera = semAvanco = 0;
             maisPerto = Double.MAX_VALUE;
@@ -232,16 +238,24 @@ public final class Bot {
         } else semAvanco++;
 
         // Espera o dono pisar no chão, para não aparecer no ar quando ele voa.
-        if (dono.onGround() && (distancia > 32 * 32 || (semAvanco > 160 && distancia > 6 * 6))
+        if (!retorno.ativa() && dono.onGround() && (distancia > 32 * 32 || (semAvanco > 160 && distancia > 6 * 6))
                 && aparecerPerto(dono)) return;
 
-        if (--espera <= 0) {
+        if (retorno.ativa() || --espera <= 0) {
             // Se o dono mudou de lugar, abandona o trecho antigo e recalcula.
             var destino = dono.blockPosition();
-            if (corpo.onGround() && ultimoDestino != null && ultimoDestino.distSqr(destino) > 9)
-                corpo.getNavigation().stop();
+            if (ultimoDestino != null && ultimoDestino.distSqr(destino) > 9) {
+                retorno.limpar();
+                if (corpo.onGround()) corpo.getNavigation().stop();
+            }
             if (corpo.getNavigation().isDone()) ultimoDestino = destino.immutable();
-            Caminho.viajar(corpo, destino, 2);
+            if (bolsa.construirAoSeguir && dono.onGround()) {
+                if (!retorno.viajar(destino) && retorno.erro()!=null) {
+                    pausar(retorno.erro(),falar);
+                    return;
+                }
+                if (retorno.ativa()) semAvanco=0;
+            } else if (!retorno.ativa()) Caminho.viajar(corpo, destino, 2);
             espera = 10;
         }
     }
@@ -299,6 +313,7 @@ public final class Bot {
     boolean continuar() {
         if (!pausado || (!area.equals(dimensao()) && tarefa != null)) return false;
         if (depositoEmRisco()) return false;
+        semAvanco=0;
         pausado = false;
         motivo = "";
         espera = viagem = 0;
@@ -308,7 +323,7 @@ public final class Bot {
 
     String status() {
         return (pausado ? "Pausa • " + motivo + " " : "") + (entregando ? "Entregando. "+retorno.status() : "")
-            + (tarefa != null ? tarefa.descricao() : entregando ? "" : seguindo ? "Seguindo" : "Aguardando")
+            + (tarefa != null ? tarefa.descricao() : entregando ? "" : seguindo ? "Seguindo"+retorno.status() : "Aguardando")
             + " • Mochila " + bolsa.ocupados() + "/36 • " + (bau == null ? "Entrega ao dono" : "Baú " + bau.toShortString());
     }
 

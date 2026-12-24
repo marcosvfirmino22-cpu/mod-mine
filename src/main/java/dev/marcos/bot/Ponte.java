@@ -1,6 +1,11 @@
 package dev.marcos.bot;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.HashMap;
+import net.minecraft.world.item.Item;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.FluidTags;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,9 +20,12 @@ import net.minecraft.world.phys.AABB;
 /** Constrói somente depois de esgotar o caminho a pé. Coordenadas do tabuleiro são blocos, não pés. */
 final class Ponte {
     private static final int MAXIMO = 16;
-    private static final List<net.minecraft.world.item.Item> MATERIAIS = List.of(
+    private static final List<Item> MATERIAIS = List.of(
         Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.DIRT, Items.STONE,
-        Items.ANDESITE, Items.GRANITE, Items.DIORITE, Items.TUFF, Items.NETHERRACK, Items.BLACKSTONE);
+        Items.ANDESITE, Items.GRANITE, Items.DIORITE, Items.TUFF, Items.NETHERRACK, Items.BLACKSTONE,
+        Items.DEEPSLATE, Items.DRIPSTONE_BLOCK, Items.CALCITE, Items.END_STONE,
+        Items.STONE_BRICKS, Items.BRICKS, Items.MOSSY_COBBLESTONE, Items.SANDSTONE,
+        Items.RED_SANDSTONE, Items.POLISHED_ANDESITE, Items.POLISHED_GRANITE, Items.POLISHED_DIORITE);
     private final Mochila bolsa;
     private final ServerLevel mundo;
     private Trecho plano;
@@ -28,14 +36,27 @@ final class Ponte {
         this.bolsa=bolsa;
         mundo=(ServerLevel)bolsa.corpo.level();
     }
-    private record Trecho(BlockPos inicio, Direction dir, BlockPos primeiro, int tamanho, BlockPos margem) {
-        BlockPos bloco(int i) { return primeiro.relative(dir,i); }
-        BlockPos apoio(int i) { return i==0 ? inicio : bloco(i-1).above(); }
+    // Um degrau levantado sobre um vão exige primeiro uma extensão horizontal
+    // e depois o bloco de cima. O bot permanece no mesmo apoio para os dois.
+    private record Passo(BlockPos pos, BlockPos apoio, BlockPos base) {}
+    private record Trecho(BlockPos inicio, List<Passo> passos, BlockPos margem, boolean escada) {
+        String nome() { return escada ? "Escada" : "Ponte"; }
+        int tamanho() { return passos.size(); }
+    }
+    private Trecho planoReto(BlockPos inicio,Direction dir,BlockPos primeiro,int tamanho,BlockPos margem) {
+        var passos=new ArrayList<Passo>();
+        var apoio=inicio;
+        for (int i=0;i<tamanho;i++) {
+            var p=primeiro.relative(dir,i);
+            passos.add(new Passo(p,apoio,p.getY()==apoio.getY() ? p.below() : apoio.below()));
+            apoio=p.above();
+        }
+        return new Trecho(inicio,passos,margem,false);
     }
 
     boolean ativa() { return plano!=null; }
     String erro() { return erro; }
-    String status() { return ativa() ? " • Ponte "+feitos+"/"+plano.tamanho : ""; }
+    String status() { return ativa() ? " • "+plano.nome()+" "+feitos+"/"+plano.tamanho() : ""; }
     void limpar() { plano=null; erro=null; feitos=espera=tempo=0; }
     private boolean falha(String causa) {
         bolsa.corpo.getNavigation().stop();
@@ -44,11 +65,42 @@ final class Ponte {
         return false;
     }
 
-    private int disponivel(int i) {
-        var pilha=bolsa.getItem(i);
-        if (pilha.isEmpty() || !MATERIAIS.contains(pilha.getItem())
-                || !ItemStack.isSameItemSameComponents(pilha,new ItemStack(pilha.getItem()))) return 0;
-        return pilha.getCount()-bolsa.coletado(i);
+    static boolean material(ItemStack pilha) {
+        return !pilha.isEmpty() && pilha.getItem() instanceof BlockItem
+            && (MATERIAIS.contains(pilha.getItem()) || pilha.is(ItemTags.PLANKS))
+            && ItemStack.isSameItemSameComponents(pilha,new ItemStack(pilha.getItem()));
+    }
+    private record Estoque(int total,int slot) {}
+
+    // Prioridade para blocos soltos, depois para a sobra já escavada.
+    private static Estoque estoque(Mochila bolsa,boolean madeira) {
+        int total=0,slot=-1,prioridade=5;
+        var saldos=new HashMap<Item,Integer>();
+        for(int i=0;i<36;i++) {
+            var s=bolsa.getItem(i);
+            if (!material(s)) continue;
+            boolean tabua=s.is(ItemTags.PLANKS);
+            if (!madeira && tabua) continue;
+            int lote=bolsa.coletado(i), soltos=s.getCount()-lote;
+            int extra=saldos.computeIfAbsent(s.getItem(),bolsa::escavado);
+            int usar=Math.min(lote,extra);
+            saldos.put(s.getItem(),extra-usar);
+            total+=soltos+usar;
+            int ordem=(tabua ? 2 : 0)+(soltos>0 ? 0 : 1);
+            if (soltos+usar>0 && ordem<prioridade) { slot=i; prioridade=ordem; }
+        }
+        return new Estoque(total,slot);
+    }
+    static int blocos(Mochila bolsa) { return estoque(bolsa,true).total; }
+
+    private boolean pertoDeLava() {
+        for (var passo:plano.passos) {
+            var p=passo.pos;
+            for (var v:BlockPos.betweenClosed(p.offset(-2,-4,-2),p.offset(2,1,2))) {
+                if (!mundo.isLoaded(v) || mundo.getFluidState(v).is(FluidTags.LAVA)) return true;
+            }
+        }
+        return false;
     }
 
     private boolean livre(BlockPos p) {
@@ -79,11 +131,56 @@ final class Ponte {
                 // Nunca use o próprio minério como sustentação da margem de volta.
                 if (chegada.equals(Caminho.evitar(bolsa.corpo)) || chegada.below().equals(alvo) || chegada.distSqr(alvo)>=borda.distSqr(alvo)
                         || rede.containsKey(chegada)) return null;
-                return new Trecho(inicio,dir,primeiro,i,chegada);
+                return planoReto(inicio,dir,primeiro,i,chegada);
             }
             if (i==MAXIMO || !livre(p)) return null;
         }
         return null;
+    }
+
+    private Trecho escada(BlockPos inicio, Direction dir, BlockPos alvo,
+                          Map<BlockPos,BlockPos> rede, int distancia, int altura) {
+        var fim=inicio.relative(dir,distancia).above(altura);
+        if (fim.distSqr(alvo)>=inicio.distSqr(alvo) || rede.containsKey(fim)
+                || fim.below().equals(alvo) || fim.equals(Caminho.evitar(bolsa.corpo))
+                || !Caminho.seguro(mundo,fim) || mundo.getBlockState(fim.below()).hasBlockEntity()) return null;
+        var passos=new ArrayList<Passo>();
+        var apoio=inicio;
+        for (int i=1;i<=distancia;i++) {
+            // Na subida os degraus vão junto da encosta. Na descida, logo depois da borda.
+            int y=altura>0 ? Math.max(0,altura-distancia+i) : -Math.min(i,-altura);
+            var pes=inicio.relative(dir,i).above(y);
+            var piso=pes.below();
+            int salto=pes.getY()-apoio.getY();
+            if (!Caminho.livre(mundo,pes) || !Caminho.livre(mundo,pes.above())
+                    || (salto!=0 && !Caminho.livre(mundo,(salto>0 ? apoio : pes).above(2)))
+                    || pes.equals(Caminho.evitar(bolsa.corpo)) || piso.equals(alvo)) return null;
+            if (!Caminho.piso(mundo,piso)) {
+                if (!livre(piso)) return null;
+                var base=apoio.below();
+                if (salto>0) {
+                    base=piso.below();
+                    if (!Caminho.piso(mundo,base)) {
+                        if (!livre(base)) return null;
+                        passos.add(new Passo(base,apoio,apoio.below()));
+                    }
+                } else if (salto<0) {
+                    // Na descida deve haver uma face real visível no piso ou na lateral.
+                    base=null;
+                    var olho=net.minecraft.world.phys.Vec3.atBottomCenterOf(apoio).add(0,bolsa.corpo.getEyeHeight(),0);
+                    for (var d:Direction.values()) {
+                        var v=piso.relative(d);
+                        if (!v.equals(alvo) && Caminho.piso(mundo,v) && !mundo.getBlockState(v).hasBlockEntity()
+                                && Quebra.pontoDeCorte(mundo,bolsa.corpo,v,olho)!=null) { base=v; break; }
+                    }
+                    if (base==null) return null;
+                }
+                if (base.equals(alvo) || !bolsa.podeQuebrar(mundo,base)) return null;
+                passos.add(new Passo(piso,apoio,base));
+            } else if (i==1 || mundo.getBlockState(piso).hasBlockEntity()) return null;
+            apoio=pes;
+        }
+        return passos.isEmpty() ? null : new Trecho(inicio,passos,fim,true);
     }
 
     private Trecho planejar(BlockPos de, BlockPos alvo) {
@@ -92,12 +189,28 @@ final class Ponte {
         Trecho melhor=null;
         double custo=Double.MAX_VALUE;
         for (var p:rede.keySet()) {
-            if (p.distManhattan(de)>5) continue;
+            if (p.distManhattan(de)>7 || p.below().equals(alvo)) continue;
             for (var d:Direction.Plane.HORIZONTAL) {
+                if (p.relative(d).distSqr(alvo)>=p.distSqr(alvo)) continue;
                 var t=testar(p,d,alvo,rede);
-                if (t==null || t.margem.distSqr(alvo)>=de.distSqr(alvo)) continue;
-                double c=t.tamanho*2 + Math.sqrt(t.margem.distSqr(alvo)) + de.distManhattan(t.inicio);
-                if (c<custo) { melhor=t; custo=c; }
+                if (t!=null && t.margem.distSqr(alvo)<de.distSqr(alvo)) {
+                    double c=t.tamanho()*2 + Math.sqrt(t.margem.distSqr(alvo)) + de.distManhattan(t.inicio);
+                    if (c<custo) { melhor=t; custo=c; }
+                }
+                // Só examine escadas na direção do desnível. Mantenha um limite local
+                // de oito colunas e seis níveis, mesmo com alcance de coleta maior.
+                int sinal=Integer.signum(alvo.getY()-p.getY());
+                if (sinal==0 || p.distManhattan(de)+2>=custo) continue;
+                for (int dist=2;dist<=8;dist++) {
+                    for (int h=2;h<=Math.min(6,dist);h++) {
+                        var destino=p.relative(d,dist).above(h*sinal);
+                        if (destino.distSqr(alvo)>=de.distSqr(alvo) || !Caminho.seguro(mundo,destino)) continue;
+                        var e=escada(p,d,alvo,rede,dist,h*sinal);
+                        if (e==null) continue;
+                        double c=e.tamanho()*2 + Math.sqrt(e.margem.distSqr(alvo)) + de.distManhattan(e.inicio);
+                        if (c<custo) { melhor=e; custo=c; }
+                    }
+                }
             }
         }
         return melhor;
@@ -110,36 +223,40 @@ final class Ponte {
             plano=planejar(mob.blockPosition(),alvo);
             if (plano==null) return false;
         }
-        if (++tempo>600) return falha("Ponte interrompida. Não consegui avançar com segurança.");
-        if (!Caminho.seguro(mundo,plano.margem)) return falha("A outra margem da ponte mudou.");
+        if (++tempo>800) return falha(plano.nome()+" interrompida. Não consegui avançar com segurança.");
+        if (!Caminho.seguro(mundo,plano.margem)) return falha("A outra margem da "+plano.nome()+" mudou.");
         for (int i=0;i<feitos;i++) {
-            if (!Caminho.seguro(mundo,plano.bloco(i).above())) return falha("A ponte perdeu o apoio.");
+            var anterior=plano.passos.get(i);
+            if (!Caminho.piso(mundo,anterior.pos) || !Caminho.seguro(mundo,anterior.apoio))
+                return falha(plano.nome()+" sem apoio para a volta.");
         }
-        if (feitos==plano.tamanho) { limpar(); return true; }
+        if (feitos==plano.tamanho()) { limpar(); return true; }
         if (espera>0) { espera--; return true; }
         if (!mob.onGround() || !mob.getNavigation().isDone()) return true;
-        var apoio=plano.apoio(feitos);
-        if (!Caminho.seguro(mundo,apoio)) return falha("Sem apoio para a ponte.");
-        int total=0,slot=-1;
-        for (int i=0;i<36;i++) {
-            int n=disponivel(i);
-            if (n>0) { total+=n; if (slot<0) slot=i; }
+        var passo=plano.passos.get(feitos);
+        var apoio=passo.apoio;
+        if (!Caminho.seguro(mundo,apoio)) return falha("Sem apoio para a construção.");
+        var estoque=estoque(bolsa,false);
+        boolean lava=false;
+        if (estoque.total<plano.tamanho()-feitos) {
+            lava=pertoDeLava();
+            if (!lava) estoque=estoque(bolsa,true);
         }
-        int falta=plano.tamanho-feitos-total;
-        if (falta>0) return falha("Ponte • "+(falta==1 ? "falta 1 bloco" : "faltam "+falta+" blocos")+". Coloque pedregulho ou terra na mochila.");
+        int slot=estoque.slot, falta=plano.tamanho()-feitos-estoque.total;
+        if (falta>0) return falha(plano.nome()+" • "+(falta==1 ? "falta 1 bloco" : "faltam "+falta+" blocos")
+            + (lava ? ". Perto de lava use pedra ou terra." : ". Coloque pedregulho ou terra na mochila."));
         if (!mob.blockPosition().equals(apoio)) {
-            if (!Caminho.andarAte(mob,apoio,0)) return falha("Sem acesso à borda da ponte.");
+            if (!Caminho.andarAte(mob,apoio,0)) return falha("Sem acesso ao próximo apoio.");
             return true;
         }
-        for (int i=feitos;i<plano.tamanho;i++)
-            if (!livre(plano.bloco(i))) return falha("Obstáculo ou proteção no caminho da ponte.");
-        var p=plano.bloco(feitos);
-        var base=p.relative(plano.dir.getOpposite());
-        if (!base.equals(apoio.below())) base=p.below(); // degrau inicial
+        for (int i=feitos;i<plano.tamanho();i++)
+            if (!livre(plano.passos.get(i).pos)) return falha("Obstáculo ou proteção na construção.");
+        var p=passo.pos;
+        var base=passo.base;
         var mira=Quebra.pontoDeCorte(mundo,mob,base);
         if (!Caminho.piso(mundo,base) || mira==null || p.distManhattan(base)!=1
                 || !bolsa.podeQuebrar(mundo,base) || !mundo.getEntities(mob,new AABB(p)).isEmpty())
-            return falha("Sem face segura e livre para apoiar a ponte.");
+            return falha("Sem face segura e livre para construir.");
         if (mob.getBoundingBox().intersects(new AABB(p))) {
             mob.getMoveControl().setWantedPosition(apoio.getX()+0.5,apoio.getY(),apoio.getZ()+0.5,Bot.PASSO);
             return true;
@@ -147,8 +264,8 @@ final class Ponte {
         var material=(BlockItem)bolsa.getItem(slot).getItem();
         var estado=material.getBlock().defaultBlockState();
         mob.getLookControl().setLookAt(mira.x,mira.y,mira.z);
-        if (!mundo.setBlockAndUpdate(p,estado)) return falha("Não consegui colocar o bloco da ponte.");
-        bolsa.removeItem(slot,1);
+        if (!mundo.setBlockAndUpdate(p,estado)) return falha("Não consegui colocar o bloco.");
+        bolsa.consumirBloco(slot);
         bolsa.marcarPonte(p);
         mob.swing(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,true);
         feitos++;
