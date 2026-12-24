@@ -52,6 +52,8 @@ public final class Bot {
     private BlockPos destinoVoo;
     private int intervaloVoo, esperaResgate, esperaRota;
     private boolean rotaVooValida;
+    private BlockPos blocoObraVoo;
+    private boolean pairandoObra, obraInterrompida;
     Aparencia aparencia() { return visual; }
     void aparencia(Aparencia nova) {
         if (vooAtivo || (!corpo.onGround() && visual==Aparencia.PAPAGAIO)) {
@@ -93,7 +95,10 @@ public final class Bot {
     }
 
     boolean vooHabilitado() { return vooHabilitado; }
-    void vooHabilitado(boolean habilitado) { vooHabilitado=habilitado; }
+    void vooHabilitado(boolean habilitado) {
+        vooHabilitado=habilitado;
+        if (!habilitado && modoObra) encerrarObra();
+    }
     boolean vooAtivo() { return vooAtivo; }
 
     boolean iniciarVooAutomatico(BlockPos alvo) {
@@ -104,7 +109,10 @@ public final class Bot {
         boolean manual=visual==Aparencia.PAPAGAIO && visualAnterior==null;
         if ((!manual && (!vooHabilitado || (!emergencia && intervaloVoo>0)))
                 || (!emergencia && modoObra) || corpo.isInWater() || corpo.isInLava()) return false;
-        return iniciarVoo(alvo,!manual);
+        boolean obra=modoObra;
+        if (!iniciarVoo(alvo,!manual)) return false;
+        if (emergencia && obra) obraInterrompida=true;
+        return true;
     }
 
     boolean iniciarVooManual(BlockPos alvo) {
@@ -134,18 +142,59 @@ public final class Bot {
     }
 
     void iniciarObra() {
-        if (!vooHabilitado || intervaloVoo>0 || visual==Aparencia.PAPAGAIO || visualAnterior!=null) return;
-        visualAnterior=visual;
-        definirVisual(Aparencia.PAPAGAIO);
+        if (!vooHabilitado || intervaloVoo>0 || visualAnterior!=null) return;
+        if (visual!=Aparencia.PAPAGAIO) {
+            visualAnterior=visual;
+            definirVisual(Aparencia.PAPAGAIO);
+            intervaloVoo=60;
+        }
         modoObra=true;
-        intervaloVoo=60;
     }
 
     void encerrarObra() {
+        obraInterrompida=false;
         if (!modoObra) return;
         modoObra=false;
+        blocoObraVoo=null;
+        pairandoObra=false;
+        if (vooAtivo) {
+            destinoVoo=null;
+            rotaVooValida=voo.iniciar(null);
+            esperaRota=20;
+            return;
+        }
         restaurarVisualSeSeguro();
     }
+
+    boolean obraAerea() { return modoObra && vooHabilitado; }
+
+    void retomarObra() {
+        if (!obraInterrompida || vooAtivo || !vooHabilitado || !corpo.onGround()) return;
+        obraInterrompida=false;
+        if (visual!=Aparencia.PAPAGAIO) {
+            visualAnterior=visual;
+            definirVisual(Aparencia.PAPAGAIO);
+        }
+        modoObra=true;
+    }
+
+    boolean pairarNaObra(BlockPos base, BlockPos bloco) {
+        if (!obraAerea()) return false;
+        if (!bloco.equals(blocoObraVoo)) {
+            if (!voo.iniciarObra(base,bloco)) return false;
+            blocoObraVoo=bloco.immutable();
+            pairandoObra=false;
+            vooAtivo=rotaVooValida=true;
+            vooAutomatico=visualAnterior!=null;
+            corpo.getNavigation().stop();
+            corpo.setNoGravity(true);
+            corpo.setDeltaMovement(Vec3.ZERO);
+            corpo.resetFallDistance();
+        }
+        return true;
+    }
+
+    boolean pairandoObra() { return modoObra && pairandoObra; }
 
     private void restaurarVisualSeSeguro() {
         if (visualAnterior==null || vooAtivo || corpo.isInWater() || corpo.isInLava() || corpo.isOnFire()
@@ -163,6 +212,7 @@ public final class Bot {
             if (visualAnterior!=null && !modoObra) restaurarVisualSeSeguro();
             return false;
         }
+        corpo.setNoGravity(true);
         corpo.resetFallDistance();
         bolsa.regioes.acompanhar((ServerLevel)corpo.level(),corpo.blockPosition());
         if (corpo.isInWater() || corpo.isInLava()) return true;
@@ -176,6 +226,10 @@ public final class Bot {
             return true;
         }
         var resultado=voo.tick();
+        if (resultado==Voo.Resultado.PAIRANDO) {
+            pairandoObra=true;
+            return false;
+        }
         if (resultado!=Voo.Resultado.VOANDO) {
             if (resultado==Voo.Resultado.POUSOU && voo.destinoSeguro()) {
                 vooAtivo=false;
@@ -185,6 +239,9 @@ public final class Bot {
                 if (vooAutomatico) restaurarVisualSeSeguro();
             } else {
                 corpo.setDeltaMovement(Vec3.ZERO);
+                modoObra=false;
+                blocoObraVoo=null;
+                pairandoObra=false;
                 rotaVooValida=voo.iniciar(destinoVoo) || voo.iniciar(null);
                 esperaRota=20;
             }
@@ -559,7 +616,7 @@ public final class Bot {
                 if (a.name().equals(n.getStringOr("visualAnteriorVoo",""))) visualAnterior=a;
             if (visualAnterior!=null || visual==Aparencia.PAPAGAIO) {
                 definirVisual(Aparencia.PAPAGAIO);
-                destinoVoo=n.contains("destinoVoo") && dimensao().equals(n.getStringOr("dimensaoVoo",dimensao()))
+                destinoVoo=n.contains("destinoVoo") && dimensao().equals(n.getStringOr("dimensaoVoo",""))
                     ? BlockPos.of(n.getLongOr("destinoVoo",0)) : null;
                 vooAutomatico=n.getBooleanOr("vooAutomatico",true);
                 vooAtivo=true;

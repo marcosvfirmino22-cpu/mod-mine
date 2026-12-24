@@ -8,6 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 public class PonteTest {
     @GameTest(maxTicks=800) public void sobreAbismo(GameTestHelper t) { atravessar(t,Blocks.AIR,false,false); }
@@ -15,6 +16,72 @@ public class PonteTest {
     @GameTest(maxTicks=800) public void sobreAgua(GameTestHelper t) { atravessar(t,Blocks.WATER,false,false); }
     @GameTest(maxTicks=800) public void faltarERetomar(GameTestHelper t) { atravessar(t,Blocks.AIR,true,false); }
     @GameTest(maxTicks=800) public void prefereDesvio(GameTestHelper t) { atravessar(t,Blocks.AIR,false,true); }
+
+    @GameTest(maxTicks=1200)
+    public void ponteVoandoConsomeEPousa(GameTestHelper t) { obraAerea(t,false,false,true); }
+
+    @GameTest(maxTicks=1200)
+    public void escadaVoandoConsomeEPousa(GameTestHelper t) { obraAerea(t,true,false,true); }
+
+    @GameTest(maxTicks=1200)
+    public void quedaDurantePonteRetoma(GameTestHelper t) { obraAerea(t,false,true,true); }
+
+    @GameTest(maxTicks=1200)
+    public void quedaDuranteEscadaRetoma(GameTestHelper t) { obraAerea(t,true,true,true); }
+
+    @GameTest(maxTicks=1200)
+    public void ponteComVooDesligadoAnda(GameTestHelper t) { obraAerea(t,false,false,false); }
+
+    private static void obraAerea(GameTestHelper t,boolean escada,boolean queda,boolean voo) {
+        int y=!voo ? 120 : queda ? (escada ? 240 : 210) : (escada ? 180 : 150);
+        int borda=escada ? 4 : 1;
+        int margem=escada ? 5 : 6;
+        int altura=escada ? 4 : 0;
+        for (int x=0;x<=borda;x++) t.setBlock(x,y,3,Blocks.STONE);
+        for (int x=margem;x<=9;x++)
+            for (int h=0;h<=altura;h++) t.setBlock(x,y+h,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.setSeguindo(false);
+        b.vooHabilitado(voo);
+        b.bolsa.setItem(0,new ItemStack(Items.COBBLESTONE,16));
+        var ponte=new Ponte(b.bolsa);
+        var alvo=t.absolutePos(new BlockPos(9,y+altura+1,3));
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,0,y+1,4);
+        boolean[] iniciou={false}, voou={false};
+        int[] antesDaQueda={-1};
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            b.tick(dono,s->{},s->{});
+            if (!voo) t.assertTrue(!mob.isNoGravity() && b.aparencia()==Aparencia.STEVE,
+                "A obra voou com voo automático desligado");
+            if (!iniciou[0] || ponte.ativa()) {
+                t.assertTrue(ponte.viajar(alvo),"A obra falhou: "+ponte.erro());
+                iniciou[0]|=ponte.ativa();
+                voou[0]|=mob.isNoGravity() && b.aparencia()==Aparencia.PAPAGAIO;
+                int colocados=16-Ponte.blocos(b.bolsa);
+                if (queda && antesDaQueda[0]<0 && colocados>0 && ponte.ativa() && b.vooAtivo()) {
+                    antesDaQueda[0]=colocados;
+                    var pos=t.absolutePos(new BlockPos(1,y+7,3));
+                    mob.teleportTo(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5);
+                    mob.setNoGravity(false);
+                    mob.setDeltaMovement(new Vec3(0,-0.5,0));
+                    mob.fallDistance=3;
+                }
+            } else if (!b.vooAtivo() && mob.onGround()) {
+                int colocados=0;
+                for (int x=0;x<=9;x++) for (int h=-1;h<=5;h++)
+                    if (b.bolsa.ponte(t.absolutePos(new BlockPos(x,y+h,3)))) colocados++;
+                t.assertTrue(voou[0]==voo && colocados>0 && Ponte.blocos(b.bolsa)==16-colocados
+                    && b.aparencia()==Aparencia.STEVE && mob.getHealth()==vida
+                    && (!queda || (antesDaQueda[0]>0 && colocados>antesDaQueda[0])),
+                    "A obra não voou, não consumiu blocos ou não pousou em segurança");
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
 
     private static void atravessar(GameTestHelper t,Block fluido,boolean curto,boolean desvio) {
         // Estrutura de teste de 8x8. O minério está a seis blocos, acima da barreira da sala.

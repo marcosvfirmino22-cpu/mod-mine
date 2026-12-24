@@ -5,15 +5,17 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.PriorityQueue;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 final class Voo {
-    enum Resultado { VOANDO, POUSOU, BLOQUEADO }
+    enum Resultado { VOANDO, PAIRANDO, POUSOU, BLOQUEADO }
     private static final Direction[] DIRECOES = {
         Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP
     };
@@ -22,11 +24,33 @@ final class Voo {
     private int proximo, parado;
     private double distanciaAnterior = Double.MAX_VALUE;
     private BlockPos alvo;
+    private boolean pairar;
 
     Voo(Mob corpo) { this.corpo = corpo; }
 
     boolean iniciar(BlockPos destino) {
         alvo = destino == null ? null : destino.immutable();
+        pairar=false;
+        var inicio=corpo.blockPosition();
+        return planejar(p -> seguro((ServerLevel)corpo.level(),p)
+            && (alvo==null || (!p.equals(inicio) && perto(p,alvo))));
+    }
+
+    boolean iniciarObra(BlockPos base, BlockPos bloco) {
+        var mundo=(ServerLevel)corpo.level();
+        alvo=bloco.immutable();
+        pairar=true;
+        return planejar(p -> {
+            if (Caminho.seguro(mundo,p)) return false;
+            var caixa=corpo.getBoundingBox().move(p.getX()+0.5-corpo.getX(),
+                p.getY()-corpo.getY(),p.getZ()+0.5-corpo.getZ());
+            if (caixa.intersects(new AABB(bloco))) return false;
+            var olho=Vec3.atBottomCenterOf(p).add(0,corpo.getEyeHeight(),0);
+            return Quebra.pontoDeCorte(mundo,corpo,base,olho)!=null;
+        });
+    }
+
+    private boolean planejar(Predicate<BlockPos> destino) {
         rota.clear();
         proximo = parado = 0;
         distanciaAnterior = Double.MAX_VALUE;
@@ -42,7 +66,7 @@ final class Voo {
         BlockPos fim = null;
         while (!fila.isEmpty() && anteriores.size() < 4096) {
             var atual = fila.remove();
-            if (seguro(mundo, atual) && (alvo == null || (!atual.equals(inicio) && perto(atual, alvo)))) {
+            if (espacoLivre(mundo,atual) && destino.test(atual)) {
                 fim = atual;
                 break;
             }
@@ -107,6 +131,11 @@ final class Voo {
             distanciaAnterior=distancia;
             corpo.setDeltaMovement(delta.scale(Math.min(0.24,0.24/distancia)));
             return Resultado.VOANDO;
+        }
+        if (pairar) {
+            if (!espacoLivre(mundo,corpo.blockPosition())) return Resultado.BLOQUEADO;
+            corpo.setDeltaMovement(Vec3.ZERO);
+            return Resultado.PAIRANDO;
         }
         if (!seguro(mundo,corpo.blockPosition())) return Resultado.BLOQUEADO;
         if (!corpo.onGround()) {
