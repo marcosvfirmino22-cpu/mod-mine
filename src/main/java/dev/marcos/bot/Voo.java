@@ -103,8 +103,12 @@ final class Voo {
     }
 
     private boolean espacoLivre(ServerLevel mundo, AABB caixa) {
-        var minimo=BlockPos.containing(caixa.minX-0.2+1.0e-5,caixa.minY+1.0e-5,caixa.minZ-0.2+1.0e-5);
-        var maximo=BlockPos.containing(caixa.maxX+0.2-1.0e-5,caixa.maxY-1.0e-5,caixa.maxZ+0.2-1.0e-5);
+        return espacoLivre(mundo,caixa,0.2);
+    }
+
+    private boolean espacoLivre(ServerLevel mundo, AABB caixa, double margem) {
+        var minimo=BlockPos.containing(caixa.minX-margem+1.0e-5,caixa.minY+1.0e-5,caixa.minZ-margem+1.0e-5);
+        var maximo=BlockPos.containing(caixa.maxX+margem-1.0e-5,caixa.maxY-1.0e-5,caixa.maxZ+margem-1.0e-5);
         for (var bloco : BlockPos.betweenClosed(minimo,maximo)) {
             if (!Caminho.livre(mundo, bloco)) return false;
             var estado=mundo.getBlockState(bloco);
@@ -132,8 +136,8 @@ final class Voo {
             else parado=0;
             if (parado>40) return Resultado.BLOQUEADO;
             distanciaAnterior=distancia;
-            var movimento=delta.scale(Math.min(0.24,0.24/distancia));
-            if (!espacoLivre(mundo,corpo.getBoundingBox().move(movimento))) return Resultado.BLOQUEADO;
+            var movimento=delta.scale(Math.min(1,0.24/distancia));
+            if (!espacoLivre(mundo,corpo.getBoundingBox().move(movimento),0.15)) return Resultado.BLOQUEADO;
             corpo.setDeltaMovement(movimento);
             return Resultado.VOANDO;
         }

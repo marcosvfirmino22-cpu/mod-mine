@@ -237,6 +237,7 @@ public final class Bot {
                 corpo.setNoGravity(false);
                 corpo.setDeltaMovement(Vec3.ZERO);
                 if (vooAutomatico) restaurarVisualSeSeguro();
+                if (pausado || menu || (!ocupado() && !seguindo)) bolsa.regioes.liberar();
             } else {
                 corpo.setDeltaMovement(Vec3.ZERO);
                 modoObra=false;

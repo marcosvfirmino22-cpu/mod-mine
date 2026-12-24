@@ -147,6 +147,8 @@ public class VooTest {
             bot.tick(dono,s->{},s->{});
             t.assertTrue(!mob.isInLava() && !mob.isOnFire()
                 && t.getLevel().noCollision(mob,mob.getBoundingBox()),"O voo entrou em perigo ou atravessou um bloco");
+            if (t.getTick()==250)
+                System.out.println("DESVIO_VOO "+mob.position()+" "+bot.aparencia()+" ativo "+bot.vooAtivo());
             if (bot.aparencia()==Aparencia.GALINHA && mob.onGround()) {
                 t.assertTrue(mob.getBlockX()>=5,"Não alcançou o outro lado da parede");
                 bot.remover();
@@ -235,6 +237,26 @@ public class VooTest {
             "O voo manual não foi restaurado");
         bot.remover();
         t.succeed();
+    }
+
+    @GameTest(maxTicks=300)
+    public void pararEmVooLiberaRegiaoAoPousar(GameTestHelper t) {
+        for (int x=1;x<=2;x++) t.setBlock(x,10,3,Blocks.STONE);
+        for (int x=6;x<=7;x++) t.setBlock(x,10,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,2,11,3);
+        Bot.prepararCorpo(mob);
+        var bot=new Bot(mob);
+        t.assertTrue(bot.iniciarVooAutomatico(t.absolutePos(new BlockPos(6,11,3))),"Não iniciou voo");
+        bot.setSeguindo(false);
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,6,11,3);
+        t.onEachTick(()->{
+            bot.tick(dono,s->{},s->{});
+            if (!bot.vooAtivo() && mob.onGround()) {
+                t.assertTrue(bot.bolsa.regioes.ativas()==0,"Reserva não liberada depois de parar");
+                bot.remover();
+                t.succeed();
+            }
+        });
     }
 
     @GameTest
