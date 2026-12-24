@@ -133,6 +133,7 @@ final class Painel {
             dados.addProperty("raio",bot.bolsa.raio);
             dados.addProperty("blocosObra",Ponte.blocos(bot.bolsa));
             dados.addProperty("obras",bot.bolsa.construirAoSeguir);
+            dados.addProperty("voo",bot.vooHabilitado());
             dados.addProperty("visual",bot.aparencia().name());
             dados.addProperty("pos",bot.corpo().blockPosition().toShortString());
             dados.addProperty("ocupado",bot.ocupado());

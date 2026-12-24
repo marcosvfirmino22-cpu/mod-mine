@@ -1,6 +1,7 @@
 package dev.marcos.bot;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
@@ -79,6 +80,24 @@ final class Quebra {
             ClipContext.Fluid.NONE, corpo));
         if (hit.getType() != HitResult.Type.BLOCK || !pos.equals(hit.getBlockPos())) return null;
         return olho.distanceToSqr(hit.getLocation()) <= ALCANCE * ALCANCE ? hit.getLocation() : null;
+    }
+
+    static Vec3 pontoDeColocacao(ServerLevel mundo, Mob corpo, BlockPos base, BlockPos bloco, Vec3 olho) {
+        for (var face : Direction.values()) {
+            if (!base.relative(face).equals(bloco)) continue;
+            int dx=face.getStepX(), dy=face.getStepY(), dz=face.getStepZ();
+            for (double a : new double[]{-0.4,0,0.4}) for (double b : new double[]{-0.4,0,0.4}) {
+                var ponto=new Vec3(base.getX()+0.5+0.499*dx+(dx==0 ? a : 0),
+                    base.getY()+0.5+0.499*dy+(dy==0 ? (dx==0 ? b : a) : 0),
+                    base.getZ()+0.5+0.499*dz+(dz==0 ? b : 0));
+                var hit=mundo.clip(new ClipContext(olho,ponto,ClipContext.Block.OUTLINE,
+                    ClipContext.Fluid.NONE,corpo));
+                if (hit.getType()==HitResult.Type.BLOCK && base.equals(hit.getBlockPos())
+                        && hit.getDirection()==face && olho.distanceToSqr(hit.getLocation())<=ALCANCE*ALCANCE)
+                    return hit.getLocation();
+            }
+        }
+        return null;
     }
 
     /** A escolha da ferramenta e o tempo de quebra usam a mesma velocidade. */

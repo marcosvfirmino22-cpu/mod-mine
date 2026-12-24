@@ -54,11 +54,26 @@ final class Busca {
             maisPerto=distancia;
             parou=0;
         }
-        if (++parou>200 || ++deslocamento>3000) return false;
+        deslocamento++;
+        if (deslocamento>3000) return false;
+        if (++parou>200) {
+            var bot=Bot.controlador(mob);
+            if (bot!=null && (bot.vooAtivo() || bot.iniciarVooAutomatico(alvo))) {
+                parou=0;
+                return true;
+            }
+            return false;
+        }
         if (deslocamento%10!=1) return true;
         // Um único resultado sem rota pode ser temporário: mantenha o alvo e
         // tente novamente antes de descartá-lo da tarefa.
-        return ponte.viajar(alvo) || ponte.erro()==null;
+        if (ponte.viajar(alvo)) return true;
+        if (ponte.erro()!=null) return false;
+        var bot=Bot.controlador(mob);
+        if (bot!=null) {
+            bot.iniciarVooAutomatico(alvo);
+        }
+        return true;
     }
     boolean acabou() { return acabou; }
     String erro() { return erro; }

@@ -58,7 +58,12 @@ final class Ponte {
     boolean ativa() { return plano!=null; }
     String erro() { return erro; }
     String status() { return ativa() ? " • "+plano.nome()+" "+feitos+"/"+plano.tamanho() : ""; }
-    void limpar() { plano=null; erro=null; feitos=espera=tempo=0; }
+    void limpar() {
+        plano=null;
+        erro=null;
+        feitos=espera=tempo=0;
+        if (bolsa.bot!=null) bolsa.bot.encerrarObra();
+    }
     private boolean falha(String causa) {
         bolsa.corpo.getNavigation().stop();
         limpar();
@@ -102,6 +107,22 @@ final class Ponte {
             }
         }
         return false;
+    }
+
+    private Estoque estoqueParaObra() {
+        var estoque=estoque(bolsa,false);
+        boolean lava=false;
+        if (estoque.total<plano.tamanho()-feitos) {
+            lava=pertoDeLava();
+            if (!lava) estoque=estoque(bolsa,true);
+        }
+        int falta=plano.tamanho()-feitos-estoque.total;
+        if (falta>0) {
+            falha(plano.nome()+" • "+(falta==1 ? "falta 1 bloco" : "faltam "+falta+" blocos")
+                + (lava ? ". Perto de lava use pedra ou terra." : ". Coloque pedregulho ou terra na mochila."));
+            return null;
+        }
+        return estoque;
     }
 
     private boolean livre(BlockPos p) {
@@ -236,8 +257,11 @@ final class Ponte {
             if (Caminho.viajar(mob,alvo,1)) return true;
             plano=planejar(mob.blockPosition(),alvo);
             if (plano==null) return false;
+            if (estoqueParaObra()==null) return false;
+            if (bolsa.bot!=null) bolsa.bot.iniciarObra();
         }
         if (++tempo>800) return falha(plano.nome()+" interrompida. Não consegui avançar com segurança.");
+        if (bolsa.bot!=null) bolsa.bot.retomarObra();
         if (!Caminho.seguro(mundo,plano.margem)) return falha("A outra margem da "+plano.nome()+" mudou.");
         for (int i=0;i<feitos;i++) {
             var anterior=plano.passos.get(i);
@@ -246,20 +270,15 @@ final class Ponte {
         }
         if (feitos==plano.tamanho()) { limpar(); return true; }
         if (espera>0) { espera--; return true; }
-        if (!mob.onGround() || !mob.getNavigation().isDone()) return true;
+        boolean aerea=bolsa.bot!=null && bolsa.bot.obraAerea();
+        if (!aerea && (!mob.onGround() || !mob.getNavigation().isDone())) return true;
         var passo=plano.passos.get(feitos);
         var apoio=passo.apoio;
         if (!Caminho.seguro(mundo,apoio)) return falha("Sem apoio para a construção.");
-        var estoque=estoque(bolsa,false);
-        boolean lava=false;
-        if (estoque.total<plano.tamanho()-feitos) {
-            lava=pertoDeLava();
-            if (!lava) estoque=estoque(bolsa,true);
-        }
-        int slot=estoque.slot, falta=plano.tamanho()-feitos-estoque.total;
-        if (falta>0) return falha(plano.nome()+" • "+(falta==1 ? "falta 1 bloco" : "faltam "+falta+" blocos")
-            + (lava ? ". Perto de lava use pedra ou terra." : ". Coloque pedregulho ou terra na mochila."));
-        if (!mob.blockPosition().equals(apoio)) {
+        var estoque=estoqueParaObra();
+        if (estoque==null) return false;
+        int slot=estoque.slot;
+        if (!aerea && !mob.blockPosition().equals(apoio)) {
             if (!Caminho.andarAte(mob,apoio,0)) return falha("Sem acesso ao próximo apoio.");
             return true;
         }
@@ -267,19 +286,26 @@ final class Ponte {
             if (!livre(plano.passos.get(i).pos)) return falha("Obstáculo ou proteção na construção.");
         var p=passo.pos;
         var base=passo.base;
-        if (!Caminho.apoia(mob,apoio.below()) || Math.abs(mob.getY()-apoio.getY())>0.05
+        if ((!aerea && (!Caminho.apoia(mob,apoio.below()) || Math.abs(mob.getY()-apoio.getY())>0.05))
                 || !Caminho.piso(mundo,base) || mundo.getBlockState(base).hasBlockEntity()
                 || p.distManhattan(base)!=1 || !bolsa.podeQuebrar(mundo,base))
             return falha("O apoio da construção mudou.");
-        var mira=mirar(base,mob.getEyePosition());
-        if (mira==null && p.getY()<apoio.getY()-1) {
+        if (aerea) {
+            if (!bolsa.bot.pairarNaObra(base,p)) return falha("Sem rota aérea segura para construir.");
+            if (!bolsa.bot.pairandoObra()) return true;
+        }
+        var mira=aerea ? Quebra.pontoDeColocacao(mundo,mob,base,p,mob.getEyePosition())
+            : mirar(base,mob.getEyePosition());
+        if (!aerea && mira==null && p.getY()<apoio.getY()-1) {
             mob.getMoveControl().setWantedPosition(apoio.getX()+0.5+0.28*(p.getX()-apoio.getX()),apoio.getY(),
                 apoio.getZ()+0.5+0.28*(p.getZ()-apoio.getZ()),Bot.PASSO);
             return true;
         }
-        if (mira==null || !mundo.getEntities(mob,new AABB(p)).isEmpty())
-            return falha("Sem face segura e livre para construir.");
+        if (mira==null) return falha("Sem visão da face de apoio para construir em "+p.toShortString()+".");
+        if (!mundo.getEntities(mob,new AABB(p)).isEmpty())
+            return falha("Há uma entidade no espaço da construção em "+p.toShortString()+".");
         if (mob.getBoundingBox().intersects(new AABB(p))) {
+            if (aerea) return falha("Sem espaço seguro para colocar o bloco.");
             mob.getMoveControl().setWantedPosition(apoio.getX()+0.5,apoio.getY(),apoio.getZ()+0.5,Bot.PASSO);
             return true;
         }

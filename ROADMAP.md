@@ -19,6 +19,7 @@
 | 3.9 | 0.7.1 • Pontes/escadas automáticas ao seguir e nova tentativa de rota | Copilot | integrado no PR #16 |
 | 3.10 | 0.8.0 • Celular redesenhado, com status, apps, catálogo pesquisável e notificações | Copilot | incluído na 0.8.1 |
 | 3.11 | 0.8.1 • Integração do celular e das rotas, correções de GPS e pesquisa | ChatGPT | conferir no mundo do jogador |
+| 3.12 | 0.9.0 • Sons por aparência, papagaio e voo seguro com transformação automática | Copilot | em implementação na branch `copilot/sons-e-voo` |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |

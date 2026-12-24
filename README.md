@@ -1,10 +1,10 @@
-# Bot Ajudante 0.8.1
+# Bot Ajudante 0.9.0
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.8.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.9.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -15,7 +15,7 @@ A tela inicial mostra hora, posição e vida. Use as setas abaixo dos nove aplic
 3. Abra **Alcance** antes de iniciar o trabalho. O padrão é 96 blocos. Escolha 32, 64, 96 ou 128. A preferência fica salva com o bot. No chat existe também `/bot raio 96`.
 4. Em **Pedidos**, toque em **+ Item**, digite o nome com ou sem acentos, selecione o recurso, informe a quantidade no teclado da tela e confirme. Toque na quantidade para editar ou no × para excluir. Depois de enviar, confira **Progresso**. Em **Madeira**, escolha uma espécie ou a árvore mais próxima.
 5. Use **Mochila** para conferir os 41 espaços a distância. A até oito blocos, toque em **Abrir inventário** para transferir itens. Em **Oficina**, escolha ferramenta e material. Para dar um machado diretamente, segure-o na outra mão.
-6. Mire em um baú ou barril ao abrir o celular e escolha **Armazém** e **Vincular baú**. Em **Mineração**, escolha as coordenadas e o Y final. Confira os limites antes de confirmar. Em **Aparência**, escolha um visual. Em **Comandos**, pause, continue, chame ou pare o ajudante.
+6. Mire em um baú ou barril ao abrir o celular e escolha **Armazém** e **Vincular baú**. Em **Mineração**, escolha as coordenadas e o Y final. Confira os limites antes de confirmar. Em **Aparência**, escolha um visual. Em **Alcance**, ligue ou desligue o voo automático. Em **Comandos**, pause, continue, chame ou pare o ajudante.
 7. A barra inferior mostra o andamento. Clique nela para ler a mensagem inteira. Use a seta para voltar ou o × para fechar.
 
 O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta externa, porta HTTP ou celular físico. O painel antigo continua desligado por padrão.
@@ -30,6 +30,14 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 O bot aproveita os blocos soltos e as sobras das novas escavações de chunk que ainda carrega. A carga dos pedidos e a carga salva antes da versão 0.7.0 ficam reservadas para entrega. Ele prioriza materiais como pedregulho, pedra, terra, tufo, ardósia, arenito e tijolos. Só usa tábuas longe de lava. Ignora cascalho, areia, minérios, baús e blocos personalizados. A escavação da chunk mantém sua própria rota de saída e suas proteções.
 
 Uma ponte reta pode ter até 16 blocos. Quando o líquido está na altura da margem, o bot começa com um degrau em terra. Uma escada pode vencer até seis níveis em oito colunas. São degraus de blocos inteiros, com um nível por passo. Na subida sobre um vão, um degrau pode gastar dois blocos. Para construir para baixo, o bot precisa enxergar um apoio sólido ao alcance. A rota precisa de espaço para a cabeça e de piso firme na chegada. Ele não substitui líquidos nem escava uma parede para abrir passagem.
+
+## Aparência, sons e voo de papagaio
+
+O corpo continua sendo um único Evoker modificado. A aparência não troca a entidade, a mochila, o dono nem a tarefa. Os sons de ambiente, dano e morte acompanham a aparência; Steve usa sons de jogador e não tem som ambiente. Os passos de porco, vaca, ovelha, galinha e papagaio usam os respectivos eventos do jogo. O coelho usa o som de salto; aldeão e Steve conservam o som de passo do bloco, pois essas aparências não têm um evento próprio de passo nessa versão.
+
+Escolha **Papagaio** em **Aparência** para voar manualmente; as outras aparências continuam andando como antes. O voo procura um trajeto livre e pousa em chão firme, sem atravessar blocos, água, lava ou fogo. Com a opção automática ligada (padrão), o bot também assume temporariamente a aparência de papagaio para escapar de uma queda perigosa, alcançar um destino sem rota a pé e durante a construção de pontes ou escadas. Na obra ele procura um ponto para pairar com visão e alcance até o apoio, coloca cada bloco e depois pousa; com o voo automático desligado, constrói andando. Ao pousar em chão seguro, volta à aparência anterior. A construção continua consumindo blocos reais da mochila; o voo não cria material.
+
+Desative transformações e voos automáticos com `/bot voo nao` ou em **Celular → Alcance → Voo automático**. Reative com `/bot voo sim`. A escolha manual de papagaio permanece até outra troca de aparência. O estado da opção, a aparência anterior e o destino de um voo em andamento são salvos com o jogador, e há um intervalo mínimo entre transformações automáticas.
 
 O ajudante evita quedas de mais de um degrau, água, lava, magma e outros pisos perigosos. Se perder vida, pegar fogo, cair na lava ou ficar preso na água enquanto trabalha, pausa e avisa o motivo. Em água rasa, sai e continua a tarefa. Sem margem por perto, volta para o lado do dono quando este está em terra. Na navegação entre pontos, evita o último ponto onde tomou dano durante cerca de um minuto após sair dali. Na água ou lava tenta nadar até uma borda livre próxima. Correntes fortes, fogo e quedas ainda podem matá-lo. Confira a segurança antes de continuar.
 
@@ -47,7 +55,7 @@ Fique no mesmo mundo e dimensão, vivo, fora do modo espectador e com o jogo sem
 2. Com o celular no mesmo Wi-Fi ou na mesma rede local do PC, abra no navegador o endereço HTTP exibido, incluindo a porta 8787. Digite os oito dígitos do chat em até três minutos. Deixe o mundo aberto e sem pausa.
 3. Em **Início**, chame o bot, pause ou retome a tarefa, vincule o baú e fabrique ferramentas. Para vincular, mantenha a mira do jogador no baú. Para dar o machado, segure-o na mão principal.
 4. Em **Mochila**, confira os 41 espaços, quantidades e durabilidade. Para transferir itens, chegue a até oito blocos do bot e toque em **Abrir no Minecraft**. Feche outras telas do jogo primeiro.
-5. Em **Visual**, escolha Steve pelo modelo padrão do jogo, porco, vaca, ovelha, galinha, coelho ou aldeão. A escolha permanece no salvamento do bot. A troca não muda colisão, locomoção, tarefa ou itens. Não há sistema de fome. Comida fica na mochila.
+5. Em **Visual**, escolha Steve pelo modelo padrão do jogo, porco, vaca, ovelha, galinha, coelho, aldeão ou papagaio. A escolha permanece no salvamento do bot. Não há sistema de fome. Comida fica na mochila.
 6. Use `/bot painel fechar` para encerrar. Um novo `/bot painel` na rede escolhida invalida a sessão anterior. O painel também fecha ao sair do mundo.
 
 **Privacidade.** O painel fica desligado até o dono do mundo local abri-lo. Usa apenas uma interface IPv4 privada e aceita conexões da mesma sub-rede. Cada código funciona uma vez, com limite de cinco erros. A chave de sessão fica na aba do navegador, vinculada ao IP do aparelho, e vence após 30 minutos sem atividade ou 8 horas de uso. Reabra o painel se esquecer o acesso ou perder a sessão. As ações são predefinidas. O painel não aceita comandos do console.
@@ -98,6 +106,8 @@ O bot interrompe a escavação se encontrar líquidos, recipientes ou outros blo
 | Comando | Efeito |
 | --- | --- |
 | `/bot status` | Mostra a tarefa, o progresso, o destino, a ocupação da mochila e a causa de uma pausa. |
+| `/bot visual PAPAGAIO` | Escolhe manualmente a aparência de papagaio. Também estão disponíveis `STEVE`, `PORCO`, `VACA`, `OVELHA`, `GALINHA`, `COELHO` e `ALDEAO`. |
+| `/bot voo nao` e `/bot voo sim` | Desativa ou reativa a transformação e o voo automáticos. |
 | `/bot pausar` e `/bot continuar` | Interrompe ou retoma a tarefa. A tela do inventário também suspende o trabalho enquanto estiver aberta. |
 | `/bot parar` ou `/bot cancelar` | Cancela a tarefa e conserva os itens na mochila. |
 | `/bot seguir` | Cancela o trabalho e volta a acompanhar você. |

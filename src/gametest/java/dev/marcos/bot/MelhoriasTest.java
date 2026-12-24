@@ -53,7 +53,8 @@ public class MelhoriasTest {
         var tarefa = new CortarMadeira(bot.bolsa, 64, Madeira.CARVALHO);
         t.onEachTick(() -> {
             var estado = tarefa.tick();
-            t.assertTrue(estado != Trabalho.Estado.PAUSADO, "Ficou insistindo no tronco alto");
+            t.assertTrue(estado != Trabalho.Estado.PAUSADO, "Ficou insistindo no tronco alto: "
+                +tarefa.bloqueio()+" • "+corpo.position()+" • voo "+bot.vooAtivo()+" • coletados "+tarefa.juntados());
             if (estado == Trabalho.Estado.SEM_ARVORE) {
                 t.assertTrue(tarefa.juntados() >= 4, "Cortou pouco: " + tarefa.juntados());
                 t.assertBlockPresent(Blocks.OAK_LOG, new BlockPos(4, 12, 4));

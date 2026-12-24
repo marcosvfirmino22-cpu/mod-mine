@@ -18,10 +18,15 @@ public class EscadaTest {
     @GameTest(maxTicks=1300) public void usarTabuas(GameTestHelper t) { obra(t,0,true,false); }
 
     @GameTest(maxTicks=1300) public void margemMaisAlta(GameTestHelper t) { obra(t,1,true,false); }
+    @GameTest(maxTicks=1300) public void construcaoEmAltura(GameTestHelper t) { obra(t,4,false,false,true); }
 
     private void obra(GameTestHelper t,int altura,boolean vao,boolean falta) {
+        obra(t,altura,vao,falta,false);
+    }
+
+    private void obra(GameTestHelper t,int altura,boolean vao,boolean falta,boolean exigirPapagaio) {
         // Separe os minérios dos cenários vizinhos além do alcance vertical de busca.
-        int y=falta ? 48 : altura<0 ? 72 : altura==0 ? 96 : altura==1 ? 120 : vao ? 144 : 168;
+        int y=exigirPapagaio ? 192 : falta ? 48 : altura<0 ? 72 : altura==0 ? 96 : altura==1 ? 120 : vao ? 144 : 168;
         t.setBlock(0,y,4,Blocks.STONE);
         // O minério fica além do alcance da ponta da ponte, obrigando a subir.
         int alvo=altura==1 ? 11 : 9;
@@ -37,6 +42,7 @@ public class EscadaTest {
         var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
         Bot.prepararCorpo(mob);
         var b=new Bot(mob);
+        if (!exigirPapagaio) b.vooHabilitado(false);
         var inicio=mob.blockPosition();
         var bau=t.absolutePos(new BlockPos(0,y+1,2));
         b.marcarBau(bau);
@@ -50,13 +56,18 @@ public class EscadaTest {
         t.assertTrue(saldo[0]==(altura==0?8:falta?1:12),"Contou carga como material");
         b.iniciar(Pedido.ler(b.bolsa,"FERRO:1"));
         boolean[] retomou={false};
+        boolean[] viuPapagaio={false};
+        boolean[] viuVoo={false};
         int[] extremos={0,0};
         float vida=mob.getHealth();
         var dono=t.spawn(EntityTypes.ARMOR_STAND,0,y+1,4);
         t.onEachTick(()->{
             b.tick(dono,s->{},s->{});
+            viuPapagaio[0]|=b.aparencia()==Aparencia.PAPAGAIO;
+            viuVoo[0]|=mob.isNoGravity() && b.aparencia()==Aparencia.PAPAGAIO;
             String msg=b.status()+" "+mob.position()+" saldo "+Ponte.blocos(b.bolsa)+" tick "+t.getTick();
-            t.assertTrue(!mob.isNoGravity() && mob.getY()>=inicio.getY()+Math.min(0,altura)-0.01 && mob.getHealth()==vida,msg);
+            t.assertTrue((exigirPapagaio || !mob.isNoGravity())
+                && mob.getY()>=inicio.getY()+Math.min(0,altura)-0.01 && mob.getHealth()==vida,msg);
             if (mob.onGround()) {
                 extremos[0]=Math.min(extremos[0],mob.getBlockY()-inicio.getY());
                 extremos[1]=Math.max(extremos[1],mob.getBlockY()-inicio.getY());
@@ -84,6 +95,8 @@ public class EscadaTest {
                 t.assertTrue(caixa.countItem(Items.COBBLESTONE)==3+(altura==0?0:falta?1:12)-pedras
                     && b.bolsa.getItem(1).getCount()==9 && (altura!=0 || b.bolsa.getItem(3).getCount()==8-colocados),msg);
                 t.assertTrue(altura>0 ? extremos[1]>=Math.min(2,altura) : altura==0 || extremos[0]<0,msg);
+                if (exigirPapagaio) t.assertTrue(viuPapagaio[0] && viuVoo[0] && b.aparencia()==Aparencia.STEVE,
+                    "Não transformou temporariamente durante a escada de altura: "+b.aparencia());
                 System.out.println("OBRA_OK altura "+altura+" vão "+vao+" retomou "+retomou[0]+" colocou "+colocados+" piso "+extremos[0]+" a "+extremos[1]);
                 b.remover();
                 t.succeed();
@@ -129,6 +142,7 @@ public class EscadaTest {
         var mob=t.spawn(EntityTypes.EVOKER,1,21,3);
         Bot.prepararCorpo(mob);
         var b=new Bot(mob);
+        b.vooHabilitado(false);
         var dono=t.spawn(EntityTypes.ARMOR_STAND,7,21,3);
         b.bolsa.setItem(1,new ItemStack(Items.BRICKS,8));
         t.assertTrue(b.bolsa.construirAoSeguir,"Construção ao seguir deve iniciar ligada");
@@ -138,6 +152,34 @@ public class EscadaTest {
             t.assertTrue(de.distanceToSqr(mob.position())<1 && !b.status().contains("Pausa"),b.status());
             if (mob.distanceToSqr(dono)<=9) {
                 t.assertTrue(Ponte.blocos(b.bolsa)==4,"Saldo ao seguir");
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=800)
+    public void obrasNoModoSeguirVoando(GameTestHelper t) {
+        for (int x : new int[]{0,1,6,7}) t.setBlock(x,20,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,21,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,7,21,3);
+        b.bolsa.setItem(1,new ItemStack(Items.BRICKS,8));
+        boolean[] voou={false};
+        t.onEachTick(()-> {
+            var de=mob.position();
+            b.tick(dono,s->{},s->{});
+            voou[0]|=b.vooAtivo() && mob.isNoGravity();
+            t.assertTrue(de.distanceToSqr(mob.position())<1 && !b.pausado(),b.status());
+            if (mob.distanceToSqr(dono)<=9 && !b.vooAtivo() && mob.onGround()) {
+                t.assertTrue(voou[0] && Ponte.blocos(b.bolsa)==4 && b.aparencia()==Aparencia.STEVE,
+                    "Não concluiu e pousou após a obra aérea: "+b.status());
+                for (int x=2;x<=5;x++) {
+                    var pos=t.absolutePos(new BlockPos(x,20,3));
+                    t.assertTrue(t.getLevel().getBlockState(pos).is(Blocks.BRICKS) && b.bolsa.ponte(pos),
+                        "A ponte não foi construída com os blocos da mochila");
+                }
                 b.remover();
                 t.succeed();
             }
@@ -179,6 +221,7 @@ public class EscadaTest {
         Bot.prepararCorpo(mob);
         var b=new Bot(mob);
         var dono=t.spawn(EntityTypes.ARMOR_STAND,9,55,3);
+        b.vooHabilitado(false);
         b.obrasAoSeguir(true);
         b.bolsa.setItem(1,new ItemStack(Items.STONE,20));
         var inicio=mob.blockPosition();

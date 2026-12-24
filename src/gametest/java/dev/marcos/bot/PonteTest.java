@@ -8,6 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 public class PonteTest {
     @GameTest(maxTicks=800) public void sobreAbismo(GameTestHelper t) { atravessar(t,Blocks.AIR,false,false); }
@@ -15,6 +16,117 @@ public class PonteTest {
     @GameTest(maxTicks=800) public void sobreAgua(GameTestHelper t) { atravessar(t,Blocks.WATER,false,false); }
     @GameTest(maxTicks=800) public void faltarERetomar(GameTestHelper t) { atravessar(t,Blocks.AIR,true,false); }
     @GameTest(maxTicks=800) public void prefereDesvio(GameTestHelper t) { atravessar(t,Blocks.AIR,false,true); }
+
+    @GameTest(maxTicks=1200)
+    public void ponteVoandoConsomeEPousa(GameTestHelper t) { obraAerea(t,false,false,true); }
+
+    @GameTest(maxTicks=1200)
+    public void escadaVoandoConsomeEPousa(GameTestHelper t) { obraAerea(t,true,false,true); }
+
+    @GameTest(maxTicks=1200)
+    public void quedaDurantePonteRetoma(GameTestHelper t) { obraAerea(t,false,true,true); }
+
+    @GameTest(maxTicks=1200)
+    public void quedaDuranteEscadaRetoma(GameTestHelper t) { obraAerea(t,true,true,true); }
+
+    @GameTest(maxTicks=1200)
+    public void ponteComVooDesligadoAnda(GameTestHelper t) { obraAerea(t,false,false,false); }
+
+    @GameTest
+    public void colocacaoAereaExigeFaceVisivel(GameTestHelper t) {
+        t.setBlock(3,10,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,11,3);
+        Bot.prepararCorpo(mob);
+        var mundo=t.getLevel();
+        var base=t.absolutePos(new BlockPos(3,10,3));
+        var bloco=base.east();
+        var centro=Vec3.atCenterOf(base);
+        t.assertTrue(Quebra.pontoDeColocacao(mundo,mob,base,bloco,centro.add(-2,0,0))==null,
+            "Permitiu colocar pela face oposta do apoio");
+        t.assertTrue(Quebra.pontoDeColocacao(mundo,mob,base,bloco,centro.add(2,0,0))!=null,
+            "Não encontrou a face adjacente visível");
+        t.assertTrue(Quebra.pontoDeColocacao(mundo,mob,base,bloco,centro.add(8,0,0))==null,
+            "Permitiu colocar fora do alcance normal");
+        t.setBlock(5,10,3,Blocks.STONE);
+        t.assertTrue(Quebra.pontoDeColocacao(mundo,mob,base,bloco,centro.add(3,0,0))==null,
+            "Permitiu colocar através de uma parede");
+        mob.discard();
+        t.succeed();
+    }
+
+    private static void obraAerea(GameTestHelper t,boolean escada,boolean queda,boolean voo) {
+        int y=!voo ? 120 : queda ? (escada ? 240 : 210) : (escada ? 180 : 150);
+        int borda=escada ? 4 : 1;
+        int margem=escada ? 5 : 6;
+        int altura=escada ? 4 : 0;
+        for (int x=0;x<=borda;x++) t.setBlock(x,y,3,Blocks.STONE);
+        for (int x=margem;x<=9;x++)
+            for (int h=0;h<=altura;h++) t.setBlock(x,y+h,3,Blocks.STONE);
+        if (queda) t.setBlock(1,y-5,5,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.setSeguindo(false);
+        b.vooHabilitado(voo);
+        b.bolsa.setItem(0,new ItemStack(Items.COBBLESTONE,16));
+        var ponte=new Ponte(b.bolsa);
+        var alvo=t.absolutePos(new BlockPos(9,y+altura+1,3));
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,0,y+1,4);
+        boolean[] iniciou={false}, voou={false}, emQueda={false}, resgatou={false}, pousou={false};
+        int[] antesDaQueda={-1};
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            if (emQueda[0] && mob.fallDistance<=2.2) {
+                t.assertTrue(!mob.onGround() && mob.getHealth()==vida,"Caiu antes do resgate");
+                return;
+            }
+            b.tick(dono,s->{},s->{});
+            if (emQueda[0]) {
+                t.assertTrue(b.vooAtivo() && mob.isNoGravity() && !b.obraAerea(),
+                    "A queda não interrompeu a obra para o resgate");
+                emQueda[0]=false;
+                resgatou[0]=true;
+            }
+            if (resgatou[0] && !pousou[0] && !b.vooAtivo() && mob.onGround()) {
+                t.assertTrue(mob.getY()<t.absolutePos(new BlockPos(1,y,3)).getY(),
+                    "O resgate não pousou no apoio inferior isolado");
+                pousou[0]=true;
+            }
+            if (resgatou[0] && !pousou[0]) {
+                t.assertTrue(ponte.ativa() && Ponte.blocos(b.bolsa)==16-antesDaQueda[0],
+                    "A obra avançou ou foi abandonada durante o resgate");
+                return;
+            }
+            if (!voo) t.assertTrue(!mob.isNoGravity() && b.aparencia()==Aparencia.STEVE,
+                "A obra voou com voo automático desligado");
+            if (!iniciou[0] || ponte.ativa()) {
+                t.assertTrue(ponte.viajar(alvo),"A obra falhou: "+ponte.erro()+" • "+mob.position());
+                iniciou[0]|=ponte.ativa();
+                voou[0]|=mob.isNoGravity() && b.aparencia()==Aparencia.PAPAGAIO;
+                int colocados=16-Ponte.blocos(b.bolsa);
+                if (queda && antesDaQueda[0]<0 && colocados>0 && ponte.ativa() && b.vooAtivo()) {
+                    antesDaQueda[0]=colocados;
+                    var pos=t.absolutePos(new BlockPos(1,y+2,5));
+                    mob.teleportTo(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5);
+                    mob.setNoGravity(false);
+                    mob.setDeltaMovement(Vec3.ZERO);
+                    mob.resetFallDistance();
+                    emQueda[0]=true;
+                }
+            } else if (!b.vooAtivo() && mob.onGround()) {
+                int colocados=0;
+                for (int x=0;x<=9;x++) for (int h=-1;h<=5;h++)
+                    if (b.bolsa.ponte(t.absolutePos(new BlockPos(x,y+h,3)))) colocados++;
+                t.assertTrue(voou[0]==voo && colocados>0 && Ponte.blocos(b.bolsa)==16-colocados
+                    && b.aparencia()==Aparencia.STEVE && mob.getHealth()==vida
+                    && (!queda || (resgatou[0] && pousou[0]
+                        && antesDaQueda[0]>0 && colocados>antesDaQueda[0])),
+                    "A obra não voou, não consumiu blocos ou não pousou em segurança");
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
 
     private static void atravessar(GameTestHelper t,Block fluido,boolean curto,boolean desvio) {
         // Estrutura de teste de 8x8. O minério está a seis blocos, acima da barreira da sala.
@@ -36,6 +148,7 @@ public class PonteTest {
         var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
         Bot.prepararCorpo(mob);
         var b=new Bot(mob);
+        b.vooHabilitado(false);
         var inicio=mob.blockPosition();
         var bau=t.absolutePos(new BlockPos(0,y+1,2));
         b.marcarBau(bau);
@@ -113,6 +226,7 @@ public class PonteTest {
         var mob=t.spawn(EntityTypes.EVOKER,3,28,3);
         Bot.prepararCorpo(mob);
         var b=new Bot(mob);
+        b.vooHabilitado(false);
         b.iniciar(Pedido.ler(b.bolsa,"FERRO:1"));
         float vida=mob.getHealth();
         t.onEachTick(()->{

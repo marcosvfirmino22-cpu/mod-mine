@@ -305,7 +305,10 @@ public final class TelaCelular extends Screen {
         boolean obras=sim("obras");
         botao(10,133,200,20,"Construir ao seguir • "+(obras?"Sim":"Não"),obras?VERDE:CARTAO,
             ()->enviar(obras?"obras nao":"obras sim"));
-        paragrafo("Em coletas e entregas, pontes e escadas são automáticas. A carga dos pedidos fica reservada.",12,160,196,3,CINZA);
+        boolean voo=sim("voo");
+        botao(10,156,200,20,"Voo automático • "+(voo?"Sim":"Não"),voo?VERDE:CARTAO,
+            ()->enviar(voo?"voo nao":"voo sim"));
+        paragrafo("Em coletas e entregas, pontes e escadas usam blocos reais da mochila.",12,180,196,2,CINZA);
     }
 
     private void mochila() {

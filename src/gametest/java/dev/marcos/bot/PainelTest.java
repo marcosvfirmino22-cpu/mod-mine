@@ -68,7 +68,7 @@ public class PainelTest {
         Painel.responder(p,"kill @e");
         Painel.responder(p,"chamar");
         var b=BotMod.atual(p);
-        t.assertTrue(b.aparencia()==Aparencia.ALDEAO && b.bolsa.getItem(4).getCount()==6
+        t.assertTrue(b.aparencia()==Aparencia.PAPAGAIO && b.bolsa.getItem(4).getCount()==6
             && b.pedido.linhas.size()==2 && b.ocupado(),"Falha ao restaurar aparência, pedido ou comida");
         Painel.responder(p,"parar");
         for (String pedido:new String[]{"FERRO:0","FERRO:1,FERRO:5","TNT:1",
