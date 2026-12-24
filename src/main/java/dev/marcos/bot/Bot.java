@@ -241,6 +241,7 @@ public final class Bot {
                 if (pausado || menu || (!ocupado() && !seguindo)) bolsa.regioes.liberar();
             } else {
                 corpo.setDeltaMovement(Vec3.ZERO);
+                if (modoObra) obraInterrompida=true;
                 modoObra=false;
                 blocoObraVoo=null;
                 pairandoObra=false;
