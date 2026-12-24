@@ -74,7 +74,7 @@ final class Quebra {
         return null;
     }
 
-    private static Vec3 atingir(ServerLevel mundo, Mob corpo, BlockPos pos, Vec3 olho, Vec3 ponto) {
+    static Vec3 atingir(ServerLevel mundo, Mob corpo, BlockPos pos, Vec3 olho, Vec3 ponto) {
         var hit = mundo.clip(new ClipContext(olho, ponto, ClipContext.Block.OUTLINE,
             ClipContext.Fluid.NONE, corpo));
         if (hit.getType() != HitResult.Type.BLOCK || !pos.equals(hit.getBlockPos())) return null;

@@ -138,6 +138,19 @@ final class Ponte {
         return null;
     }
 
+    // Para construir abaixo da borda, mire também no lado oposto da face
+    // superior. O bloco sob os pés pode esconder o centro da face.
+    private net.minecraft.world.phys.Vec3 mirar(BlockPos base,net.minecraft.world.phys.Vec3 olho) {
+        var centro=Quebra.pontoDeCorte(mundo,bolsa.corpo,base,olho);
+        if (centro!=null) return centro;
+        for (double x:new double[]{0.04,0.96}) for (double z:new double[]{0.04,0.96}) {
+            var canto=new net.minecraft.world.phys.Vec3(base.getX()+x,base.getY()+0.999,base.getZ()+z);
+            var ponto=Quebra.atingir(mundo,bolsa.corpo,base,olho,canto);
+            if (ponto!=null) return ponto;
+        }
+        return null;
+    }
+
     private Trecho escada(BlockPos inicio, Direction dir, BlockPos alvo,
                           Map<BlockPos,BlockPos> rede, int distancia, int altura) {
         var fim=inicio.relative(dir,distancia).above(altura);
@@ -171,7 +184,7 @@ final class Ponte {
                     for (var d:Direction.values()) {
                         var v=piso.relative(d);
                         if (!v.equals(alvo) && Caminho.piso(mundo,v) && !mundo.getBlockState(v).hasBlockEntity()
-                                && Quebra.pontoDeCorte(mundo,bolsa.corpo,v,olho)!=null) { base=v; break; }
+                                && mirar(v,olho)!=null) { base=v; break; }
                     }
                     if (base==null) return null;
                 }
@@ -253,7 +266,14 @@ final class Ponte {
             if (!livre(plano.passos.get(i).pos)) return falha("Obstáculo ou proteção na construção.");
         var p=passo.pos;
         var base=passo.base;
-        var mira=Quebra.pontoDeCorte(mundo,mob,base);
+        var mira=mirar(base,mob.getEyePosition());
+        if (mira==null && p.getY()<apoio.getY()-1) {
+            {
+                mob.getMoveControl().setWantedPosition(apoio.getX()+0.5+0.28*(p.getX()-apoio.getX()),apoio.getY(),
+                    apoio.getZ()+0.5+0.28*(p.getZ()-apoio.getZ()),Bot.PASSO);
+                return true;
+            }
+        }
         if (!Caminho.piso(mundo,base) || mira==null || p.distManhattan(base)!=1
                 || !bolsa.podeQuebrar(mundo,base) || !mundo.getEntities(mob,new AABB(p)).isEmpty())
             return falha("Sem face segura e livre para construir.");
