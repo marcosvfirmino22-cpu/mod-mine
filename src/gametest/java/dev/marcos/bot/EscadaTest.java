@@ -42,6 +42,7 @@ public class EscadaTest {
         var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
         Bot.prepararCorpo(mob);
         var b=new Bot(mob);
+        if (!exigirPapagaio) b.vooHabilitado(false);
         var inicio=mob.blockPosition();
         var bau=t.absolutePos(new BlockPos(0,y+1,2));
         b.marcarBau(bau);
@@ -56,14 +57,17 @@ public class EscadaTest {
         b.iniciar(Pedido.ler(b.bolsa,"FERRO:1"));
         boolean[] retomou={false};
         boolean[] viuPapagaio={false};
+        boolean[] viuVoo={false};
         int[] extremos={0,0};
         float vida=mob.getHealth();
         var dono=t.spawn(EntityTypes.ARMOR_STAND,0,y+1,4);
         t.onEachTick(()->{
             b.tick(dono,s->{},s->{});
             viuPapagaio[0]|=b.aparencia()==Aparencia.PAPAGAIO;
+            viuVoo[0]|=mob.isNoGravity() && b.aparencia()==Aparencia.PAPAGAIO;
             String msg=b.status()+" "+mob.position()+" saldo "+Ponte.blocos(b.bolsa)+" tick "+t.getTick();
-            t.assertTrue(!mob.isNoGravity() && mob.getY()>=inicio.getY()+Math.min(0,altura)-0.01 && mob.getHealth()==vida,msg);
+            t.assertTrue((exigirPapagaio || !mob.isNoGravity())
+                && mob.getY()>=inicio.getY()+Math.min(0,altura)-0.01 && mob.getHealth()==vida,msg);
             if (mob.onGround()) {
                 extremos[0]=Math.min(extremos[0],mob.getBlockY()-inicio.getY());
                 extremos[1]=Math.max(extremos[1],mob.getBlockY()-inicio.getY());
@@ -91,7 +95,7 @@ public class EscadaTest {
                 t.assertTrue(caixa.countItem(Items.COBBLESTONE)==3+(altura==0?0:falta?1:12)-pedras
                     && b.bolsa.getItem(1).getCount()==9 && (altura!=0 || b.bolsa.getItem(3).getCount()==8-colocados),msg);
                 t.assertTrue(altura>0 ? extremos[1]>=Math.min(2,altura) : altura==0 || extremos[0]<0,msg);
-                if (exigirPapagaio) t.assertTrue(viuPapagaio[0] && b.aparencia()==Aparencia.STEVE,
+                if (exigirPapagaio) t.assertTrue(viuPapagaio[0] && viuVoo[0] && b.aparencia()==Aparencia.STEVE,
                     "Não transformou temporariamente durante a escada de altura: "+b.aparencia());
                 System.out.println("OBRA_OK altura "+altura+" vão "+vao+" retomou "+retomou[0]+" colocou "+colocados+" piso "+extremos[0]+" a "+extremos[1]);
                 b.remover();
@@ -188,6 +192,7 @@ public class EscadaTest {
         Bot.prepararCorpo(mob);
         var b=new Bot(mob);
         var dono=t.spawn(EntityTypes.ARMOR_STAND,9,55,3);
+        b.vooHabilitado(false);
         b.obrasAoSeguir(true);
         b.bolsa.setItem(1,new ItemStack(Items.STONE,20));
         var inicio=mob.blockPosition();

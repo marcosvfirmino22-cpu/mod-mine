@@ -103,6 +103,7 @@ public class PonteTest {
         var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
         Bot.prepararCorpo(mob);
         var b=new Bot(mob);
+        b.vooHabilitado(false);
         var inicio=mob.blockPosition();
         var bau=t.absolutePos(new BlockPos(0,y+1,2));
         b.marcarBau(bau);
@@ -180,6 +181,7 @@ public class PonteTest {
         var mob=t.spawn(EntityTypes.EVOKER,3,28,3);
         Bot.prepararCorpo(mob);
         var b=new Bot(mob);
+        b.vooHabilitado(false);
         b.iniciar(Pedido.ler(b.bolsa,"FERRO:1"));
         float vida=mob.getHealth();
         t.onEachTick(()->{

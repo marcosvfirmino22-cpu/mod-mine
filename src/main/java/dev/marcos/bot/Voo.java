@@ -44,7 +44,7 @@ final class Voo {
             if (Caminho.seguro(mundo,p)) return false;
             var caixa=corpo.getBoundingBox().move(p.getX()+0.5-corpo.getX(),
                 p.getY()-corpo.getY(),p.getZ()+0.5-corpo.getZ());
-            if (caixa.intersects(new AABB(bloco))) return false;
+            if (caixa.intersects(new AABB(bloco).inflate(0.15))) return false;
             var olho=Vec3.atBottomCenterOf(p).add(0,corpo.getEyeHeight(),0);
             return Quebra.pontoDeCorte(mundo,corpo,base,olho)!=null;
         });
@@ -99,7 +99,10 @@ final class Voo {
     private boolean espacoLivre(ServerLevel mundo, BlockPos pos) {
         var caixaAtual = corpo.getBoundingBox();
         double dx=pos.getX()+0.5-corpo.getX(), dy=pos.getY()-corpo.getY(), dz=pos.getZ()+0.5-corpo.getZ();
-        var caixa=caixaAtual.move(dx,dy,dz);
+        return espacoLivre(mundo,caixaAtual.move(dx,dy,dz));
+    }
+
+    private boolean espacoLivre(ServerLevel mundo, AABB caixa) {
         var minimo=BlockPos.containing(caixa.minX-0.2+1.0e-5,caixa.minY+1.0e-5,caixa.minZ-0.2+1.0e-5);
         var maximo=BlockPos.containing(caixa.maxX+0.2-1.0e-5,caixa.maxY-1.0e-5,caixa.maxZ+0.2-1.0e-5);
         for (var bloco : BlockPos.betweenClosed(minimo,maximo)) {
@@ -119,7 +122,7 @@ final class Voo {
             var destino=new Vec3(bloco.getX()+0.5,bloco.getY(),bloco.getZ()+0.5);
             var delta=destino.subtract(corpo.position());
             double distancia=delta.length();
-            if (distancia < 0.3) {
+            if (distancia < 0.04) {
                 proximo++;
                 parado=0;
                 distanciaAnterior=Double.MAX_VALUE;
@@ -129,7 +132,9 @@ final class Voo {
             else parado=0;
             if (parado>40) return Resultado.BLOQUEADO;
             distanciaAnterior=distancia;
-            corpo.setDeltaMovement(delta.scale(Math.min(0.24,0.24/distancia)));
+            var movimento=delta.scale(Math.min(0.24,0.24/distancia));
+            if (!espacoLivre(mundo,corpo.getBoundingBox().move(movimento))) return Resultado.BLOQUEADO;
+            corpo.setDeltaMovement(movimento);
             return Resultado.VOANDO;
         }
         if (pairar) {

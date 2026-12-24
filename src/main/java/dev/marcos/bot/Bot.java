@@ -437,7 +437,7 @@ public final class Bot {
             if (iniciarVooManual(dono.blockPosition())) return;
             espera=10;
         }
-        if (distancia <= 9) {
+        if (distancia <= 9 && !retorno.ativa()) {
             retorno.limpar();
             corpo.getNavigation().stop();
             espera = semAvanco = 0;
