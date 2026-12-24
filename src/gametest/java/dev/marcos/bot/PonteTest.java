@@ -65,10 +65,15 @@ public class PonteTest {
                 emQueda[0]=false;
                 resgatou[0]=true;
             }
-            if (resgatou[0] && !b.vooAtivo() && mob.onGround()) {
+            if (resgatou[0] && !pousou[0] && !b.vooAtivo() && mob.onGround()) {
                 t.assertTrue(mob.getY()<t.absolutePos(new BlockPos(1,y,3)).getY(),
                     "O resgate não pousou no apoio inferior isolado");
                 pousou[0]=true;
+            }
+            if (resgatou[0] && !pousou[0]) {
+                t.assertTrue(ponte.ativa() && Ponte.blocos(b.bolsa)==16-antesDaQueda[0],
+                    "A obra avançou ou foi abandonada durante o resgate");
+                return;
             }
             if (!voo) t.assertTrue(!mob.isNoGravity() && b.aparencia()==Aparencia.STEVE,
                 "A obra voou com voo automático desligado");
