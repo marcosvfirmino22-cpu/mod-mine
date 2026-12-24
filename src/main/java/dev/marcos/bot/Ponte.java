@@ -1,21 +1,22 @@
 package dev.marcos.bot;
 
-import java.util.List;
 import java.util.ArrayList;
 import java.util.HashMap;
-import net.minecraft.world.item.Item;
-import net.minecraft.tags.ItemTags;
-import net.minecraft.tags.FluidTags;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /** Constrói somente depois de esgotar o caminho a pé. Coordenadas do tabuleiro são blocos, não pés. */
 final class Ponte {
@@ -140,11 +141,11 @@ final class Ponte {
 
     // Para construir abaixo da borda, mire também no lado oposto da face
     // superior. O bloco sob os pés pode esconder o centro da face.
-    private net.minecraft.world.phys.Vec3 mirar(BlockPos base,net.minecraft.world.phys.Vec3 olho) {
+    private Vec3 mirar(BlockPos base,Vec3 olho) {
         var centro=Quebra.pontoDeCorte(mundo,bolsa.corpo,base,olho);
         if (centro!=null) return centro;
         for (double x:new double[]{0.04,0.96}) for (double z:new double[]{0.04,0.96}) {
-            var canto=new net.minecraft.world.phys.Vec3(base.getX()+x,base.getY()+0.999,base.getZ()+z);
+            var canto=new Vec3(base.getX()+x,base.getY()+0.999,base.getZ()+z);
             var ponto=Quebra.atingir(mundo,bolsa.corpo,base,olho,canto);
             if (ponto!=null) return ponto;
         }
@@ -180,7 +181,7 @@ final class Ponte {
                 } else if (salto<0) {
                     // Na descida deve haver uma face real visível no piso ou na lateral.
                     base=null;
-                    var olho=net.minecraft.world.phys.Vec3.atBottomCenterOf(apoio).add(0,bolsa.corpo.getEyeHeight(),0);
+                    var olho=Vec3.atBottomCenterOf(apoio).add(0,bolsa.corpo.getEyeHeight(),0);
                     for (var d:Direction.values()) {
                         var v=piso.relative(d);
                         if (!v.equals(alvo) && Caminho.piso(mundo,v) && !mundo.getBlockState(v).hasBlockEntity()
@@ -215,7 +216,7 @@ final class Ponte {
                 int sinal=Integer.signum(alvo.getY()-p.getY());
                 if (sinal==0 || p.distManhattan(de)+2>=custo) continue;
                 for (int dist=2;dist<=8;dist++) {
-                    for (int h=2;h<=Math.min(6,dist);h++) {
+                    for (int h=sinal>0 ? 1 : 2;h<=Math.min(6,dist);h++) {
                         var destino=p.relative(d,dist).above(h*sinal);
                         if (destino.distSqr(alvo)>=de.distSqr(alvo) || !Caminho.seguro(mundo,destino)) continue;
                         var e=escada(p,d,alvo,rede,dist,h*sinal);
@@ -266,16 +267,17 @@ final class Ponte {
             if (!livre(plano.passos.get(i).pos)) return falha("Obstáculo ou proteção na construção.");
         var p=passo.pos;
         var base=passo.base;
+        if (!Caminho.apoia(mob,apoio.below()) || Math.abs(mob.getY()-apoio.getY())>0.05
+                || !Caminho.piso(mundo,base) || mundo.getBlockState(base).hasBlockEntity()
+                || p.distManhattan(base)!=1 || !bolsa.podeQuebrar(mundo,base))
+            return falha("O apoio da construção mudou.");
         var mira=mirar(base,mob.getEyePosition());
         if (mira==null && p.getY()<apoio.getY()-1) {
-            {
-                mob.getMoveControl().setWantedPosition(apoio.getX()+0.5+0.28*(p.getX()-apoio.getX()),apoio.getY(),
-                    apoio.getZ()+0.5+0.28*(p.getZ()-apoio.getZ()),Bot.PASSO);
-                return true;
-            }
+            mob.getMoveControl().setWantedPosition(apoio.getX()+0.5+0.28*(p.getX()-apoio.getX()),apoio.getY(),
+                apoio.getZ()+0.5+0.28*(p.getZ()-apoio.getZ()),Bot.PASSO);
+            return true;
         }
-        if (!Caminho.piso(mundo,base) || mira==null || p.distManhattan(base)!=1
-                || !bolsa.podeQuebrar(mundo,base) || !mundo.getEntities(mob,new AABB(p)).isEmpty())
+        if (mira==null || !mundo.getEntities(mob,new AABB(p)).isEmpty())
             return falha("Sem face segura e livre para construir.");
         if (mob.getBoundingBox().intersects(new AABB(p))) {
             mob.getMoveControl().setWantedPosition(apoio.getX()+0.5,apoio.getY(),apoio.getZ()+0.5,Bot.PASSO);

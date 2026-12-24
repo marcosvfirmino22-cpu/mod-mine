@@ -238,7 +238,7 @@ public final class Bot {
         } else semAvanco++;
 
         // Espera o dono pisar no chão, para não aparecer no ar quando ele voa.
-        if (!retorno.ativa() && dono.onGround() && (distancia > 32 * 32 || (semAvanco > 160 && distancia > 6 * 6))
+        if (!bolsa.construirAoSeguir && !retorno.ativa() && dono.onGround() && (distancia > 32 * 32 || (semAvanco > 160 && distancia > 6 * 6))
                 && aparecerPerto(dono)) return;
 
         if (retorno.ativa() || --espera <= 0) {
@@ -250,8 +250,8 @@ public final class Bot {
             }
             if (corpo.getNavigation().isDone()) ultimoDestino = destino.immutable();
             if (bolsa.construirAoSeguir && dono.onGround()) {
-                if (!retorno.viajar(destino) && retorno.erro()!=null) {
-                    pausar(retorno.erro(),falar);
+                if (!retorno.viajar(destino) && (retorno.erro()!=null || semAvanco>160)) {
+                    pausar(retorno.erro()!=null ? retorno.erro() : "Sem caminho ou margem segura para seguir.",falar);
                     return;
                 }
                 if (retorno.ativa()) semAvanco=0;

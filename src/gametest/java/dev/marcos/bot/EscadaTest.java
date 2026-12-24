@@ -17,8 +17,12 @@ public class EscadaTest {
     @GameTest(maxTicks=1300) public void escadaIncompleta(GameTestHelper t) { obra(t,4,false,true); }
     @GameTest(maxTicks=1300) public void usarTabuas(GameTestHelper t) { obra(t,0,true,false); }
 
+    @GameTest(maxTicks=1300) public void margemMaisAlta(GameTestHelper t) { obra(t,1,true,false); }
+
     private void obra(GameTestHelper t,int altura,boolean vao,boolean falta) {
-        int y=20;
+        // Separe os minérios dos cenários vizinhos além do alcance vertical de busca.
+        int y=falta ? 48 : altura<0 ? 72 : altura==0 ? 96 : altura==1 ? 120 : vao ? 144 : 168;
+        t.setBlock(0,y,4,Blocks.STONE);
         int borda=altura<0 ? 1 : vao ? 2 : 4;
         int fim=altura<0 ? 2 : vao ? 6 : 5;
         for (int x=0;x<=borda;x++) t.setBlock(x,y,3,Blocks.STONE);
@@ -50,7 +54,6 @@ public class EscadaTest {
         t.onEachTick(()->{
             b.tick(dono,s->{},s->{});
             String msg=b.status()+" "+mob.position()+" saldo "+Ponte.blocos(b.bolsa)+" tick "+t.getTick();
-            if (t.getTick()%15==0 && t.getTick()<150) System.out.println("ROTA "+altura+" "+msg);
             t.assertTrue(!mob.isNoGravity() && mob.getY()>=inicio.getY()+Math.min(0,altura)-0.01 && mob.getHealth()==vida,msg);
             if (mob.onGround()) {
                 extremos[0]=Math.min(extremos[0],mob.getBlockY()-inicio.getY());
@@ -78,7 +81,7 @@ public class EscadaTest {
                 t.assertTrue(colocados>0 && retomou[0]==falta && caixa.countItem(Items.RAW_IRON)==1,msg);
                 t.assertTrue(caixa.countItem(Items.COBBLESTONE)==3+(altura==0?0:falta?1:12)-pedras
                     && b.bolsa.getItem(1).getCount()==9 && (altura!=0 || b.bolsa.getItem(3).getCount()==8-colocados),msg);
-                t.assertTrue(altura>0 ? extremos[1]>=2 : altura==0 || extremos[0]<0,msg);
+                t.assertTrue(altura>0 ? extremos[1]>=Math.min(2,altura) : altura==0 || extremos[0]<0,msg);
                 System.out.println("OBRA_OK altura "+altura+" vão "+vao+" retomou "+retomou[0]+" colocou "+colocados+" piso "+extremos[0]+" a "+extremos[1]);
                 b.remover();
                 t.succeed();
@@ -118,6 +121,28 @@ public class EscadaTest {
             t.assertTrue(de.distanceToSqr(mob.position())<1 && !b.status().contains("Pausa"),b.status());
             if (mob.distanceToSqr(dono)<=9) {
                 t.assertTrue(Ponte.blocos(b.bolsa)==4,"Saldo ao seguir");
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=300)
+    public void semMargemAoSeguir(GameTestHelper t) {
+        t.setBlock(1,45,3,Blocks.STONE);
+        t.setBlock(9,54,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,46,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,9,55,3);
+        b.obrasAoSeguir(true);
+        b.bolsa.setItem(1,new ItemStack(Items.STONE,20));
+        var inicio=mob.blockPosition();
+        t.onEachTick(()-> {
+            b.tick(dono,s->{},s->{});
+            t.assertTrue(Ponte.blocos(b.bolsa)==20 && mob.blockPosition().equals(inicio),b.status());
+            if (b.status().contains("Pausa")) {
+                t.assertTrue(b.status().contains("margem"),b.status());
                 b.remover();
                 t.succeed();
             }
