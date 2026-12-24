@@ -56,7 +56,8 @@ public class PonteTest {
             b.tick(dono,s->{},s->{});
             if (t.getTick()==1000)
                 System.out.println("OBRA_AEREA "+escada+" "+queda+" "+mob.position()+" "+ponte.status()
-                    +" voo "+b.vooAtivo()+" gravidade "+mob.isNoGravity()+" saldo "+Ponte.blocos(b.bolsa));
+                    +" voo "+b.vooAtivo()+" gravidade "+mob.isNoGravity()+" saldo "+Ponte.blocos(b.bolsa)
+                    +" "+b.diagnosticoVoo());
             if (!voo) t.assertTrue(!mob.isNoGravity() && b.aparencia()==Aparencia.STEVE,
                 "A obra voou com voo automático desligado");
             if (!iniciou[0] || ponte.ativa()) {

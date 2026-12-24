@@ -158,4 +158,10 @@ final class Voo {
     boolean destinoSeguro() {
         return corpo.onGround() && Caminho.seguro((ServerLevel)corpo.level(), corpo.blockPosition());
     }
+
+    String diagnostico() {
+        return "rota "+proximo+"/"+rota.size()+" pairar "+pairar+" destino "+alvo
+            +" seguro "+seguro((ServerLevel)corpo.level(),corpo.blockPosition())
+            +" chão "+corpo.onGround()+" velocidade "+corpo.getDeltaMovement();
+    }
 }

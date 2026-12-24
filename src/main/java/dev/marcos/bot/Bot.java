@@ -100,6 +100,7 @@ public final class Bot {
         if (!habilitado && modoObra) encerrarObra();
     }
     boolean vooAtivo() { return vooAtivo; }
+    String diagnosticoVoo() { return "rota válida "+rotaVooValida+" espera "+esperaRota+" "+voo.diagnostico(); }
 
     boolean iniciarVooAutomatico(BlockPos alvo) {
         return iniciarVooAutomatico(alvo,false);
