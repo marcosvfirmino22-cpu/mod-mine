@@ -84,6 +84,7 @@ final class Voo {
         if (fim == null) return false;
         for (var atual = fim; !atual.equals(inicio); atual = anteriores.get(atual)) rota.add(atual);
         java.util.Collections.reverse(rota);
+        if (pairar && rota.isEmpty()) rota.add(inicio);
         return true;
     }
 
@@ -126,7 +127,7 @@ final class Voo {
             var destino=new Vec3(bloco.getX()+0.5,bloco.getY(),bloco.getZ()+0.5);
             var delta=destino.subtract(corpo.position());
             double distancia=delta.length();
-            if (distancia < 0.04 && corpo.blockPosition().equals(bloco)) {
+            if (distancia < 0.005 && corpo.blockPosition().equals(bloco)) {
                 proximo++;
                 parado=0;
                 distanciaAnterior=Double.MAX_VALUE;
