@@ -44,7 +44,7 @@ public class CelularClienteTest implements FabricClientGameTest {
             tocar(c,55,185);
             c.runOnClient(mc->{
                 var tela=(TelaCelular)mc.gui.screen();
-                "carvão".codePoints().forEach(letra->tela.charTyped(new CharacterEvent(letra,0)));
+                "carvão".codePoints().forEach(letra->tela.charTyped(new CharacterEvent(letra)));
             });
             tocar(c,55,63);
             tocar(c,108,184);
