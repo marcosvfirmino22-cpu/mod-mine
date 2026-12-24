@@ -27,6 +27,7 @@ public class MelhoriasTest {
         var corpo = t.spawn(EntityTypes.EVOKER, 3, 1, 3);
         Bot.prepararCorpo(corpo);
         var bot = new Bot(corpo);
+        bot.obrasAoSeguir(false);
         var dono = t.spawn(EntityTypes.ARMOR_STAND, 3, 41, 3);
         t.onEachTick(() -> {
             bot.tick(dono, item -> {}, texto -> {});
