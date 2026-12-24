@@ -109,6 +109,22 @@ final class Ponte {
         return false;
     }
 
+    private Estoque estoqueParaObra() {
+        var estoque=estoque(bolsa,false);
+        boolean lava=false;
+        if (estoque.total<plano.tamanho()-feitos) {
+            lava=pertoDeLava();
+            if (!lava) estoque=estoque(bolsa,true);
+        }
+        int falta=plano.tamanho()-feitos-estoque.total;
+        if (falta>0) {
+            falha(plano.nome()+" • "+(falta==1 ? "falta 1 bloco" : "faltam "+falta+" blocos")
+                + (lava ? ". Perto de lava use pedra ou terra." : ". Coloque pedregulho ou terra na mochila."));
+            return null;
+        }
+        return estoque;
+    }
+
     private boolean livre(BlockPos p) {
         if (p.above().equals(Caminho.evitar(bolsa.corpo)) || !bolsa.podeQuebrar(mundo,p) || !mundo.getBlockState(p).isAir()
                 || !Caminho.livre(mundo,p.above()) || !Caminho.livre(mundo,p.above(2))) return false;
@@ -241,6 +257,7 @@ final class Ponte {
             if (Caminho.viajar(mob,alvo,1)) return true;
             plano=planejar(mob.blockPosition(),alvo);
             if (plano==null) return false;
+            if (estoqueParaObra()==null) return false;
             if (bolsa.bot!=null) bolsa.bot.iniciarObra();
         }
         if (++tempo>800) return falha(plano.nome()+" interrompida. Não consegui avançar com segurança.");
@@ -258,15 +275,9 @@ final class Ponte {
         var passo=plano.passos.get(feitos);
         var apoio=passo.apoio;
         if (!Caminho.seguro(mundo,apoio)) return falha("Sem apoio para a construção.");
-        var estoque=estoque(bolsa,false);
-        boolean lava=false;
-        if (estoque.total<plano.tamanho()-feitos) {
-            lava=pertoDeLava();
-            if (!lava) estoque=estoque(bolsa,true);
-        }
-        int slot=estoque.slot, falta=plano.tamanho()-feitos-estoque.total;
-        if (falta>0) return falha(plano.nome()+" • "+(falta==1 ? "falta 1 bloco" : "faltam "+falta+" blocos")
-            + (lava ? ". Perto de lava use pedra ou terra." : ". Coloque pedregulho ou terra na mochila."));
+        var estoque=estoqueParaObra();
+        if (estoque==null) return false;
+        int slot=estoque.slot;
         if (!aerea && !mob.blockPosition().equals(apoio)) {
             if (!Caminho.andarAte(mob,apoio,0)) return falha("Sem acesso ao próximo apoio.");
             return true;
