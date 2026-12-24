@@ -111,7 +111,7 @@ final class Painel {
         dados.addProperty("y",p.getBlockY());
         dados.addProperty("min",p.level().getMinY());
         dados.addProperty("max",p.level().getMaxY());
-        dados.addProperty("hora",hora(p.level().getLevelData().getDayTime()%24000));
+        dados.addProperty("hora",hora(p.level().getOverworldClockTime()%24000));
         dados.addProperty("dimensao",p.level().dimension().identifier().toString());
         var visuais=new JsonObject();
         for (var a:Aparencia.values()) visuais.addProperty(a.name(),a.nome);
