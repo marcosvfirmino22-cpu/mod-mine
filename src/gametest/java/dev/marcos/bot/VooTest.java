@@ -148,7 +148,8 @@ public class VooTest {
             t.assertTrue(!mob.isInLava() && !mob.isOnFire()
                 && t.getLevel().noCollision(mob,mob.getBoundingBox()),"O voo entrou em perigo ou atravessou um bloco");
             if (bot.aparencia()==Aparencia.GALINHA && mob.onGround()) {
-                t.assertTrue(mob.getBlockX()>=5,"Não alcançou o outro lado da parede");
+                t.assertTrue(mob.getBlockX()>=t.absolutePos(new BlockPos(5,11,3)).getX(),
+                    "Não alcançou o outro lado da parede: "+mob.blockPosition());
                 bot.remover();
                 t.succeed();
             }
