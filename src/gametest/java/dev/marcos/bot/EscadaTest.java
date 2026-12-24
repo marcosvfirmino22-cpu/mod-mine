@@ -142,6 +142,7 @@ public class EscadaTest {
         var mob=t.spawn(EntityTypes.EVOKER,1,21,3);
         Bot.prepararCorpo(mob);
         var b=new Bot(mob);
+        b.vooHabilitado(false);
         var dono=t.spawn(EntityTypes.ARMOR_STAND,7,21,3);
         b.bolsa.setItem(1,new ItemStack(Items.BRICKS,8));
         t.assertTrue(b.bolsa.construirAoSeguir,"Construção ao seguir deve iniciar ligada");
@@ -151,6 +152,34 @@ public class EscadaTest {
             t.assertTrue(de.distanceToSqr(mob.position())<1 && !b.status().contains("Pausa"),b.status());
             if (mob.distanceToSqr(dono)<=9) {
                 t.assertTrue(Ponte.blocos(b.bolsa)==4,"Saldo ao seguir");
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=800)
+    public void obrasNoModoSeguirVoando(GameTestHelper t) {
+        for (int x : new int[]{0,1,6,7}) t.setBlock(x,20,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,21,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,7,21,3);
+        b.bolsa.setItem(1,new ItemStack(Items.BRICKS,8));
+        boolean[] voou={false};
+        t.onEachTick(()-> {
+            var de=mob.position();
+            b.tick(dono,s->{},s->{});
+            voou[0]|=b.vooAtivo() && mob.isNoGravity();
+            t.assertTrue(de.distanceToSqr(mob.position())<1 && !b.pausado(),b.status());
+            if (mob.distanceToSqr(dono)<=9 && !b.vooAtivo() && mob.onGround()) {
+                t.assertTrue(voou[0] && Ponte.blocos(b.bolsa)==4 && b.aparencia()==Aparencia.STEVE,
+                    "Não concluiu e pousou após a obra aérea: "+b.status());
+                for (int x=2;x<=5;x++) {
+                    var pos=t.absolutePos(new BlockPos(x,20,3));
+                    t.assertTrue(t.getLevel().getBlockState(pos).is(Blocks.BRICKS) && b.bolsa.ponte(pos),
+                        "A ponte não foi construída com os blocos da mochila");
+                }
                 b.remover();
                 t.succeed();
             }
