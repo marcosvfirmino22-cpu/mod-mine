@@ -6,6 +6,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -252,6 +254,38 @@ public class VooTest {
             bot.tick(dono,s->{},s->{});
             if (!bot.vooAtivo() && mob.onGround()) {
                 t.assertTrue(bot.bolsa.regioes.ativas()==0,"Reserva não liberada depois de parar");
+                bot.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=500)
+    public void entregaVoandoSemBlocosParaPonte(GameTestHelper t) {
+        for (int x=0;x<=1;x++) t.setBlock(x,10,3,Blocks.STONE);
+        for (int x=6;x<=7;x++) t.setBlock(x,10,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,11,3);
+        Bot.prepararCorpo(mob);
+        var bot=new Bot(mob);
+        bot.bolsa.guardar(new ItemStack(Items.RAW_IRON,1));
+        bot.iniciar(new Trabalho() {
+            public Estado tick() { return Estado.TERMINOU; }
+            public String descricao() { return "Coleta"; }
+            public String bloqueio() { return ""; }
+            public void salvar(CompoundTag n) {}
+            public void cancelar() {}
+            public void retomar() {}
+        });
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,7,11,3);
+        boolean[] voou={false};
+        int[] entregue={0};
+        t.onEachTick(()->{
+            bot.tick(dono,item->{ if (item.is(Items.RAW_IRON)) entregue[0]+=item.getCount(); },s->{});
+            voou[0]|=bot.vooAtivo();
+            t.assertTrue(!bot.pausado(),"Pausou a entrega apesar da rota aérea: "+bot.status());
+            if (entregue[0]>0) {
+                t.assertTrue(entregue[0]==1 && voou[0] && !bot.bolsa.temCarga(),
+                    "Não entregou a carga pelo voo");
                 bot.remover();
                 t.succeed();
             }

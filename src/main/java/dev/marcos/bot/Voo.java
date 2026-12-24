@@ -138,7 +138,7 @@ final class Voo {
             if (parado>40) return Resultado.BLOQUEADO;
             distanciaAnterior=distancia;
             var movimento=delta.scale(Math.min(1,0.24/distancia));
-            if (!espacoLivre(mundo,corpo.getBoundingBox().move(movimento),0.15)) return Resultado.BLOQUEADO;
+            if (!espacoLivre(mundo,corpo.getBoundingBox().expandTowards(movimento),0.15)) return Resultado.BLOQUEADO;
             corpo.setDeltaMovement(movimento);
             return Resultado.VOANDO;
         }

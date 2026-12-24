@@ -411,9 +411,9 @@ public final class Bot {
                 if (++viagem > 3600) { pausar("Não alcancei o destino. Confira o caminho e o baú.", falar); return; }
                 if (retorno.ativa() || --espera <= 0) {
                     if (!retorno.viajar(BlockPos.containing(pos))) {
+                        if (iniciarVooAutomatico(BlockPos.containing(pos))) return;
                         if (retorno.erro()!=null) { pausar(retorno.erro(),falar); return; }
-                        if (viagem > 60 && corpo.onGround()
-                                && !iniciarVooAutomatico(BlockPos.containing(pos))) {
+                        if (viagem > 60 && corpo.onGround()) {
                             pausar("Sem caminho seguro ou visão até o destino.", falar);
                             return;
                         }
