@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 final class Mochila extends SimpleContainer {
     static final int MAO = 27;
     final Mob corpo;
+    Bot bot;
     final Regioes regioes = new Regioes();
     // Não recolher o próprio piso como parte de um pedido de terra ou pedra.
     private final java.util.LinkedHashSet<Long> pontes = new java.util.LinkedHashSet<>();

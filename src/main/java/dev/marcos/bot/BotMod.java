@@ -49,6 +49,9 @@ public class BotMod implements ModInitializer {
             for (Madeira tipo : Madeira.values()) quantidade.then(Commands.literal(tipo.nome).executes(c -> madeira(c, tipo)));
             for (String nome : new String[]{"abeto", "pinus", "manguezal", "tropical", "carvalho_claro", "acácia", "bétula", "carvalho_pálido"})
                 quantidade.then(Commands.literal(nome).executes(c -> madeira(c, Madeira.ler(nome))));
+            var visual=Commands.literal("visual");
+            for (Aparencia aparencia:Aparencia.values())
+                visual.then(Commands.literal(aparencia.name()).executes(c->acao(c,"visual "+aparencia.name())));
             var oficina = Commands.literal("fabricar");
             for (var tipo : Oficina.Tipo.values()) {
                 var ferramenta = Commands.literal(tipo.nome).executes(c -> fabricar(c, tipo, Oficina.Material.PEDRA));
@@ -61,6 +64,10 @@ public class BotMod implements ModInitializer {
                 .then(Commands.literal("obras")
                     .then(Commands.literal("sim").executes(c->acao(c,"obras sim")))
                     .then(Commands.literal("nao").executes(c->acao(c,"obras nao"))))
+                .then(Commands.literal("voo")
+                    .then(Commands.literal("sim").executes(c->acao(c,"voo sim")))
+                    .then(Commands.literal("nao").executes(c->acao(c,"voo nao"))))
+                .then(visual)
                 .then(Commands.literal("raio").then(Commands.argument("blocos",IntegerArgument.integer(32,128))
                     .executes(c->acao(c,"raio "+IntegerArgument.getInteger(c,"blocos")))))
                 .then(Commands.literal("painel").executes(c -> painel.abrir(c.getSource().getPlayerOrException(), 0))
@@ -213,6 +220,12 @@ public class BotMod implements ModInitializer {
                     if (!a[1].equals("sim") && !a[1].equals("nao")) yield "Escolha sim ou nao.";
                     bot.obrasAoSeguir(a[1].equals("sim"));
                     yield bot.bolsa.construirAoSeguir ? "Construção ao seguir ativada." : "Construção ao seguir desativada.";
+                }
+                case "voo" -> {
+                    if (!a[1].equals("sim") && !a[1].equals("nao")) yield "Escolha sim ou nao.";
+                    bot.vooHabilitado(a[1].equals("sim"));
+                    yield bot.vooHabilitado() ? "Transformação e voo automáticos ativados."
+                        : "Transformação e voo automáticos desativados.";
                 }
                 case "raio" -> {
                     int raio=Integer.parseInt(a[1]);

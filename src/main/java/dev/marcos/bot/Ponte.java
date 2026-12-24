@@ -58,7 +58,12 @@ final class Ponte {
     boolean ativa() { return plano!=null; }
     String erro() { return erro; }
     String status() { return ativa() ? " • "+plano.nome()+" "+feitos+"/"+plano.tamanho() : ""; }
-    void limpar() { plano=null; erro=null; feitos=espera=tempo=0; }
+    void limpar() {
+        plano=null;
+        erro=null;
+        feitos=espera=tempo=0;
+        if (bolsa.bot!=null) bolsa.bot.encerrarObra();
+    }
     private boolean falha(String causa) {
         bolsa.corpo.getNavigation().stop();
         limpar();
@@ -236,6 +241,7 @@ final class Ponte {
             if (Caminho.viajar(mob,alvo,1)) return true;
             plano=planejar(mob.blockPosition(),alvo);
             if (plano==null) return false;
+            if (bolsa.bot!=null) bolsa.bot.iniciarObra();
         }
         if (++tempo>800) return falha(plano.nome()+" interrompida. Não consegui avançar com segurança.");
         if (!Caminho.seguro(mundo,plano.margem)) return falha("A outra margem da "+plano.nome()+" mudou.");

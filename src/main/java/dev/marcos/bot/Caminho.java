@@ -94,6 +94,8 @@ final class Caminho {
     /** A navegação comum não enxerga um alvo a várias chunks de distância.
      * Avance por pontos de apoio carregados e recalcule após cada trecho. */
     static boolean viajar(Mob mob, BlockPos alvo, int tolerancia) {
+        var bot=Bot.controlador(mob);
+        if (bot!=null && bot.vooAtivo()) return true;
         var de=mob.blockPosition();
         if (!mob.onGround() || !mob.getNavigation().isDone()) return true;
         if (de.distSqr(alvo)<=20*20 && andarAte(mob,alvo,tolerancia)) return true;

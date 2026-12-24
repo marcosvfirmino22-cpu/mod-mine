@@ -1,0 +1,170 @@
+package dev.marcos.bot;
+
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+
+public class VooTest {
+    @GameTest
+    public void sonsPorAparencia(GameTestHelper t) {
+        var ambiente=SoundEvents.EVOKER_AMBIENT;
+        var dano=SoundEvents.EVOKER_HURT;
+        var morte=SoundEvents.EVOKER_DEATH;
+        var aparencias=new Aparencia[]{Aparencia.PORCO,Aparencia.VACA,Aparencia.OVELHA,Aparencia.GALINHA,
+            Aparencia.COELHO,Aparencia.ALDEAO,Aparencia.PAPAGAIO};
+        var ambientes=new net.minecraft.sounds.SoundEvent[]{SoundEvents.PIG_AMBIENT,SoundEvents.COW_AMBIENT,
+            SoundEvents.SHEEP_AMBIENT,SoundEvents.CHICKEN_AMBIENT,SoundEvents.RABBIT_AMBIENT,
+            SoundEvents.VILLAGER_AMBIENT,SoundEvents.PARROT_AMBIENT};
+        var danos=new net.minecraft.sounds.SoundEvent[]{SoundEvents.PIG_HURT,SoundEvents.COW_HURT,
+            SoundEvents.SHEEP_HURT,SoundEvents.CHICKEN_HURT,SoundEvents.RABBIT_HURT,
+            SoundEvents.VILLAGER_HURT,SoundEvents.PARROT_HURT};
+        var mortes=new net.minecraft.sounds.SoundEvent[]{SoundEvents.PIG_DEATH,SoundEvents.COW_DEATH,
+            SoundEvents.SHEEP_DEATH,SoundEvents.CHICKEN_DEATH,SoundEvents.RABBIT_DEATH,
+            SoundEvents.VILLAGER_DEATH,SoundEvents.PARROT_DEATH};
+        for (int i=0;i<aparencias.length;i++) {
+            t.assertTrue(Aparencia.somDoInvocador(aparencias[i],ambiente)==ambientes[i]
+                && Aparencia.somDoInvocador(aparencias[i],dano)==danos[i]
+                && Aparencia.somDoInvocador(aparencias[i],morte)==mortes[i],"Sons incorretos para "+aparencias[i]);
+        }
+        t.assertTrue(Aparencia.somDoInvocador(Aparencia.STEVE,ambiente)==null
+            && Aparencia.somDoInvocador(Aparencia.STEVE,dano)==SoundEvents.PLAYER_HURT
+            && Aparencia.somDoInvocador(Aparencia.STEVE,morte)==SoundEvents.PLAYER_DEATH
+            && Aparencia.somDoInvocador(Aparencia.PAPAGAIO,SoundEvents.EVOKER_CAST_SPELL)==null,
+            "Sobrou som de invocador ou som ambiente de Steve");
+        t.assertTrue(Aparencia.somDePasso(Aparencia.PORCO)==SoundEvents.PIG_STEP
+            && Aparencia.somDePasso(Aparencia.VACA)==SoundEvents.COW_STEP
+            && Aparencia.somDePasso(Aparencia.OVELHA)==SoundEvents.SHEEP_STEP
+            && Aparencia.somDePasso(Aparencia.GALINHA)==SoundEvents.CHICKEN_STEP
+            && Aparencia.somDePasso(Aparencia.COELHO)==SoundEvents.RABBIT_JUMP
+            && Aparencia.somDePasso(Aparencia.PAPAGAIO)==SoundEvents.PARROT_STEP
+            && Aparencia.somDePasso(Aparencia.ALDEAO)==null,"Passos incompatíveis com os eventos da versão");
+        t.succeed();
+    }
+
+    @GameTest(maxTicks=300)
+    public void quedaAltaSemDano(GameTestHelper t) {
+        for (int x=0;x<8;x++) for (int z=0;z<8;z++) t.setBlock(x,10,z,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,3,24,3);
+        Bot.prepararCorpo(mob);
+        var bot=new Bot(mob);
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,6,11,6);
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            bot.tick(dono,s->{},s->{});
+            if (mob.onGround() && bot.aparencia()==Aparencia.STEVE) {
+                t.assertTrue(mob.getHealth()==vida && !mob.isNoGravity() && mob.fallDistance==0,
+                    "A queda causou dano ou não restaurou a aparência: "+mob.getHealth()+" "+bot.aparencia());
+                bot.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=300)
+    public void voltaAparenciaOriginal(GameTestHelper t) {
+        for (int x=1;x<=2;x++) t.setBlock(x,10,3,Blocks.STONE);
+        for (int x=6;x<=7;x++) t.setBlock(x,10,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,2,11,3);
+        Bot.prepararCorpo(mob);
+        var bot=new Bot(mob);
+        bot.aparencia(Aparencia.VACA);
+        var destino=t.absolutePos(new BlockPos(6,11,3));
+        t.assertTrue(bot.iniciarVooAutomatico(destino) && bot.aparencia()==Aparencia.PAPAGAIO,
+            "Não transformou antes de voar ao outro lado do vão");
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,6,11,3);
+        t.onEachTick(()->{
+            bot.tick(dono,s->{},s->{});
+            if (bot.aparencia()==Aparencia.VACA && mob.onGround()) {
+                t.assertTrue(mob.getHealth()==mob.getMaxHealth() && !mob.isNoGravity(),
+                    "Não pousou em segurança");
+                bot.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=300)
+    public void vooDesviaDeParedeFogoELava(GameTestHelper t) {
+        for (int x=1;x<=2;x++) t.setBlock(x,10,3,Blocks.STONE);
+        for (int x=6;x<=7;x++) t.setBlock(x,10,3,Blocks.STONE);
+        for (int y=11;y<=14;y++) for (int z=2;z<=4;z++) t.setBlock(4,y,z,Blocks.STONE);
+        t.setBlock(4,11,3,Blocks.LAVA);
+        t.setBlock(4,11,4,Blocks.FIRE);
+        var mob=t.spawn(EntityTypes.EVOKER,2,11,3);
+        Bot.prepararCorpo(mob);
+        var bot=new Bot(mob);
+        bot.aparencia(Aparencia.GALINHA);
+        var destino=t.absolutePos(new BlockPos(6,11,3));
+        t.assertTrue(bot.iniciarVooAutomatico(destino),"Não iniciou o voo de desvio");
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,6,11,3);
+        t.onEachTick(()->{
+            bot.tick(dono,s->{},s->{});
+            t.assertTrue(!mob.isInLava() && !mob.isOnFire()
+                && t.getLevel().noCollision(mob,mob.getBoundingBox()),"O voo entrou em perigo ou atravessou um bloco");
+            if (bot.aparencia()==Aparencia.GALINHA && mob.onGround()) {
+                t.assertTrue(mob.getBlockX()>=5,"Não alcançou o outro lado da parede");
+                bot.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest
+    public void vooNaoPeloComando(GameTestHelper t) {
+        var p=t.makeMockServerPlayer(GameType.SURVIVAL);
+        Painel.responder(p,"chamar");
+        var bot=BotMod.atual(p);
+        t.assertTrue(bot!=null && bot.vooHabilitado(),"O voo automático não veio ligado");
+        BotMod.executar(p,"voo nao");
+        var estado=com.google.gson.JsonParser.parseString(Painel.responder(p,"estado")).getAsJsonObject();
+        t.assertTrue(!bot.vooHabilitado() && !estado.get("voo").getAsBoolean(),
+            "O comando não desativou o voo automático");
+        BotMod.executar(p,"voo sim");
+        t.assertTrue(bot.vooHabilitado(),"Não reativou o voo automático");
+        BotMod.executar(p,"remover");
+        t.succeed();
+    }
+
+    @GameTest(maxTicks=300)
+    public void salvarCarregarDuranteVoo(GameTestHelper t) {
+        for (int x=1;x<=2;x++) t.setBlock(x,10,3,Blocks.STONE);
+        for (int x=6;x<=7;x++) t.setBlock(x,10,3,Blocks.STONE);
+        var mob=t.spawn(EntityTypes.EVOKER,2,11,3);
+        Bot.prepararCorpo(mob);
+        var bot=new Bot(mob);
+        bot.aparencia(Aparencia.OVELHA);
+        var destino=t.absolutePos(new BlockPos(6,11,3));
+        t.assertTrue(bot.iniciarVooAutomatico(destino),"Não iniciou o voo de salvamento");
+        CompoundTag salvo=bot.salvar();
+        bot.carregar(salvo);
+        t.assertTrue(bot.aparencia()==Aparencia.PAPAGAIO && mob.isNoGravity(),
+            "O carregamento perdeu o voo ou deixou o bot cair");
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,6,11,3);
+        t.onEachTick(()->{
+            bot.tick(dono,s->{},s->{});
+            if (bot.aparencia()==Aparencia.OVELHA && mob.onGround()) {
+                bot.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest
+    public void visualPapagaioManualPermanece(GameTestHelper t) {
+        var mob=t.spawn(EntityTypes.EVOKER,2,1,3);
+        Bot.prepararCorpo(mob);
+        var bot=new Bot(mob);
+        bot.aparencia(Aparencia.PAPAGAIO);
+        var salvo=bot.salvar();
+        bot.carregar(salvo);
+        t.assertTrue(bot.aparencia()==Aparencia.PAPAGAIO && bot.vooHabilitado(),
+            "A aparência de papagaio escolhida manualmente não foi preservada");
+        bot.remover();
+        t.succeed();
+    }
+}

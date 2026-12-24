@@ -19,14 +19,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.phys.Vec3;
+import java.lang.ref.WeakReference;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.List;
 import java.util.function.Consumer;
 
 /** O bot: por enquanto usa o corpo de um Invocador, sem os ataques e feitiços dele. */
 public final class Bot {
     private static final String MARCA = "botmod:ajudante";
+    private static final Map<Mob, WeakReference<Bot>> CONTROLADORES = new WeakHashMap<>();
     static final double PASSO = 1.0;
     private final Mob corpo;
+    private final Voo voo;
     final Mochila bolsa;
     private final Ponte retorno;
     private float ultimaVida;
@@ -42,17 +47,121 @@ public final class Bot {
     private String base = "", area = "", motivo = "";
     BlockPos selecao;
     private Aparencia visual = Aparencia.STEVE;
+    private Aparencia visualAnterior;
+    private boolean vooHabilitado=true, vooAtivo, vooAutomatico, modoObra;
+    private BlockPos destinoVoo;
+    private int intervaloVoo;
     Aparencia aparencia() { return visual; }
     void aparencia(Aparencia nova) {
-        visual = nova;
-        corpo.setCustomName(nova.marca());
+        vooAtivo=vooAutomatico=modoObra=false;
+        visualAnterior=null;
+        destinoVoo=null;
+        corpo.setNoGravity(false);
+        definirVisual(nova);
     }
 
     Bot(Mob corpo) {
         this.corpo = corpo;
+        voo = new Voo(corpo);
         bolsa = new Mochila(corpo);
+        bolsa.bot=this;
         retorno=new Ponte(bolsa);
         ultimaVida=corpo.getHealth();
+        CONTROLADORES.put(corpo,new WeakReference<>(this));
+    }
+
+    static Bot controlador(Entity entidade) {
+        if (!(entidade instanceof Mob mob)) return null;
+        var referencia=CONTROLADORES.get(mob);
+        return referencia==null ? null : referencia.get();
+    }
+
+    static boolean emVoo(Entity entidade) {
+        var bot=controlador(entidade);
+        return bot!=null && bot.vooAtivo;
+    }
+
+    private void definirVisual(Aparencia nova) {
+        visual=nova;
+        corpo.setCustomName(nova.marca());
+    }
+
+    boolean vooHabilitado() { return vooHabilitado; }
+    void vooHabilitado(boolean habilitado) { vooHabilitado=habilitado; }
+    boolean vooAtivo() { return vooAtivo; }
+
+    boolean iniciarVooAutomatico(BlockPos alvo) {
+        boolean manual=visual==Aparencia.PAPAGAIO && visualAnterior==null;
+        if ((!manual && (!vooHabilitado || intervaloVoo>0)) || modoObra || corpo.isInWater() || corpo.isInLava()) return false;
+        return iniciarVoo(alvo,!manual);
+    }
+
+    boolean iniciarVooManual(BlockPos alvo) {
+        if (visual!=Aparencia.PAPAGAIO || corpo.isInWater() || corpo.isInLava()) return false;
+        return iniciarVoo(alvo,false);
+    }
+
+    private boolean iniciarVoo(BlockPos alvo, boolean automatico) {
+        if (vooAtivo || !voo.iniciar(alvo)) return false;
+        if (visual!=Aparencia.PAPAGAIO) {
+            visualAnterior=visual;
+            definirVisual(Aparencia.PAPAGAIO);
+        }
+        destinoVoo=alvo==null ? null : alvo.immutable();
+        vooAtivo=true;
+        vooAutomatico=automatico && visualAnterior!=null;
+        modoObra=false;
+        corpo.getNavigation().stop();
+        corpo.setNoGravity(true);
+        corpo.setDeltaMovement(Vec3.ZERO);
+        corpo.resetFallDistance();
+        if (vooAutomatico) intervaloVoo=60;
+        return true;
+    }
+
+    void iniciarObra() {
+        if (!vooHabilitado || intervaloVoo>0 || visual==Aparencia.PAPAGAIO || visualAnterior!=null) return;
+        visualAnterior=visual;
+        definirVisual(Aparencia.PAPAGAIO);
+        modoObra=true;
+        intervaloVoo=60;
+    }
+
+    void encerrarObra() {
+        if (!modoObra) return;
+        modoObra=false;
+        restaurarVisualSeSeguro();
+    }
+
+    private void restaurarVisualSeSeguro() {
+        if (visualAnterior==null || vooAtivo || corpo.isInWater() || corpo.isInLava() || corpo.isOnFire()
+                || !corpo.onGround() || !Caminho.seguro((ServerLevel)corpo.level(),corpo.blockPosition())) return;
+        definirVisual(visualAnterior);
+        visualAnterior=null;
+        vooAutomatico=false;
+        destinoVoo=null;
+        corpo.setNoGravity(false);
+        corpo.resetFallDistance();
+    }
+
+    private boolean controlarVoo() {
+        if (!vooAtivo) {
+            if (visualAnterior!=null && !modoObra) restaurarVisualSeSeguro();
+            return false;
+        }
+        if (corpo.isInWater() || corpo.isInLava()) return true;
+        if (voo.tick()) {
+            if (voo.destinoSeguro()) {
+                vooAtivo=false;
+                destinoVoo=null;
+                corpo.setNoGravity(false);
+                corpo.setDeltaMovement(Vec3.ZERO);
+                if (vooAutomatico) restaurarVisualSeSeguro();
+            } else if (!voo.iniciar(destinoVoo)) {
+                corpo.setDeltaMovement(Vec3.ZERO);
+            }
+        }
+        return true;
     }
 
     static Bot criar(ServerPlayer dono) {
@@ -88,7 +197,8 @@ public final class Bot {
     /** Como ao andar agachado na beirada, corte só a componente horizontal
      * que levaria a uma queda maior que um degrau. O salto e a gravidade são do jogo. */
     public static Vec3 evitarQueda(Entity e, Vec3 movimento) {
-        if (!(e.level() instanceof ServerLevel n) || !ehAjudante(e) || e.isInWater() || e.isInLava()) return movimento;
+        if (!(e.level() instanceof ServerLevel n) || !ehAjudante(e) || emVoo(e)
+                || e.isInWater() || e.isInLava()) return movimento;
         double x=e.getX(), z=e.getZ();
         double dx=movimento.x, dz=movimento.z;
         if (!apoio(n,x+dx,e.getY(),z)) dx=0;
@@ -136,9 +246,13 @@ public final class Bot {
     }
 
     void tick(LivingEntity dono, Consumer<ItemStack> entregar, Consumer<String> falar) {
+        if (intervaloVoo>0) intervaloVoo--;
         if (vivo() && corpo.level()==dono.level()) {
             boolean dano=corpo.getHealth()<ultimaVida;
             ultimaVida=corpo.getHealth();
+            if (!vooAtivo && !modoObra && corpo.fallDistance>2.2
+                    && (vooHabilitado || visual==Aparencia.PAPAGAIO))
+                iniciarVooAutomatico(null);
             boolean liquido=corpo.isInWater() || corpo.isInLava();
             noLiquido=liquido ? noLiquido+1 : 0;
             if (dano) Caminho.lembrar(corpo);
@@ -158,6 +272,7 @@ public final class Bot {
                 return;
             }
         }
+        if (controlarVoo()) return;
         if (corpo.level()!=dono.level() || pausado || !vivo()) { bolsa.regioes.liberar(); return; }
         // Seguindo, o bot também precisa continuar carregado para conseguir voltar.
         if (ocupado() || seguindo) bolsa.regioes.acompanhar((ServerLevel)corpo.level(),corpo.blockPosition());
@@ -227,6 +342,9 @@ public final class Bot {
 
     private void seguir(LivingEntity dono,Consumer<String> falar) {
         double distancia = corpo.distanceToSqr(dono); // distância ao quadrado
+        if (visual==Aparencia.PAPAGAIO && visualAnterior==null && distancia>9 && !vooAtivo) {
+            if (iniciarVooManual(dono.blockPosition())) return;
+        }
         if (distancia <= 9) {
             retorno.limpar();
             corpo.getNavigation().stop();
@@ -253,6 +371,7 @@ public final class Bot {
             if (corpo.getNavigation().isDone()) ultimoDestino = destino.immutable();
             if (bolsa.construirAoSeguir && dono.onGround()) {
                 if (!retorno.viajar(destino) && (retorno.erro()!=null || semAvanco>160)) {
+                    if (retorno.erro()==null && iniciarVooAutomatico(destino)) return;
                     pausar(retorno.erro()!=null ? retorno.erro() : "Sem caminho ou margem segura para seguir.",falar);
                     return;
                 }
@@ -342,7 +461,7 @@ public final class Bot {
         interromper();
         tarefa = null;
         bolsa.regioes.liberar();
-        corpo.setNoGravity(false);
+        if (!vooAtivo) corpo.setNoGravity(false);
         seguindo = valor;
         semAvanco = 0;
         maisPerto = Double.MAX_VALUE;
@@ -359,7 +478,15 @@ public final class Bot {
         var n = new CompoundTag();
         bolsa.salvar(n);
         n.putInt("alcance",bolsa.raio);
-        n.putString("visual", visual.name());
+        n.putString("visual", (visualAnterior!=null && !vooAtivo ? visualAnterior : visual).name());
+        n.putBoolean("vooHabilitado",vooHabilitado);
+        n.putInt("intervaloVoo",intervaloVoo);
+        if (vooAtivo && visualAnterior!=null) {
+            n.putBoolean("vooEmAndamento",true);
+            n.putBoolean("vooAutomatico",vooAutomatico);
+            n.putString("visualAnteriorVoo",visualAnterior.name());
+            if (destinoVoo!=null) n.putLong("destinoVoo",destinoVoo.asLong());
+        } else if (visualAnterior==null && visual==Aparencia.PAPAGAIO) n.putString("visual",visual.name());
         if (bau != null) { n.putLong("bau", bau.asLong()); n.putString("base", base); }
         n.putString("area", area);
         n.putBoolean("entrega", entregando);
@@ -373,9 +500,28 @@ public final class Bot {
 
     void carregar(CompoundTag n) {
         bolsa.carregar(n);
+        vooAtivo=vooAutomatico=modoObra=false;
+        visualAnterior=null;
+        destinoVoo=null;
+        corpo.setNoGravity(false);
         int alcance=n.getIntOr("alcance",Busca.PADRAO);
         if (Busca.RAIOS.contains(alcance)) bolsa.raio=alcance;
-        for (var a : Aparencia.values()) if (a.name().equals(n.getStringOr("visual", "STEVE"))) aparencia(a);
+        for (var a : Aparencia.values()) if (a.name().equals(n.getStringOr("visual", "STEVE"))) definirVisual(a);
+        vooHabilitado=n.getBooleanOr("vooHabilitado",true);
+        intervaloVoo=Math.max(0,n.getIntOr("intervaloVoo",0));
+        if (n.getBooleanOr("vooEmAndamento",false)) {
+            visualAnterior=null;
+            for (var a:Aparencia.values())
+                if (a.name().equals(n.getStringOr("visualAnteriorVoo","STEVE"))) visualAnterior=a;
+            if (visualAnterior!=null) {
+                definirVisual(Aparencia.PAPAGAIO);
+                destinoVoo=n.contains("destinoVoo") ? BlockPos.of(n.getLongOr("destinoVoo",0)) : null;
+                vooAutomatico=n.getBooleanOr("vooAutomatico",true);
+                vooAtivo=true;
+                corpo.setNoGravity(true);
+                voo.iniciar(destinoVoo);
+            }
+        } else corpo.setNoGravity(false);
         if (n.contains("bau")) { bau = BlockPos.of(n.getLongOr("bau", 0)); base = n.getStringOr("base", ""); }
         area = n.getStringOr("area", "");
         if (n.contains("linhas")) {
@@ -398,6 +544,7 @@ public final class Bot {
 
     void remover() {
         bolsa.regioes.liberar();
+        CONTROLADORES.remove(corpo);
         corpo.discard();
     }
 

@@ -18,8 +18,13 @@ public class EscadaTest {
     @GameTest(maxTicks=1300) public void usarTabuas(GameTestHelper t) { obra(t,0,true,false); }
 
     @GameTest(maxTicks=1300) public void margemMaisAlta(GameTestHelper t) { obra(t,1,true,false); }
+    @GameTest(maxTicks=1300) public void construcaoEmAltura(GameTestHelper t) { obra(t,4,false,false,true); }
 
     private void obra(GameTestHelper t,int altura,boolean vao,boolean falta) {
+        obra(t,altura,vao,falta,false);
+    }
+
+    private void obra(GameTestHelper t,int altura,boolean vao,boolean falta,boolean exigirPapagaio) {
         // Separe os minérios dos cenários vizinhos além do alcance vertical de busca.
         int y=falta ? 48 : altura<0 ? 72 : altura==0 ? 96 : altura==1 ? 120 : vao ? 144 : 168;
         t.setBlock(0,y,4,Blocks.STONE);
@@ -50,11 +55,13 @@ public class EscadaTest {
         t.assertTrue(saldo[0]==(altura==0?8:falta?1:12),"Contou carga como material");
         b.iniciar(Pedido.ler(b.bolsa,"FERRO:1"));
         boolean[] retomou={false};
+        boolean[] viuPapagaio={false};
         int[] extremos={0,0};
         float vida=mob.getHealth();
         var dono=t.spawn(EntityTypes.ARMOR_STAND,0,y+1,4);
         t.onEachTick(()->{
             b.tick(dono,s->{},s->{});
+            viuPapagaio[0]|=b.aparencia()==Aparencia.PAPAGAIO;
             String msg=b.status()+" "+mob.position()+" saldo "+Ponte.blocos(b.bolsa)+" tick "+t.getTick();
             t.assertTrue(!mob.isNoGravity() && mob.getY()>=inicio.getY()+Math.min(0,altura)-0.01 && mob.getHealth()==vida,msg);
             if (mob.onGround()) {
@@ -84,6 +91,8 @@ public class EscadaTest {
                 t.assertTrue(caixa.countItem(Items.COBBLESTONE)==3+(altura==0?0:falta?1:12)-pedras
                     && b.bolsa.getItem(1).getCount()==9 && (altura!=0 || b.bolsa.getItem(3).getCount()==8-colocados),msg);
                 t.assertTrue(altura>0 ? extremos[1]>=Math.min(2,altura) : altura==0 || extremos[0]<0,msg);
+                if (exigirPapagaio) t.assertTrue(viuPapagaio[0] && b.aparencia()==Aparencia.STEVE,
+                    "Não transformou temporariamente durante a escada de altura: "+b.aparencia());
                 System.out.println("OBRA_OK altura "+altura+" vão "+vao+" retomou "+retomou[0]+" colocou "+colocados+" piso "+extremos[0]+" a "+extremos[1]);
                 b.remover();
                 t.succeed();
