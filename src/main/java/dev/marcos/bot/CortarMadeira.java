@@ -67,7 +67,7 @@ final class CortarMadeira implements Trabalho {
         if (quebra.esperar()) return Estado.TRABALHANDO;
         if (alvo==null) {
             alvo=busca.avancar(p -> !ignorados.contains(p) && tipo.aceita(mundo.getBlockState(p))
-                && mochila.podeQuebrar(mundo,p) && alcancavel(mundo,p) && ehArvore(mundo,p.immutable(),new HashSet<>()));
+                && mochila.podeQuebrar(mundo,p) && (mochila.cavar || alcancavel(mundo,p)) && ehArvore(mundo,p.immutable(),new HashSet<>()));
             if (busca.erro()!=null) { motivo=busca.erro(); return Estado.PAUSADO; }
             if (alvo==null) return !busca.acabou() ? Estado.TRABALHANDO :
                 ignorados.isEmpty() ? Estado.SEM_ARVORE : Estado.PAUSADO;

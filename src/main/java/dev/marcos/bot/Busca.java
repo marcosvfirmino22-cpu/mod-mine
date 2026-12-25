@@ -62,6 +62,10 @@ final class Busca {
                 parou=0;
                 return true;
             }
+            if (ponte.abrir(alvo)) {
+                parou=0;
+                return true;
+            }
             return false;
         }
         if (deslocamento%10!=1) return true;
@@ -70,9 +74,8 @@ final class Busca {
         if (ponte.viajar(alvo)) return true;
         if (ponte.erro()!=null) return false;
         var bot=Bot.controlador(mob);
-        if (bot!=null) {
-            bot.iniciarVooAutomatico(alvo);
-        }
+        if (bot!=null && bot.iniciarVooAutomatico(alvo)) return true;
+        if (ponte.abrir(alvo)) parou=0;
         return true;
     }
     boolean acabou() { return acabou; }

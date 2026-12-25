@@ -49,6 +49,7 @@ public class MelhoriasTest {
         Bot.prepararCorpo(corpo);
         var bot = new Bot(corpo);
         bot.receberMachado(new ItemStack(Items.IRON_AXE));
+        bot.bolsa.cavar = false; // sem abrir caminho, o tronco alto é ignorado
         bot.bolsa.raio = 32; // busca curta: o teste não precisa varrer longe
         var tarefa = new CortarMadeira(bot.bolsa, 64, Madeira.CARVALHO);
         t.onEachTick(() -> {

@@ -30,6 +30,7 @@ final class Ponte {
     private final Mochila bolsa;
     private final ServerLevel mundo;
     private Trecho plano;
+    private Abertura abertura;
     private int feitos, espera, tempo;
     private String erro;
 
@@ -55,10 +56,15 @@ final class Ponte {
         return new Trecho(inicio,passos,margem,false);
     }
 
-    boolean ativa() { return plano!=null; }
+    boolean ativa() { return plano!=null || abertura!=null; }
     String erro() { return erro; }
-    String status() { return ativa() ? " • "+plano.nome()+" "+feitos+"/"+plano.tamanho() : ""; }
+    String status() {
+        if (abertura!=null) return abertura.status();
+        return plano!=null ? " • "+plano.nome()+" "+feitos+"/"+plano.tamanho() : "";
+    }
     void limpar() {
+        if (abertura!=null) abertura.cancelar();
+        abertura=null;
         plano=null;
         erro=null;
         feitos=espera=tempo=0;
@@ -97,6 +103,7 @@ final class Ponte {
         }
         return new Estoque(total,slot);
     }
+    static int slotMaterial(Mochila bolsa) { return estoque(bolsa,true).slot; }
     static int blocos(Mochila bolsa) { return estoque(bolsa,true).total; }
 
     private boolean pertoDeLava() {
@@ -251,13 +258,37 @@ final class Ponte {
         return melhor;
     }
 
+    /** Quando andar, construir reto e voar não bastam: cavar, fazer degraus ou pilar. */
+    boolean abrir(BlockPos alvo) {
+        if (ativa()) return true;
+        var nova=Abertura.planejar(bolsa,alvo);
+        if (nova==null) return false;
+        limpar();
+        abertura=nova;
+        return true;
+    }
+
+    private boolean continuarAbertura() {
+        var atual=abertura;
+        if (!atual.tick()) return falha(atual.erro());
+        if (atual.terminou()) limpar();
+        return true;
+    }
+
     boolean viajar(BlockPos alvo) {
         var mob=bolsa.corpo;
+        if (abertura!=null) return continuarAbertura();
         if (!ativa()) {
             if (Caminho.viajar(mob,alvo,1)) return true;
             plano=planejar(mob.blockPosition(),alvo);
             if (plano==null) return false;
-            if (estoqueParaObra()==null) return false;
+            if (estoqueParaObra()==null) {
+                // Sem blocos para a obra reta: tente uma passagem que só precise cavar.
+                var causa=erro;
+                if (abrir(alvo)) return true;
+                erro=causa;
+                return false;
+            }
             if (bolsa.bot!=null) bolsa.bot.iniciarObra();
         }
         if (++tempo>800) return falha(plano.nome()+" interrompida. Não consegui avançar com segurança.");

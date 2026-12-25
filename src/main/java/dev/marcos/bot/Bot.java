@@ -412,6 +412,7 @@ public final class Bot {
                 if (retorno.ativa() || --espera <= 0) {
                     if (!retorno.viajar(BlockPos.containing(pos))) {
                         if (iniciarVooAutomatico(BlockPos.containing(pos))) return;
+                        if (retorno.abrir(BlockPos.containing(pos))) return;
                         if (retorno.erro()!=null) { pausar(retorno.erro(),falar); return; }
                         if (viagem > 60 && corpo.onGround()) {
                             pausar("Sem caminho seguro ou visão até o destino.", falar);
@@ -478,7 +479,7 @@ public final class Bot {
             if (corpo.getNavigation().isDone()) ultimoDestino = destino.immutable();
             if (bolsa.construirAoSeguir && dono.onGround()) {
                 if (!retorno.viajar(destino) && (retorno.erro()!=null || semAvanco>160)) {
-                    if (retorno.erro()==null && iniciarVooAutomatico(destino)) return;
+                    if (retorno.erro()==null && (iniciarVooAutomatico(destino) || retorno.abrir(destino))) return;
                     pausar(retorno.erro()!=null ? retorno.erro() : "Sem caminho ou margem segura para seguir.",falar);
                     return;
                 }

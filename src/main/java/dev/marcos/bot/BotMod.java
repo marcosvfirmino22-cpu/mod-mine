@@ -64,6 +64,9 @@ public class BotMod implements ModInitializer {
                 .then(Commands.literal("obras")
                     .then(Commands.literal("sim").executes(c->acao(c,"obras sim")))
                     .then(Commands.literal("nao").executes(c->acao(c,"obras nao"))))
+                .then(Commands.literal("cavar")
+                    .then(Commands.literal("sim").executes(c->acao(c,"cavar sim")))
+                    .then(Commands.literal("nao").executes(c->acao(c,"cavar nao"))))
                 .then(Commands.literal("voo")
                     .then(Commands.literal("sim").executes(c->acao(c,"voo sim")))
                     .then(Commands.literal("nao").executes(c->acao(c,"voo nao"))))
@@ -220,6 +223,11 @@ public class BotMod implements ModInitializer {
                     if (!a[1].equals("sim") && !a[1].equals("nao")) yield "Escolha sim ou nao.";
                     bot.obrasAoSeguir(a[1].equals("sim"));
                     yield bot.bolsa.construirAoSeguir ? "Construção ao seguir ativada." : "Construção ao seguir desativada.";
+                }
+                case "cavar" -> {
+                    if (!a[1].equals("sim") && !a[1].equals("nao")) yield "Escolha sim ou nao.";
+                    bot.bolsa.cavar=a[1].equals("sim");
+                    yield bot.bolsa.cavar ? "Abrir caminho ativado." : "Abrir caminho desativado.";
                 }
                 case "voo" -> {
                     if (!a[1].equals("sim") && !a[1].equals("nao")) yield "Escolha sim ou nao.";

@@ -308,7 +308,9 @@ public final class TelaCelular extends Screen {
         boolean voo=sim("voo");
         botao(10,156,200,20,"Voo automático • "+(voo?"Sim":"Não"),voo?VERDE:CARTAO,
             ()->enviar(voo?"voo nao":"voo sim"));
-        paragrafo("Em coletas e entregas, pontes e escadas usam blocos reais da mochila.",12,180,196,2,CINZA);
+        boolean cavar=sim("cavar");
+        botao(10,179,200,20,"Abrir caminho (cavar) • "+(cavar?"Sim":"Não"),cavar?VERDE:CARTAO,
+            ()->enviar(cavar?"cavar nao":"cavar sim"));
     }
 
     private void mochila() {
