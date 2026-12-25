@@ -222,6 +222,7 @@ public class EscadaTest {
         var b=new Bot(mob);
         var dono=t.spawn(EntityTypes.ARMOR_STAND,9,55,3);
         b.vooHabilitado(false);
+        b.bolsa.cavar=false; // confere a parada sem abrir caminho
         b.obrasAoSeguir(true);
         b.bolsa.setItem(1,new ItemStack(Items.STONE,20));
         var inicio=mob.blockPosition();

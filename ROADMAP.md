@@ -20,6 +20,7 @@
 | 3.10 | 0.8.0 • Celular redesenhado, com status, apps, catálogo pesquisável e notificações | Copilot | incluído na 0.8.1 |
 | 3.11 | 0.8.1 • Integração do celular e das rotas, correções de GPS e pesquisa | ChatGPT | conferir no mundo do jogador |
 | 3.12 | 0.9.0 • Sons por aparência, papagaio e voo seguro com transformação automática | Copilot | em implementação na branch `copilot/sons-e-voo` |
+| 3.13 | 0.10.0 • Abrir caminho cavando, com degraus e pilar | Claude | branch `claude/abrir-caminho`, conferir no jogo |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |

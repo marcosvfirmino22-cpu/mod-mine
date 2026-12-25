@@ -62,6 +62,8 @@ final class Abertura {
         if (!bolsa.cavar || !mob.onGround() || !Caminho.seguro(a.mundo,mob.blockPosition())) return null;
         a.rota=a.buscar(mob.blockPosition());
         if (a.rota==null || (a.rota.size()==1 && a.revelar(a.rota.getFirst())==null)) return null;
+        // Não comece uma obra que os blocos da mochila não conseguem terminar.
+        if (a.blocosNecessarios()>Ponte.blocos(bolsa)) return null;
         return a;
     }
 
@@ -69,7 +71,25 @@ final class Abertura {
     String status() { return " • Abrindo caminho "+Math.min(passo,rota.size()-1)+"/"+(rota.size()-1); }
     void cancelar() { quebra.limpar(); }
 
-    private boolean material() { return Ponte.slotMaterial(bolsa)>=0; }
+    private boolean material() { return Ponte.blocos(bolsa)>0; }
+
+    private int blocosNecessarios() {
+        int total=0;
+        for (int i=1;i<rota.size();i++) {
+            var de=rota.get(i-1);
+            var para=rota.get(i);
+            boolean vertical=de.getX()==para.getX() && de.getZ()==para.getZ();
+            if (vertical ? para.getY()>de.getY() : !Caminho.piso(mundo,para.below())) total++;
+        }
+        return total;
+    }
+
+    /** Tábuas queimam: não as use com lava por perto. */
+    private boolean pertoDeLava(BlockPos p) {
+        for (var v:BlockPos.betweenClosed(p.offset(-2,-4,-2),p.offset(2,1,2)))
+            if (!mundo.isLoaded(v) || mundo.getFluidState(v).is(FluidTags.LAVA)) return true;
+        return false;
+    }
 
     private boolean chegou(BlockPos p) {
         int dx=Math.abs(p.getX()-alvo.getX()), dz=Math.abs(p.getZ()-alvo.getZ()), dy=alvo.getY()-p.getY();
@@ -218,7 +238,7 @@ final class Abertura {
     }
 
     private boolean colocar(BlockPos p) {
-        int slot=Ponte.slotMaterial(bolsa);
+        int slot=Ponte.slotMaterial(bolsa,!pertoDeLava(p));
         if (slot<0) return falha("Faltam blocos. Coloque pedregulho ou terra na mochila.");
         if (!mundo.getEntities(mob,new net.minecraft.world.phys.AABB(p)).isEmpty())
             return falha("Há uma entidade no espaço da construção em "+p.toShortString()+".");
