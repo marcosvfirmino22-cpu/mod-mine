@@ -63,7 +63,7 @@ final class Abertura {
         a.rota=a.buscar(mob.blockPosition());
         if (a.rota==null || (a.rota.size()==1 && a.revelar(a.rota.getFirst())==null)) return null;
         // Não comece uma obra que os blocos da mochila não conseguem terminar.
-        if (a.blocosNecessarios()>Ponte.blocos(bolsa)) return null;
+        if (!a.temBlocos()) return null;
         return a;
     }
 
@@ -73,15 +73,18 @@ final class Abertura {
 
     private boolean material() { return Ponte.blocos(bolsa)>0; }
 
-    private int blocosNecessarios() {
+    private boolean temBlocos() {
         int total=0;
+        boolean lava=false;
         for (int i=1;i<rota.size();i++) {
             var de=rota.get(i-1);
             var para=rota.get(i);
             boolean vertical=de.getX()==para.getX() && de.getZ()==para.getZ();
-            if (vertical ? para.getY()>de.getY() : !Caminho.piso(mundo,para.below())) total++;
+            if (vertical ? para.getY()<=de.getY() : Caminho.piso(mundo,para.below())) continue;
+            total++;
+            lava|=pertoDeLava(vertical ? de : para.below());
         }
-        return total;
+        return total<=Ponte.blocos(bolsa,!lava);
     }
 
     /** Tábuas queimam: não as use com lava por perto. */

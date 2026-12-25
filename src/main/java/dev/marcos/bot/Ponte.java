@@ -104,7 +104,8 @@ final class Ponte {
         return new Estoque(total,slot);
     }
     static int slotMaterial(Mochila bolsa,boolean madeira) { return estoque(bolsa,madeira).slot; }
-    static int blocos(Mochila bolsa) { return estoque(bolsa,true).total; }
+    static int blocos(Mochila bolsa) { return blocos(bolsa,true); }
+    static int blocos(Mochila bolsa,boolean madeira) { return estoque(bolsa,madeira).total; }
 
     private boolean pertoDeLava() {
         for (var passo:plano.passos) {
