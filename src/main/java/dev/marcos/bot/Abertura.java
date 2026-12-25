@@ -76,15 +76,21 @@ final class Abertura {
     private boolean temBlocos() {
         int total=0;
         boolean lava=false;
+        var barreiras=new HashSet<BlockPos>();
         for (int i=1;i<rota.size();i++) {
             var de=rota.get(i-1);
             var para=rota.get(i);
             boolean vertical=de.getX()==para.getX() && de.getZ()==para.getZ();
+            for (var v:vazios(de,para)) {
+                if (Caminho.livre(mundo,v)) continue;
+                for (var d:Direction.values())
+                    if (!mundo.getFluidState(v.relative(d)).isEmpty()) barreiras.add(v.relative(d));
+            }
             if (vertical ? para.getY()<=de.getY() : Caminho.piso(mundo,para.below())) continue;
             total++;
             lava|=pertoDeLava(vertical ? de : para.below());
         }
-        return total<=Ponte.blocos(bolsa,!lava);
+        return total+barreiras.size()<=Ponte.blocos(bolsa,!lava && barreiras.isEmpty());
     }
 
     /** Tábuas queimam: não as use com lava por perto. */
@@ -119,8 +125,9 @@ final class Abertura {
         if (b.hasBlockEntity() || b.getDestroySpeed(mundo,p)<0 || !b.getFluidState().isEmpty()) return false;
         for (var d:Direction.values()) {
             var v=p.relative(d);
-            if (!mundo.isLoaded(v) || !mundo.getFluidState(v).isEmpty() || mundo.getBlockState(v).hasBlockEntity())
-                return false;
+            if (!mundo.isLoaded(v) || mundo.getBlockState(v).hasBlockEntity()) return false;
+            if (!mundo.getFluidState(v).isEmpty()
+                    && !(Vedacao.temBlocos(bolsa) && Vedacao.tapavel(bolsa,mundo,v))) return false;
         }
         // Não solte areia ou cascalho sobre a própria cabeça.
         if (mundo.getBlockState(p.above()).getBlock() instanceof FallingBlock) return false;
@@ -229,6 +236,14 @@ final class Abertura {
     private boolean cavar(BlockPos p) {
         if (!mob.onGround()) return true;
         if (!cavavel(p)) return refazer();
+        var liquido=Vedacao.vizinho(mundo,p);
+        if (liquido!=null) {
+            quebra.limpar();
+            if (!Vedacao.tapar(bolsa,liquido)) return falha("Faltam blocos para a barreira.");
+            tempo=0;
+            espera=4;
+            return true;
+        }
         var mira=Quebra.pontoDeCorte(mundo,mob,p);
         if (mira==null) return refazer();
         tempo=0;
@@ -272,6 +287,7 @@ final class Abertura {
         if (passo>=rota.size()) {
             var falta=revelar(rota.getLast());
             if (falta!=null) return cavar(falta);
+            if (Vedacao.recolher(bolsa,quebra,null)) { tempo=0; return true; }
             fim=true;
             return true;
         }

@@ -85,17 +85,27 @@ public class AberturaTest {
         });
     }
 
-    @GameTest public void naoAbreParaLava(GameTestHelper t) {
+    private static void paredeComLava(GameTestHelper t) {
         cercado(t,Blocks.OAK_PLANKS);
         // A única parede natural segura lava do outro lado.
         encher(t,4,4,11,13,2,4,Blocks.STONE);
         encher(t,5,5,11,13,2,4,Blocks.LAVA);
+    }
+
+    @GameTest public void semBlocosNaoAbreParaLava(GameTestHelper t) {
+        paredeComLava(t);
         var b=ajudante(t,2,11,3);
+        b.bolsa.setItem(1,ItemStack.EMPTY);
         t.runAfterDelay(5,()->{
             t.assertTrue(!new Ponte(b.bolsa).abrir(t.absolutePos(new BlockPos(6,11,3))),"Planejou liberar lava");
             b.remover();
             t.succeed();
         });
+    }
+
+    @GameTest(maxTicks=1500) public void tapaLavaAntesDeCavar(GameTestHelper t) {
+        paredeComLava(t);
+        chegar(t,ajudante(t,2,11,3),new BlockPos(6,11,3));
     }
 
     @GameTest public void respeitaCavarDesligado(GameTestHelper t) {
@@ -108,6 +118,55 @@ public class AberturaTest {
             t.assertTrue(!new Ponte(b.bolsa).abrir(t.absolutePos(new BlockPos(5,11,3))),"Ignorou cavar desligado");
             b.remover();
             t.succeed();
+        });
+    }
+
+    private static void escavarComLiquido(GameTestHelper t,Block liquido) {
+        var b=ajudante(t,2,1,2);
+        var mundo=t.getLevel();
+        var p=b.corpo().blockPosition().atY(mundo.getMaxY()-1);
+        mundo.setBlockAndUpdate(p,liquido.defaultBlockState());
+        var tarefa=new Escavar(b.bolsa,Escavar.canto(p.getX()>>4,p.getZ()>>4),p.getY());
+        t.onEachTick(()->{
+            if (mundo.getBlockState(p).is(liquido)) {
+                t.assertTrue(tarefa.tick()!=Trabalho.Estado.PAUSADO,"Parou no líquido: "+tarefa.bloqueio());
+                return;
+            }
+            t.assertTrue(mundo.getBlockState(p).is(Blocks.COBBLESTONE),"Não tapou com bloco da mochila");
+            tarefa.cancelar();
+            mundo.removeBlock(p,false);
+            b.bolsa.regioes.liberar();
+            b.remover();
+            t.succeed();
+        });
+    }
+
+    @GameTest(maxTicks=800) public void escavacaoTapaAgua(GameTestHelper t) { escavarComLiquido(t,Blocks.WATER); }
+
+    @GameTest(maxTicks=800) public void escavacaoTapaLava(GameTestHelper t) { escavarComLiquido(t,Blocks.LAVA); }
+
+    @GameTest(maxTicks=600) public void recolheBarreiraQueSobrou(GameTestHelper t) {
+        encher(t,0,7,10,10,0,7,Blocks.STONE);
+        t.setBlock(4,11,3,Blocks.WATER);
+        var b=ajudante(t,2,11,3);
+        var quebra=new Quebra(b.bolsa);
+        var p=t.absolutePos(new BlockPos(4,11,3));
+        boolean[] tapou={false};
+        t.onEachTick(()->{
+            var mob=(Mob)b.corpo();
+            if (!mob.onGround()) return;
+            if (!tapou[0]) {
+                t.assertTrue(Vedacao.tapar(b.bolsa,p),"Não tapou a água");
+                tapou[0]=true;
+                return;
+            }
+            if (quebra.esperar()) return;
+            Vedacao.recolher(b.bolsa,quebra,null);
+            // A barreira só sai depois que a correnteza ao redor secar.
+            if (t.getLevel().getBlockState(p).isAir() && b.bolsa.barreiras.isEmpty()) {
+                b.remover();
+                t.succeed();
+            }
         });
     }
 

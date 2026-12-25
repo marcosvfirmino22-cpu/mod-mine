@@ -46,6 +46,8 @@ final class Mochila extends SimpleContainer {
     boolean construirAoSeguir = true;
     /** Cavar, fazer degraus e pilar para chegar ao destino. */
     boolean cavar = true;
+    /** Barreiras colocadas contra líquidos, para recolher quando sobrarem. */
+    final java.util.Set<BlockPos> barreiras = new java.util.LinkedHashSet<>();
 
     int escavado(Item tipo) {
         int limite=escavados.getOrDefault(tipo,0);

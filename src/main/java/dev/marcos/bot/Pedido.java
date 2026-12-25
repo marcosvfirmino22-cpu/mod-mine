@@ -121,7 +121,10 @@ final class Pedido implements Trabalho {
         for (var jogador:n.players()) if (!jogador.isSpectator() && jogador.blockPosition().below().equals(p)) return false;
         for (var d:Direction.values()) {
             var v=p.relative(d);
-            if (!n.isLoaded(v) || !n.getFluidState(v).isEmpty() || n.getBlockState(v).hasBlockEntity()) return false;
+            if (!n.isLoaded(v) || n.getBlockState(v).hasBlockEntity()) return false;
+            // Líquido ao lado é aceito quando dá para fazer a barreira antes de quebrar.
+            if (!n.getFluidState(v).isEmpty()
+                    && !(bolsa.cavar && Vedacao.temBlocos(bolsa) && Vedacao.tapavel(bolsa,n,v))) return false;
         }
         return n.getFluidState(p).isEmpty();
     }
@@ -148,6 +151,7 @@ final class Pedido implements Trabalho {
         if (quebra.esperar()) return Estado.TRABALHANDO;
         var m=bolsa.corpo;
         var n=(ServerLevel)m.level();
+        if (alvo==null && Vedacao.recolher(bolsa,quebra,null)) return Estado.TRABALHANDO;
         if (alvo==null) {
             quebra.limpar();
             alvo=buscar(n,r);
@@ -178,6 +182,12 @@ final class Pedido implements Trabalho {
             quebra.limpar();
             ignorados.add(alvo);
             alvo=null;
+            return Estado.TRABALHANDO;
+        }
+        var liquido=Vedacao.vizinho(n,alvo);
+        if (liquido!=null) {
+            quebra.limpar();
+            if (!Vedacao.tapar(bolsa,liquido)) return pausa("Faltam blocos para a barreira em " + liquido.toShortString() + ".");
             return Estado.TRABALHANDO;
         }
         switch (quebra.cortar(alvo,mira,false)) {
