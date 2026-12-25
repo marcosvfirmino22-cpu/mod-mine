@@ -83,6 +83,7 @@ final class Abertura {
             boolean vertical=de.getX()==para.getX() && de.getZ()==para.getZ();
             for (var v:vazios(de,para)) {
                 if (Caminho.livre(mundo,v)) continue;
+                if (!mundo.getFluidState(v).isEmpty()) barreiras.add(v);
                 for (var d:Direction.values())
                     if (!mundo.getFluidState(v.relative(d)).isEmpty()) barreiras.add(v.relative(d));
             }
@@ -120,6 +121,9 @@ final class Abertura {
     private boolean cavavel(BlockPos p) {
         if (p.equals(alvo) || !bolsa.podeQuebrar(mundo,p)) return false;
         var b=mundo.getBlockState(p);
+        // Um espaço cheio de líquido é tapado primeiro e depois cavado como obra própria.
+        boolean liquido=Vedacao.temBlocos(bolsa) && Vedacao.tapavel(bolsa,mundo,p);
+        if (liquido) return true;
         boolean folha=b.getBlock() instanceof LeavesBlock && !b.getValue(LeavesBlock.PERSISTENT);
         if (!folha && !bolsa.ponte(p) && !NATURAIS.contains(b.getBlock())) return false;
         if (b.hasBlockEntity() || b.getDestroySpeed(mundo,p)<0 || !b.getFluidState().isEmpty()) return false;
@@ -161,6 +165,7 @@ final class Abertura {
             if (Caminho.livre(mundo,v)) continue;
             if (!cavavel(v)) return -1;
             custo+=CUSTO_CAVAR;
+            if (!mundo.getFluidState(v).isEmpty()) custo+=CUSTO_COLOCAR;
         }
         if (vertical && para.getY()>de.getY()) {
             // Pilar: o bloco vai onde estão os pés, com o ajudante no ar.
@@ -236,6 +241,13 @@ final class Abertura {
     private boolean cavar(BlockPos p) {
         if (!mob.onGround()) return true;
         if (!cavavel(p)) return refazer();
+        if (Vedacao.tapavel(bolsa,mundo,p)) {
+            quebra.limpar();
+            if (!Vedacao.tapar(bolsa,p)) return falha("Faltam blocos para a barreira.");
+            tempo=0;
+            espera=4;
+            return true;
+        }
         var liquido=Vedacao.vizinho(mundo,p);
         if (liquido!=null) {
             quebra.limpar();
