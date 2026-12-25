@@ -181,8 +181,12 @@ public class AberturaTest {
         var tarefa=new CortarMadeira(b.bolsa,12,Madeira.CARVALHO);
         var mob=(Mob)b.corpo();
         float vida=mob.getHealth();
+        var rastro=new java.util.ArrayList<String>();
         t.onEachTick(()->{
             var estado=tarefa.tick();
+            if (t.getTick()%300==0) rastro.add(t.getTick()+": "+mob.blockPosition().subtract(t.absolutePos(BlockPos.ZERO)).toShortString()
+                +" t="+tarefa.juntados()+" blocos="+Ponte.blocos(b.bolsa)+" "+tarefa.descricao()+" "+tarefa.bloqueio());
+            t.assertTrue(t.getTick()<5900,"Travou: "+String.join(" | ",rastro));
             t.assertTrue(mob.getHealth()==vida,"Levou dano em "+mob.position());
             t.assertTrue(estado!=Trabalho.Estado.PAUSADO,"Pausou: "+tarefa.bloqueio()+" • "+mob.position()
                 +" • coletados "+tarefa.juntados());
