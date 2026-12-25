@@ -173,8 +173,10 @@ public class AberturaTest {
     @GameTest(maxTicks=6000) public void cortaArvoreAltaInteira(GameTestHelper t) {
         encher(t,0,7,0,0,0,7,Blocks.STONE);
         for (int y=1;y<=12;y++) t.setBlock(4,y,4,Blocks.OAK_LOG);
-        t.setBlock(4,13,4,Blocks.OAK_LEAVES);
-        t.setBlock(5,3,4,Blocks.OAK_LEAVES);
+        // Persistent=false marca árvore natural; distância 1 evita apodrecer no teste.
+        t.setBlock(4,13,4,Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE,1));
+        // Persistent=false marca árvore natural; distância 1 evita apodrecer no teste.
+        t.setBlock(5,3,4,Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE,1));
         var b=ajudante(t,2,1,4);
         b.receberMachado(new ItemStack(Items.IRON_AXE));
         b.bolsa.raio=32;
@@ -186,6 +188,7 @@ public class AberturaTest {
             var estado=tarefa.tick();
             if (t.getTick()%300==0) rastro.add(t.getTick()+": "+mob.blockPosition().subtract(t.absolutePos(BlockPos.ZERO)).toShortString()
                 +" t="+tarefa.juntados()+" blocos="+Ponte.blocos(b.bolsa)+" "+tarefa.descricao()+" "+tarefa.bloqueio());
+            t.assertTrue(estado!=Trabalho.Estado.SEM_ARVORE,"Perdeu a árvore com "+tarefa.juntados());
             t.assertTrue(t.getTick()<5900,"Travou: "+String.join(" | ",rastro));
             t.assertTrue(mob.getHealth()==vida,"Levou dano em "+mob.position());
             t.assertTrue(estado!=Trabalho.Estado.PAUSADO,"Pausou: "+tarefa.bloqueio()+" • "+mob.position()
