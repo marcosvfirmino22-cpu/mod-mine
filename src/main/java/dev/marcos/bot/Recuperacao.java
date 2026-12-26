@@ -102,7 +102,10 @@ final class Recuperacao {
                   Predicate<BlockPos> autorizado,Ponte obra) {
         var mob=bolsa.corpo;
         var de=mob.blockPosition();
-        if (colocados<12 && viagens<24 && falhas.size()<8) {
+        // A navegação pode recusar um passo apesar de existir piso entre
+        // os lados. Nesse caso construir no entorno não corrige a falha.
+        boolean ligadas=!Collections.disjoint(mapa.keySet(),volta);
+        if (!ligadas && !volta.isEmpty() && colocados<12 && viagens<24 && falhas.size()<8) {
             var plano=planejar(mapa.keySet(),volta,autorizado);
             if (plano!=null) {
                 status=" • "+switch (plano.tipo) {
@@ -133,7 +136,7 @@ final class Recuperacao {
                 status=" • Aguardando voo de recuperação";
                 return Acao.OCUPADO;
             }
-            if (bolsa.bot.recuperar(esc,rota.saida,volta)) {
+            if (bolsa.bot.recuperar(esc,rota.saida,ligadas ? Set.of(rota.saida) : volta)) {
                 voos++;
                 status=" • Voltando à rota segura";
                 return Acao.OCUPADO;

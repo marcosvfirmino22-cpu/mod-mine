@@ -90,6 +90,17 @@ public class RecuperacaoTest {
         int[] ferro={0};
         t.onEachTick(()->{
             if (t.getTick()<8) return;
+            if (caso==Caso.DESVIO && t.getTick()==8) {
+                // Simule a recusa do primeiro passo em uma rede ainda ligada.
+                var rota=new Caminho(n,canto,entrada);
+                var volta=rota.buscar(entrada,null,null).keySet();
+                var teste=new Escavar(b.bolsa,canto,y-1);
+                var acao=new Recuperacao(b.bolsa).resolver(teste,rota,java.util.Map.of(inicio,inicio),volta,
+                    p->Escavar.contem(canto,p),new Ponte(b.bolsa));
+                t.assertTrue(volta.contains(inicio) && acao==Recuperacao.Acao.FALHOU
+                    && n.getBlockState(piso).isAir() && Ponte.blocos(b.bolsa)==3,
+                    "Não gaste blocos quando as margens já estão ligadas.");
+            }
             var antes=n.getBlockState(alvo);
             boolean noAr=b.vooAtivo();
             b.tick(dono,item->{ if (item.is(Items.RAW_IRON)) ferro[0]+=item.getCount(); },s->{});
