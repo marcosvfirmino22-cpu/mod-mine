@@ -66,6 +66,8 @@ final class Ponte {
         if (abertura!=null) abertura.cancelar();
         abertura=null;
         plano=null;
+        redeObra=null;
+        alvoObra=null;
         erro=null;
         feitos=espera=tempo=0;
         if (bolsa.bot!=null) bolsa.bot.encerrarObra();
@@ -183,11 +185,11 @@ final class Ponte {
     }
 
     private Trecho escada(BlockPos inicio, Direction dir, BlockPos alvo,
-                          Map<BlockPos,BlockPos> rede, int distancia, int altura) {
+                          Map<BlockPos,BlockPos> rede, int distancia, int altura,boolean trabalho) {
         var fim=inicio.relative(dir,distancia).above(altura);
         if (fim.distSqr(alvo)>=inicio.distSqr(alvo) || rede.containsKey(fim)
                 || fim.below().equals(alvo) || fim.equals(Caminho.evitar(bolsa.corpo))
-                || !Caminho.seguro(mundo,fim) || mundo.getBlockState(fim.below()).is(net.minecraft.tags.BlockTags.LEAVES)
+                || (!trabalho && !Caminho.seguro(mundo,fim)) || mundo.getBlockState(fim.below()).is(net.minecraft.tags.BlockTags.LEAVES)
                 || mundo.getBlockState(fim.below()).hasBlockEntity()) return null;
         var passos=new ArrayList<Passo>();
         var apoio=inicio;
@@ -225,7 +227,89 @@ final class Ponte {
             } else if (i==1 || mundo.getBlockState(piso).hasBlockEntity()) return null;
             apoio=pes;
         }
-        return passos.isEmpty() ? null : new Trecho(inicio,passos,fim,true);
+        return passos.isEmpty() ? null : new Trecho(inicio,passos,fim,altura!=0);
+    }
+
+    private Caminho redeObra;
+    private BlockPos alvoObra;
+    private boolean visao(BlockPos pes,BlockPos alvo) {
+        if (pes.distSqr(alvo)>58 || pes.below().equals(alvo)) return false;
+        var olho=Vec3.atBottomCenterOf(pes).add(0,bolsa.corpo.getEyeHeight(),0);
+        return Quebra.pontoDeCorte(mundo,bolsa.corpo,alvo,olho)!=null;
+    }
+
+    /** Uma passarela de trabalho pode terminar no ar, sem uma segunda margem.
+     * A última casa é escolhida pelo raio até o bloco, e não pela distância ao centro. */
+    boolean paraQuebrar(BlockPos alvo,Caminho rota,java.util.function.Predicate<BlockPos> permitido) {
+        var mob=bolsa.corpo;
+        var de=mob.blockPosition();
+        if (ativa() || bolsa.pilar.ativo() || !mob.onGround() || mob.isNoGravity()
+                || !mundo.isLoaded(alvo) || de.distSqr(alvo)>30*30 || !Caminho.seguro(mundo,de)) return false;
+        var mapa=rota.buscar(de,null,alvo);
+        if (rota.saida!=null && !mapa.containsKey(rota.saida)) return false;
+        for (var p:mapa.keySet()) {
+            if (p.equals(Caminho.evitar(mob)) || !visao(p,alvo)) continue;
+            if (!p.equals(de)) return Caminho.andar(mob,mapa,p);
+            if (mob.position().distanceToSqr(Vec3.atBottomCenterOf(p))>0.005) {
+                mob.getMoveControl().setWantedPosition(p.getX()+0.5,p.getY(),p.getZ()+0.5,Bot.PASSO);
+                return true;
+            }
+        }
+        int custo=Integer.MAX_VALUE, altura=0, faltam=Integer.MAX_VALUE;
+        int estoque=blocos(bolsa), secos=blocos(bolsa,false);
+        BlockPos coluna=null;
+        Trecho melhor=null;
+        for (var p:mapa.keySet()) {
+            int andar=p.distManhattan(de);
+            if (andar>20 || andar>=custo || p.equals(Caminho.evitar(mob))
+                    || mundo.getBlockState(p.below()).hasBlockEntity()
+                    || mundo.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.LEAVES)) continue;
+            int dy=alvo.getY()-p.getY();
+            // Coluna desmontável só em local seco, sem soltar uma corrente na descida.
+            if (dy>5 && Math.abs(p.getX()-alvo.getX())<=4 && Math.abs(p.getZ()-alvo.getZ())<=4
+                    && Vedacao.vizinhos(mundo,alvo).isEmpty()) {
+                for (int h=1;h<=Math.min(12,dy-2);h++) {
+                    var bloco=p.above(h-1);
+                    if (!permitido.test(bloco) || !Pilar.livre(bolsa,bloco)) break;
+                    if (!visao(p.above(h),alvo)) continue;
+                    int c=andar+5*h+2;
+                    if (secos<h) faltam=Math.min(faltam,h-secos);
+                    else if (c<custo) { custo=c; coluna=p; altura=h; melhor=null; }
+                    break;
+                }
+            }
+            for (var d:Direction.Plane.HORIZONTAL) {
+                int avance=(alvo.getX()-p.getX())*d.getStepX()+(alvo.getZ()-p.getZ())*d.getStepZ();
+                int lateral=Math.abs((alvo.getX()-p.getX())*d.getStepZ()-(alvo.getZ()-p.getZ())*d.getStepX());
+                if (avance<=0 || lateral>5 || dy < -3) continue;
+                for (int dist=Math.max(1,avance-5);dist<=Math.min(MAXIMO,avance);dist++) {
+                    var fim=p.relative(d,dist);
+                    for (int h=Math.max(0,dy-6);h<=Math.min(Math.min(8,dist),Math.max(0,dy));h++) {
+                        var pes=fim.above(h);
+                        if (mapa.containsKey(pes) || !permitido.test(pes.below()) || !livre(pes.below())
+                                || !visao(pes,alvo)) continue;
+                        var trecho=escada(p,d,alvo,mapa,dist,h,true);
+                        if (trecho==null || trecho.passos.stream().anyMatch(s->!permitido.test(s.pos))) continue;
+                        int c=andar+dist+3*trecho.tamanho();
+                        if (trecho.tamanho()>estoque) faltam=Math.min(faltam,trecho.tamanho()-estoque);
+                        else if (c<custo) { melhor=trecho; coluna=null; custo=c; }
+                    }
+                }
+            }
+        }
+        if (coluna!=null) {
+            if (!coluna.equals(de)) return Caminho.andar(mob,mapa,coluna);
+            bolsa.pilar.iniciar(coluna,alvo,altura);
+            return true;
+        }
+        if (melhor==null) {
+            if (faltam!=Integer.MAX_VALUE) erro="Faltam "+faltam+" bloco(s) para alcançar o alvo. Reponha pedra ou terra.";
+            return false;
+        }
+        plano=melhor;
+        redeObra=rota;
+        alvoObra=alvo.immutable();
+        return estoqueParaObra()!=null;
     }
 
     private Trecho planejar(BlockPos de, BlockPos alvo) {
@@ -250,7 +334,7 @@ final class Ponte {
                     for (int h=sinal>0 ? 1 : 2;h<=Math.min(6,dist);h++) {
                         var destino=p.relative(d,dist).above(h*sinal);
                         if (destino.distSqr(alvo)>=de.distSqr(alvo) || !Caminho.seguro(mundo,destino)) continue;
-                        var e=escada(p,d,alvo,rede,dist,h*sinal);
+                        var e=escada(p,d,alvo,rede,dist,h*sinal,false);
                         if (e==null) continue;
                         double c=e.tamanho()*2 + Math.sqrt(e.margem.distSqr(alvo)) + de.distManhattan(e.inicio);
                         if (c<custo) { melhor=e; custo=c; }
@@ -295,16 +379,39 @@ final class Ponte {
             if (bolsa.bot!=null) bolsa.bot.iniciarObra();
         }
         if (++tempo>800) return falha(plano.nome()+" interrompida. Não consegui avançar com segurança.");
-        if (bolsa.bot!=null) bolsa.bot.retomarObra();
-        if (!Caminho.seguro(mundo,plano.margem)) return falha("A outra margem da "+plano.nome()+" mudou.");
+        boolean trabalho=redeObra!=null;
+        if (trabalho && (!alvoObra.equals(alvo) || !mundo.isLoaded(alvo) || mundo.getBlockState(alvo).isAir())) {
+            limpar();
+            return true;
+        }
+        if (!trabalho && bolsa.bot!=null) bolsa.bot.retomarObra();
+        if (!trabalho && !Caminho.seguro(mundo,plano.margem)) return falha("A outra margem da "+plano.nome()+" mudou.");
         for (int i=0;i<feitos;i++) {
             var anterior=plano.passos.get(i);
             if (!Caminho.piso(mundo,anterior.pos) || !Caminho.seguro(mundo,anterior.apoio))
                 return falha(plano.nome()+" sem apoio para a volta.");
         }
-        if (feitos==plano.tamanho()) { limpar(); return true; }
+        if (feitos==plano.tamanho()) {
+            if (trabalho) {
+                if (!mob.onGround() || !mob.getNavigation().isDone()) return true;
+                var mapa=redeObra.buscar(mob.blockPosition(),null,alvo);
+                if (!mapa.containsKey(plano.margem) || (redeObra.saida!=null && !mapa.containsKey(redeObra.saida)))
+                    return falha("A passagem de volta foi bloqueada.");
+                if (!mob.blockPosition().equals(plano.margem)) {
+                    if (!Caminho.andar(mob,mapa,plano.margem)) return falha("Sem acesso à ponta da obra.");
+                    return true;
+                }
+                if (Quebra.pontoDeCorte(mundo,mob,alvo)==null) {
+                    var fim=plano.margem;
+                    if (!visao(fim,alvo)) return falha("A obra perdeu a visão do alvo.");
+                    mob.getMoveControl().setWantedPosition(fim.getX()+0.5,fim.getY(),fim.getZ()+0.5,Bot.PASSO);
+                    return true;
+                }
+            }
+            limpar(); return true;
+        }
         if (espera>0) { espera--; return true; }
-        boolean aerea=bolsa.bot!=null && bolsa.bot.obraAerea();
+        boolean aerea=!trabalho && bolsa.bot!=null && bolsa.bot.obraAerea();
         if (!aerea && (!mob.onGround() || !mob.getNavigation().isDone())) return true;
         var passo=plano.passos.get(feitos);
         var apoio=passo.apoio;
@@ -313,7 +420,7 @@ final class Ponte {
         if (estoque==null) return false;
         int slot=estoque.slot;
         if (!aerea && !mob.blockPosition().equals(apoio)) {
-            if (!Caminho.andarAte(mob,apoio,0)) return falha("Sem acesso ao próximo apoio.");
+            if (!(trabalho ? Caminho.andar(mob,redeObra.buscar(mob.blockPosition(),null,alvo),apoio) : Caminho.andarAte(mob,apoio,0))) return falha("Sem acesso ao próximo apoio.");
             return true;
         }
         for (int i=feitos;i<plano.tamanho();i++)

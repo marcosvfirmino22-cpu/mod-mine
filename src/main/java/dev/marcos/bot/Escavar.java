@@ -26,6 +26,7 @@ final class Escavar implements Trabalho {
     private int navegando, semApoio, esperaChunk;
     private int melhorAltura = Integer.MIN_VALUE;
     private final Vedacao vedacao;
+    private final Ponte obra;
 
     static BlockPos canto(int cx, int cz) { return new BlockPos(cx * 16, 0, cz * 16); }
 
@@ -47,10 +48,11 @@ final class Escavar implements Trabalho {
         mundo = (ServerLevel) corpo.level();
         quebra = new Quebra(bolsa);
         vedacao = new Vedacao(bolsa);
+        obra = new Ponte(bolsa);
         y = mundo.getMaxY();
     }
 
-    public String descricao() { return limites(canto) + " • Y " + y + " até " + fundo + " • " + quebrados + " blocos" + vedacao.status(); }
+    public String descricao() { return limites(canto) + " • Y " + y + " até " + fundo + " • " + quebrados + " blocos" + vedacao.status()+obra.status()+bolsa.pilar.status(); }
     public String bloqueio() { return motivo; }
     public void salvar(CompoundTag n) {
         n.putLong("chunk", canto.asLong());
@@ -77,6 +79,8 @@ final class Escavar implements Trabalho {
     }
 
     public void cancelar() {
+        obra.limpar();
+        bolsa.pilar.interromper();
         vedacao.limpar();
         quebra.limpar();
         corpo.getNavigation().stop();
@@ -219,6 +223,15 @@ final class Escavar implements Trabalho {
             return Estado.TRABALHANDO;
         }
         esperaChunk=0;
+        if (bolsa.pilar.ativo()) {
+            var estado=bolsa.pilar.tick(alvo);
+            if (estado==Estado.PAUSADO) return pausa(bolsa.pilar.erro());
+            if (estado!=null) return estado;
+        }
+        if (obra.ativa()) {
+            if (!obra.viajar(alvo)) return pausa(obra.erro());
+            return Estado.TRABALHANDO;
+        }
         var de = corpo.blockPosition();
         if (passos > (entrou?800:3600)) return pausa("Caminho bloqueado. Confira os degraus e a entrada.");
         if (quebra.esperar()) return Estado.TRABALHANDO;
@@ -303,6 +316,19 @@ final class Escavar implements Trabalho {
                 decisao = escolher(baixos);
                 if (decisao != null) return decisao;
             }
+            // Só construa quando nem um apoio existente nem o corte por baixo resolverem.
+            // Evite ocupar a escada permanente, a borda externa e o fundo protegido.
+            for (var p:opcoes.subList(0,Math.min(8,opcoes.size()))) {
+                if (!bolsa.podeQuebrar(mundo,p) || !rota.voltarPossivel(de,p)) continue;
+                if (obra.paraQuebrar(p,rota,v->contem(canto,v) && v.getY()>=fundo && !degrau(v)
+                        && !contencao(v) && !v.equals(p))) {
+                    if (obra.ativa() || bolsa.pilar.ativo()) alvo=p;
+                    else navegando=45;
+                    passos++;
+                    return Estado.TRABALHANDO;
+                }
+                if (obra.erro()!=null) return pausa(obra.erro());
+            }
             return pausa("Sem alcance ou caminho seguro até " + opcoes.getFirst().toShortString() + ". Prepare uma rampa.");
         }
         if (!corpo.onGround()) { quebra.limpar(); passos++; return Estado.TRABALHANDO; }
@@ -319,7 +345,7 @@ final class Escavar implements Trabalho {
             passos++;
             return Estado.TRABALHANDO;
         }
-        if (!rota.voltarPossivel(de,alvo)) {
+        if (!rota.voltarPossivel(bolsa.pilar.ativo()?bolsa.pilar.base():de,alvo)) {
             cancelar();
             alvo=null;
             passos++;
@@ -344,8 +370,8 @@ final class Escavar implements Trabalho {
         var mira = Quebra.pontoDeCorte(mundo, corpo, alvo);
         if (mira == null) { cancelar(); alvo=null; passos++; return Estado.TRABALHANDO; }
         switch (quebra.cortar(alvo, mira, true)) {
-            case QUEBROU -> { bolsa.barreiras.remove(alvo); quebrados++; alvo = null; passos = 0; }
-            case LOTADO -> { return voltar(Estado.LOTADO); }
+            case QUEBROU -> { bolsa.desmarcarPonte(alvo); bolsa.barreiras.remove(alvo); quebrados++; alvo = null; passos = 0; }
+            case LOTADO -> { return bolsa.pilar.ativo()?pausa("Libere espaço na mochila para descer do pilar."):voltar(Estado.LOTADO); }
             case BLOQUEADO -> { return pausa("Proteção em " + alvo.toShortString() + "."); }
             case FERRAMENTA -> { return pausa("Preciso de uma ferramenta adequada para " + atual.getBlock().getName().getString()
                 + " em " + alvo.toShortString() + ". Confira a mochila e os materiais."); }

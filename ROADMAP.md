@@ -23,6 +23,7 @@
 | 3.13 | 0.10.0 • Abrir caminho cavando, com degraus e pilar | Claude | branch `claude/abrir-caminho`, conferir no jogo |
 | 3.14 | 0.11.0 • Barreira contra água e lava | Claude | branch `claude/abrir-caminho`, conferir no jogo |
 | 3.15 | 0.11.1 • Conter e substituir líquidos ao alcance, com aproximação a pé | ChatGPT | implementado na branch chatgpt/contencao-liquidos |
+| 3.16 | 0.12.0 • Pontes, escadas e pilares para chegar ao ponto de quebra | ChatGPT | em desenvolvimento |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |
