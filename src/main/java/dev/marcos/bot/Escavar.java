@@ -345,7 +345,9 @@ final class Escavar implements Trabalho {
             passos++;
             return Estado.TRABALHANDO;
         }
-        if (!rota.voltarPossivel(bolsa.pilar.ativo()?bolsa.pilar.base():de,alvo)) {
+        if (bolsa.pilar.ativo() && !rota.voltarDoPilar(bolsa.pilar,alvo))
+            return pausa("A saída do pilar foi bloqueada. Restaure o caminho até a borda.");
+        if (!bolsa.pilar.ativo() && !rota.voltarPossivel(de,alvo)) {
             cancelar();
             alvo=null;
             passos++;

@@ -33,6 +33,19 @@ final class Pilar {
     }
     boolean ativo() { return base!=null; }
     BlockPos base() { return base; }
+    boolean ocupa(BlockPos p) {
+        return ativo() && p.getX()==base.getX() && p.getZ()==base.getZ()
+            && p.getY()>=base.getY() && p.getY()<base.getY()+postos.size();
+    }
+    boolean integro() {
+        var n=(ServerLevel)mob.level();
+        if (!ativo() || !Caminho.piso(n,base.below()) || !Caminho.seguro(n,base.above(postos.size()))) return false;
+        for (int i=0;i<postos.size();i++) {
+            var p=base.above(i);
+            if (!n.getBlockState(p).is(postos.get(i)) || !laterais(n,p) || !bolsa.podeQuebrar(n,p)) return false;
+        }
+        return true;
+    }
     String erro() { return erro; }
     String status() {
         return ativo() ? (descendo ? " • Desmontando pilar " : " • Pilar ")+postos.size()+"/"+altura : "";
@@ -114,6 +127,8 @@ final class Pilar {
                     default -> {}
                 }
             } else if (postos.size()==altura) {
+                if (!integro()) return falha("Pilar alterado. Verifique se a descida está livre.");
+                if (!Vedacao.vizinhos(n,alvo).isEmpty()) return falha("Surgiu líquido junto ao alvo do pilar.");
                 if (Quebra.pontoDeCorte(n,mob,alvo)==null) return falha("Perdi a visão do alvo no pilar.");
                 espera=0;
                 return null;

@@ -151,8 +151,18 @@ final class Caminho {
     }
 
     private Map<BlockPos,BlockPos> buscar(BlockPos inicio, BlockPos ate, BlockPos retirar,int tolerancia) {
+        return buscar(inicio,ate,retirar,tolerancia,null);
+    }
+
+    // Para simular a volta após desmontar o pilar, libere apenas os blocos
+    // confirmados da coluna e nunca conte o próprio pilar como apoio de saída.
+    boolean voltarDoPilar(Pilar pilar,BlockPos retirar) {
+        return pilar.integro() && buscar(pilar.base(),saida,retirar,0,pilar).containsKey(saida);
+    }
+
+    private Map<BlockPos,BlockPos> buscar(BlockPos inicio,BlockPos ate,BlockPos retirar,int tolerancia,Pilar pilar) {
         Map<BlockPos,BlockPos> anterior = new LinkedHashMap<>();
-        if (!seguro(nivel, inicio) || inicio.below().equals(retirar)) return anterior;
+        if (inicio.below().equals(retirar) || (pilar==null && !seguro(nivel,inicio))) return anterior;
         anterior.put(inicio, inicio);
         var fila = new ArrayDeque<BlockPos>();
         fila.add(inicio);
@@ -168,7 +178,11 @@ final class Caminho {
                 var b = !livre(nivel, lateral) ? lateral.above()
                     : piso(nivel, lateral.below()) ? lateral : lateral.below();
                 if (anterior.containsKey(b) || b.below().equals(retirar) || !seguro(nivel, b)) continue;
-                if (a.getY() != b.getY() && !livre(nivel, (a.getY() < b.getY() ? a : b).above(2))) continue;
+                if (pilar!=null && pilar.ocupa(b.below())) continue;
+                if (a.getY()!=b.getY()) {
+                    var teto=(a.getY()<b.getY()?a:b).above(2);
+                    if (!livre(nivel,teto) && (pilar==null || !pilar.ocupa(teto))) continue;
+                }
                 anterior.put(b, a);
                 fila.add(b);
             }

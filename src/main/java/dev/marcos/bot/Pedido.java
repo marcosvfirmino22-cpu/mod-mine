@@ -99,7 +99,7 @@ final class Pedido implements Trabalho {
     private Linha atual() { return linhas.stream().filter(l->l.falta()>0).findFirst().orElse(null); }
     public String descricao() {
         var l=atual();
-        return l==null ? "Lista coletada" : "Pedido " + (linhas.indexOf(l)+1) + "/" + linhas.size()
+        return l==null ? "Lista coletada"+bolsa.pilar.status() : "Pedido " + (linhas.indexOf(l)+1) + "/" + linhas.size()
             + " • " + l.recurso.nome + " " + l.coletado + "/" + l.quantidade + (corte==null?busca.progresso()+vedacao.status():corte.progresso());
     }
     public String bloqueio() { return motivo; }
