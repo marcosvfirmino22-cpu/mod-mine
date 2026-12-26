@@ -50,6 +50,7 @@ public final class Bot {
     private Aparencia visualAnterior;
     private boolean vooHabilitado=true, vooAtivo, vooAutomatico, modoObra;
     private BlockPos destinoVoo;
+    private boolean resgatando;
     private int intervaloVoo, esperaResgate, esperaRota;
     private boolean rotaVooValida;
     private BlockPos blocoObraVoo;
@@ -123,6 +124,27 @@ public final class Bot {
 
     private boolean iniciarVoo(BlockPos alvo, boolean automatico) {
         if (vooAtivo || !voo.iniciar(alvo)) return false;
+        resgatando=false;
+        return decolar(alvo,automatico);
+    }
+
+    boolean podeRecuperar(Escavar esc) {
+        return tarefa==esc && !entregando && !pausado && !menu && !vooAtivo && !modoObra
+            && vooHabilitado && corpo.onGround() && !corpo.isInWater() && !corpo.isInLava()
+            && !corpo.isOnFire() && !corpo.isNoGravity();
+    }
+
+    boolean aguardandoVoo() { return intervaloVoo>0; }
+
+    boolean recuperar(Escavar esc,BlockPos saida,java.util.Set<BlockPos> pousos) {
+        if (!podeRecuperar(esc) || aguardandoVoo() || pousos.isEmpty() || !voo.recuperar(esc,saida,pousos)) return false;
+        resgatando=true;
+        // Um obstáculo novo ou um recarregamento força um pouso de segurança.
+        // Nunca retome uma rota de resgate sem consultar o terreno novamente.
+        return decolar(null,visual!=Aparencia.PAPAGAIO);
+    }
+
+    private boolean decolar(BlockPos alvo,boolean automatico) {
         if (visual!=Aparencia.PAPAGAIO) {
             visualAnterior=visual;
             definirVisual(Aparencia.PAPAGAIO);
@@ -233,6 +255,7 @@ public final class Bot {
         if (resultado!=Voo.Resultado.VOANDO) {
             if (resultado==Voo.Resultado.POUSOU && voo.destinoSeguro()) {
                 vooAtivo=false;
+                resgatando=false;
                 destinoVoo=null;
                 corpo.setNoGravity(false);
                 corpo.setDeltaMovement(Vec3.ZERO);
@@ -377,7 +400,7 @@ public final class Bot {
                 if (seguindo || ocupado()) bolsa.regioes.acompanhar((ServerLevel)corpo.level(),corpo.blockPosition());
                 boolean temMargem=Caminho.sairDaAguaOuLava(corpo);
                 // Sem margem por perto, ou demorando demais: volta para o lado do dono em terra.
-                if ((!temMargem || noLiquido>100) && (seguindo || ocupado())
+                if (!(tarefa instanceof Escavar) && (!temMargem || noLiquido>100) && (seguindo || ocupado())
                         && dono.onGround() && !dono.isInWater()) aparecerPerto(dono);
                 return;
             }
@@ -574,7 +597,7 @@ public final class Bot {
     }
 
     String status() {
-        return (pausado ? "Pausa • " + motivo + " " : "") + (entregando ? "Entregando. "+retorno.status() : "")
+        return (vooAtivo && resgatando ? "Voo de recuperação • " : "") + (pausado ? "Pausa • " + motivo + " " : "") + (entregando ? "Entregando. "+retorno.status() : "")
             + (tarefa != null ? tarefa.descricao() : entregando ? "" : seguindo ? "Seguindo"+retorno.status() : "Aguardando")
             + " • Mochila " + bolsa.ocupados() + "/36 • " + (bau == null ? "Entrega ao dono" : "Baú " + bau.toShortString());
     }
@@ -632,6 +655,7 @@ public final class Bot {
 
     void carregar(CompoundTag n) {
         bolsa.carregar(n);
+        resgatando=false;
         vooAtivo=vooAutomatico=modoObra=false;
         visualAnterior=null;
         destinoVoo=null;
