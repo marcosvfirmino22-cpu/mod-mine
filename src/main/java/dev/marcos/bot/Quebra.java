@@ -75,6 +75,19 @@ final class Quebra {
         return null;
     }
 
+    /** Uma quina pode continuar à vista quando o centro do bloco fica oculto. */
+    static Vec3 miraDeEscavacao(ServerLevel n,Mob mob,BlockPos p,Vec3 olho) {
+        if (olho.distanceToSqr(Vec3.atCenterOf(p))>31) return null;
+        var normal=pontoDeCorte(n,mob,p,olho);
+        if (normal!=null) return normal;
+        for (double x:new double[]{0.065,0.935}) for (double y:new double[]{0.065,0.935})
+            for (double z:new double[]{0.065,0.935}) {
+                var hit=atingir(n,mob,p,olho,new Vec3(p.getX()+x,p.getY()+y,p.getZ()+z));
+                if (hit!=null) return hit;
+            }
+        return null;
+    }
+
     static Vec3 atingir(ServerLevel mundo, Mob corpo, BlockPos pos, Vec3 olho, Vec3 ponto) {
         var hit = mundo.clip(new ClipContext(olho, ponto, ClipContext.Block.OUTLINE,
             ClipContext.Fluid.NONE, corpo));

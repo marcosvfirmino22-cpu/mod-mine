@@ -230,6 +230,26 @@ final class Ponte {
         return passos.isEmpty() ? null : new Trecho(inicio,passos,fim,altura!=0);
     }
 
+    boolean reporDegrau(BlockPos pes,BlockPos p) {
+        var mob=bolsa.corpo;
+        var base=p.getY()==pes.getY()?p.below():pes.below();
+        int slot=slotMaterial(bolsa,false);
+        if (slot<0 || !mob.onGround() || mob.isNoGravity() || !mob.blockPosition().equals(pes)
+                || !Caminho.seguro(mundo,pes) || !Caminho.apoia(mob,pes.below()) || !livre(p)
+                || !Caminho.piso(mundo,base) || base.distManhattan(p)!=1 || !bolsa.podeQuebrar(mundo,base)
+                || mob.getBoundingBox().intersects(new AABB(p)) || !mundo.getEntities(mob,new AABB(p)).isEmpty()) return false;
+        var mira=mirar(base,mob.getEyePosition());
+        if (mira==null) return false;
+        var bloco=((BlockItem)bolsa.getItem(slot).getItem()).getBlock();
+        mob.getNavigation().stop();
+        mob.getLookControl().setLookAt(mira.x,mira.y,mira.z);
+        if (!mundo.setBlockAndUpdate(p,bloco.defaultBlockState())) return false;
+        bolsa.consumirBloco(slot);
+        bolsa.marcarPonte(p);
+        mob.swing(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,true);
+        return true;
+    }
+
     private Caminho redeObra;
     private BlockPos alvoObra;
     private boolean visao(BlockPos pes,BlockPos alvo) {
@@ -247,7 +267,9 @@ final class Ponte {
                 || !mundo.isLoaded(alvo) || de.distSqr(alvo)>30*30 || !Caminho.seguro(mundo,de)) return false;
         var mapa=rota.buscar(de,null,alvo);
         if (rota.saida!=null && !mapa.containsKey(rota.saida)) return false;
-        for (var p:mapa.keySet()) {
+        // Escavar já testou todos os apoios. Repetir o mesmo destino poderia
+        // impedir indefinidamente a tentativa de construir uma nova passagem.
+        if (rota.saida==null) for (var p:mapa.keySet()) {
             if (p.equals(Caminho.evitar(mob)) || !visao(p,alvo)) continue;
             if (!p.equals(de)) return Caminho.andar(mob,mapa,p);
             if (mob.position().distanceToSqr(Vec3.atBottomCenterOf(p))>0.005) {
@@ -290,6 +312,13 @@ final class Ponte {
                                 || !visao(pes,alvo)) continue;
                         var trecho=escada(p,d,alvo,mapa,dist,h,true);
                         if (trecho==null || trecho.passos.stream().anyMatch(s->!permitido.test(s.pos))) continue;
+                        // Um tabuleiro acima do minério pode esconder a face que
+                        // era visível antes de construir. Considere o piso futuro.
+                        if (rota.saida!=null && alvo.getY()<pes.getY()) {
+                            var olho=Vec3.atBottomCenterOf(pes).add(0,mob.getEyeHeight(),0);
+                            var hit=Quebra.pontoDeCorte(mundo,mob,alvo,olho);
+                            if (hit==null || trecho.passos.stream().anyMatch(s->new AABB(s.pos).clip(olho,hit).isPresent())) continue;
+                        }
                         int c=andar+dist+3*trecho.tamanho();
                         if (trecho.tamanho()>estoque) faltam=Math.min(faltam,trecho.tamanho()-estoque);
                         else if (c<custo) { melhor=trecho; coluna=null; custo=c; }
