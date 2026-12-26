@@ -106,4 +106,54 @@ public class ContencaoTest {
             }
         });
     }
+
+    @GameTest(maxTicks=800) public void correnteNaDivisa(GameTestHelper t) {
+        var b=criar(t);
+        var n=t.getLevel();
+        var mob=b.corpo();
+        int cx=mob.getBlockX()>>4;
+        var canto=Escavar.canto(cx+Math.floorMod(2-cx,3),mob.getBlockZ()>>4);
+        int y=n.getMaxY()-45;
+        var borda=canto.offset(0,y,8);
+        var fonte=borda.west();
+        var entrada=borda.offset(-1,0,-4);
+        var minerio=borda.offset(3,0,-4);
+        b.bolsa.regioes.acompanhar(n,entrada);
+        for(int x=-2;x<=5;x++) for(int z=-5;z<=2;z++)
+            n.setBlockAndUpdate(borda.offset(x,-1,z),Blocks.BEDROCK.defaultBlockState());
+        for(int x=-1;x<=2;x++) for(int z:new int[]{-1,1})
+            n.setBlockAndUpdate(borda.offset(x,0,z),Blocks.BEDROCK.defaultBlockState());
+        for(int x:new int[]{-2,3}) n.setBlockAndUpdate(borda.offset(x,0,0),Blocks.BEDROCK.defaultBlockState());
+        n.setBlockAndUpdate(minerio,Blocks.IRON_ORE.defaultBlockState());
+        n.setBlockAndUpdate(fonte,Blocks.WATER.defaultBlockState());
+        mob.snapTo(entrada.getX()+0.5,y,entrada.getZ()+0.5,0,0);
+        var tarefa=new Escavar(b.bolsa,canto,y);
+        boolean[] iniciou={false};
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            b.bolsa.regioes.acompanhar(n,mob.blockPosition());
+            if (!iniciou[0] && n.getFluidState(borda.east(2)).isEmpty()) {
+                t.assertTrue(t.getTick()<180,"A corrente de teste não chegou à chunk.");
+                return;
+            }
+            iniciou[0]=true;
+            var estado=tarefa.tick();
+            String msg=tarefa.descricao()+" "+tarefa.bloqueio()+" "+mob.position()+" "+n.getBlockState(borda);
+            t.assertTrue(t.getTick()<780 && estado!=Trabalho.Estado.PAUSADO && n.getFluidState(fonte).isSource()
+                && !mob.isInWater() && mob.getHealth()==vida,msg);
+            if (estado==Trabalho.Estado.TERMINOU) {
+                t.assertTrue(n.getBlockState(borda).is(Blocks.COBBLESTONE) && n.getBlockState(borda.east()).isAir()
+                    && n.getBlockState(borda.east(2)).isAir() && n.getBlockState(minerio).isAir()
+                    && b.bolsa.countItem(Items.RAW_IRON)==1 && mob.blockPosition().equals(entrada),msg);
+                n.removeBlock(fonte,false);
+                for(int x=-2;x<=5;x++) for(int z=-5;z<=2;z++) {
+                    n.removeBlock(borda.offset(x,0,z),false);
+                    n.removeBlock(borda.offset(x,-1,z),false);
+                }
+                System.out.println("CONTENCAO_OK corrente externa "+msg);
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
 }

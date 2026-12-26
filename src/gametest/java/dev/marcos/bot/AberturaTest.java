@@ -152,7 +152,10 @@ public class AberturaTest {
         var b=ajudante(t,2,1,2);
         var mundo=t.getLevel();
         var mob=b.corpo();
-        var canto=Escavar.canto(mob.getBlockX()>>4,mob.getBlockZ()>>4);
+        // Reserve uma chunk diferente para cada cenário mesmo com testes simultâneos.
+        int cx=mob.getBlockX()>>4;
+        cx+=Math.floorMod((liquido==Blocks.WATER?0:1)-cx,3);
+        var canto=Escavar.canto(cx,mob.getBlockZ()>>4);
         int y=mundo.getMaxY()-(liquido==Blocks.WATER ? 16 : 12);
         var inicio=canto.offset(-1,y,liquido==Blocks.WATER?4:11);
         var p=inicio.east(9);
@@ -173,7 +176,6 @@ public class AberturaTest {
             var estado=tarefa.tick();
             String msg=tarefa.descricao()+" • "+tarefa.bloqueio()+" "+mob.position()+" relativo "+mob.blockPosition().subtract(inicio)
                 +" chão="+mob.onGround()+" removido="+mob.isRemoved()+" idade="+mob.tickCount+" "+liquido+" "+mundo.getBlockState(p)+" "+mundo.getBlockState(minerio)+" tick "+t.getTick();
-            if (t.getTick()%100==0) System.out.println("DIQUE "+msg);
             t.assertTrue(t.getTick()<780,msg);
             t.assertTrue(estado!=Trabalho.Estado.PAUSADO && mob.getHealth()==vida && !mob.isNoGravity(),msg);
             if (!tapou[0] && mundo.getBlockState(p).is(Blocks.COBBLESTONE)) {

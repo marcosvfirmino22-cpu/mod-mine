@@ -22,11 +22,15 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 
 ## Abrir caminho (0.10.0)
 
-Quando andar, construir reto e voar não bastam, o ajudante cava passagem, faz degraus e pontes ou sobe em pilar até alcançar o alvo, e depois continua o trabalho. Deixe na mochila uma picareta e blocos (pedregulho ou terra). Ele só quebra terreno natural (pedra, terra, areia, minérios, folhas naturais) e os próprios blocos de obra. Não quebra tábuas, vidro, pedregulho do jogador, troncos nem baús, e não abre passagem para água ou lava. Desligue com `/bot cavar nao` ou no celular, em **Alcance**.
+Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
 
-## Barreira contra água e lava (0.11.1)
+## Conter água e lava (0.11.1)
 
-Antes de quebrar um bloco com água ou lava encostada, na escavação de chunk, na coleta de minério e ao abrir caminho, o ajudante tapa o líquido com blocos da mochila (nunca tábuas) e continua. Depois recolhe as barreiras que já não seguram nada e estejam ao alcance. Ele coloca a barreira mesmo atrás do bloco que vai quebrar. Sem blocos, ou com `/bot cavar nao`, ele pausa ou desvia como antes.
+1. No **Celular → Alcance**, confira **Conter líquidos** e o número de blocos disponíveis para contenção. O ajuste fica salvo. Vem ligado em um bot novo. Na primeira abertura de um salvamento antigo, herda a preferência de **Abrir caminho**. Depois, os dois controles são independentes.
+2. Deixe pedra, terra ou pedregulho nos espaços comuns da mochila. Tábuas e carga reservada para pedidos não entram no saldo de contenção.
+3. O bot procura uma rota seca. Para trabalhar ao lado de água ou lava, tenta substituir as fontes e depois as correntes que ainda atrapalham. Ele vai até uma margem com apoio e mira em uma face visível a até 4,5 blocos. Cada colocação bem-sucedida gasta uma unidade. A substituição pode eliminar a fonte de modo permanente.
+4. Na escavação, ele trabalha por camada, sem colocar blocos do outro lado da divisa ou abaixo do Y final. Conserva os blocos de contenção necessários na borda e no fundo, além da escada de saída. Na coleta e na abertura de caminho, pode recolher uma barreira própria quando ela já não segura líquido e está ao alcance.
+5. Não há drenagem de lagos inteiros à distância. Paredes fechadas, blocos encharcados, falta de apoio, entidades ou falta de material podem impedir a obra. Confira o aviso, reponha os blocos ou abra acesso a uma margem segura e use **Continuar**. Para preservar fontes e canais da base, desligue a contenção antes de trabalhar por perto.
 
 ## Pontes e escadas com os blocos da mochila
 
@@ -37,7 +41,7 @@ Antes de quebrar um bloco com água ou lava encostada, na escavação de chunk, 
 
 O bot aproveita os blocos soltos e as sobras das novas escavações de chunk que ainda carrega. A carga dos pedidos e a carga salva antes da versão 0.7.0 ficam reservadas para entrega. Ele prioriza materiais como pedregulho, pedra, terra, tufo, ardósia, arenito e tijolos. Só usa tábuas longe de lava. Ignora cascalho, areia, minérios, baús e blocos personalizados. A escavação da chunk mantém sua própria rota de saída e suas proteções.
 
-Uma ponte reta pode ter até 16 blocos. Quando o líquido está na altura da margem, o bot começa com um degrau em terra. Uma escada pode vencer até seis níveis em oito colunas. São degraus de blocos inteiros, com um nível por passo. Na subida sobre um vão, um degrau pode gastar dois blocos. Para construir para baixo, o bot precisa enxergar um apoio sólido ao alcance. A rota precisa de espaço para a cabeça e de piso firme na chegada. Ele não substitui líquidos nem escava uma parede para abrir passagem.
+Uma ponte reta pode ter até 16 blocos. Quando o líquido está na altura da margem, o bot começa com um degrau em terra. Uma escada pode vencer até seis níveis em oito colunas. São degraus de blocos inteiros, com um nível por passo. Na subida sobre um vão, um degrau pode gastar dois blocos. Para construir para baixo, o bot precisa enxergar um apoio sólido ao alcance. A rota precisa de espaço para a cabeça e de piso firme na chegada. A ponte passa por cima do líquido. A contenção e a abertura de caminho têm controles próprios.
 
 ## Aparência, sons e voo de papagaio
 
@@ -76,7 +80,7 @@ Sem tarefa, o ajudante volta para você: vai a pé e, se ficar a mais de 32 bloc
 
 Em **Coleta**, escolha de um a dez recursos distintos, com 1 a 4096 unidades de cada. Toque em **+ Item** para acrescentar uma linha ou em **×** para excluir. O painel informa o pedido, os itens coletados de fato e o que falta. O status informa separadamente se o bot está entregando ou se o baú está cheio. A contagem é histórica e inclui o que você retirar da mochila. Guarde espaço no baú para eventuais excedentes de minérios.
 
-A lista aceita os nove tipos de troncos e quinze recursos de solo ou minério. Para os materiais de solo, o bot procura blocos expostos no raio configurado. Ele não atravessa paredes para obter minérios. Terra, pedra e outros materiais de construções também podem ser escolhidos. Comece em uma área livre. Ferramentas com Toque Suave podem dar um item diferente do pedido. Se faltar recurso ou ferramenta, o bot informa o motivo e guarda o progresso. Corrija a causa e use **Continuar**.
+A lista aceita os nove tipos de troncos e quinze recursos de solo ou minério. Para os materiais de solo, o bot procura blocos expostos no raio configurado. Com a abertura de caminho ligada, ele pode cavar uma passagem até um alvo exposto. Terra, pedra e outros materiais de construções também podem ser escolhidos. Comece em uma área livre. Ferramentas com Toque Suave podem dar um item diferente do pedido. Se faltar recurso ou ferramenta, o bot informa o motivo e guarda o progresso. Corrija a causa e use **Continuar**.
 
 ## Primeira coleta
 
@@ -103,11 +107,11 @@ O comando aceita de 1 a 4096 troncos. Use Tab para completar a espécie. Os nome
 1. Entre na chunk e use `/bot chunk selecionar`, ou use `/bot chunk selecionar -2 3` com as coordenadas **da chunk** X e Z. Uma chunk mede 16 × 16 blocos. Nesse exemplo, o intervalo é de X −32 a −17 e de Z 48 a 63.
 2. Confira os limites na mensagem e saia da área antes de iniciar. Só selecionar não altera blocos.
 3. Use `/bot chunk iniciar 60` para escavar da superfície até Y 60, inclusive. **Sem o número, `/bot chunk iniciar` vai até o limite inferior do mundo.** A escavação de cada coluna termina no primeiro bloco inquebrável, como a rocha matriz.
-4. Confira `/bot status`. O bot mantém a região ativa enquanto trabalha. Ele trabalha uma camada por vez, respeita o alcance de 4,5 blocos e a durabilidade. Na aba **Chunk**, também é possível selecionar a área, limitar o Y e confirmar os limites antes de iniciar.
+4. Confira `/bot status`. O bot mantém a região ativa enquanto trabalha. Ele trabalha uma camada por vez, respeita o alcance de 4,5 blocos e a durabilidade. Na aba **Mineração**, também é possível selecionar a área, limitar o Y e confirmar os limites antes de iniciar.
 
 O bot só minera com os pés apoiados e o bloco visível. Procura uma entrada na borda, verifica se consegue voltar após a quebra e deixa uma escada de blocos do terreno ao longo do perímetro interno. Esses blocos permanecem na escavação. Não retire a escada durante a tarefa. Em copas altas, cavernas, desníveis ou bordas sem apoio pode ser preciso abrir passagem ou preparar uma rampa manualmente. A volta para o baú também depende de um caminho transitável e visão do destino.
 
-O bot interrompe a escavação se encontrar líquidos, recipientes ou outros blocos com dados próprios, bloqueios de acesso, falta de ferramenta obrigatória ou de saída segura. Resolva a causa indicada antes de usar `/bot continuar`. Ele não drena água ou lava. Mantenha jogadores e animais longe da área.
+O bot interrompe a escavação se encontrar líquidos que não possa conter, recipientes ou outros blocos com dados próprios, bloqueios de acesso, falta de ferramenta obrigatória ou de saída segura. Resolva a causa indicada antes de usar `/bot continuar`. Mantenha jogadores e animais longe da área.
 
 ## Controlar o ajudante
 
@@ -115,6 +119,8 @@ O bot interrompe a escavação se encontrar líquidos, recipientes ou outros blo
 | --- | --- |
 | `/bot status` | Mostra a tarefa, o progresso, o destino, a ocupação da mochila e a causa de uma pausa. |
 | `/bot visual PAPAGAIO` | Escolhe manualmente a aparência de papagaio. Também estão disponíveis `STEVE`, `PORCO`, `VACA`, `OVELHA`, `GALINHA`, `COELHO` e `ALDEAO`. |
+| `/bot liquidos sim` e `/bot liquidos nao` | Ativa ou desativa o uso de blocos para conter água e lava. |
+| `/bot cavar sim` e `/bot cavar nao` | Ativa ou desativa abrir passagens. |
 | `/bot voo nao` e `/bot voo sim` | Desativa ou reativa a transformação e o voo automáticos. |
 | `/bot pausar` e `/bot continuar` | Interrompe ou retoma a tarefa. A tela do inventário também suspende o trabalho enquanto estiver aberta. |
 | `/bot parar` ou `/bot cancelar` | Cancela a tarefa e conserva os itens na mochila. |
