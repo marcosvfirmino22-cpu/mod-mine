@@ -67,6 +67,14 @@ public class DiqueTest {
         var tipo=caso==Caso.LAVA?Blocks.LAVA:Blocks.WATER;
         por.accept(fonte,tipo);
         mob.snapTo(entrada.getX()+0.5,entrada.getY(),entrada.getZ()+0.5,0,0);
+        if (caso==Caso.AGUA) {
+            var rota=new Caminho(n,canto,entrada);
+            var pes=entrada.east(2);
+            t.assertTrue(rota.voltarPossivel(pes,janela)
+                && !rota.retornoComDique(janela,java.util.Set.of(entrada.east())).contains(pes)
+                && !rota.retornoComDique(janela,java.util.Set.of(entrada.east().above())).contains(pes)
+                && n.getBlockState(entrada.east()).isAir(),"A simulação deve rejeitar o único corredor bloqueado.");
+        }
         var salvo=new CompoundTag();
         new Escavar(bolsa,canto,60).salvar(salvo);
         salvo.putInt("camada",60);
@@ -83,6 +91,8 @@ public class DiqueTest {
             t.assertTrue(t.getTick()<1170 && mob.getHealth()==vida && !mob.isInLava() && !mob.isInWater()
                 && !mob.isNoGravity() && n.getBlockState(fora).is(caso==Caso.DIVISA?Blocks.AIR:Blocks.BEDROCK)
                 && n.getFluidState(lateral).isEmpty() && n.getFluidState(janela.west()).isEmpty(),msg);
+            if (caso==Caso.REAPROVEITAR && !fechou[0])
+                t.assertTrue(tarefa.descricao().contains("• Y 60 até"),msg);
             adiou[0]|=tarefa.descricao().contains("Área adiada");
             if (!n.getBlockState(janela).is(Blocks.STONE)) t.assertTrue(fechou[0],msg);
             if (n.getBlockState(lateral).is(Blocks.COBBLESTONE)

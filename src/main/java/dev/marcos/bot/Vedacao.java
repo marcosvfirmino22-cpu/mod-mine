@@ -144,6 +144,19 @@ final class Vedacao {
         if (rota==null) rota=new Caminho(mundo,null,null);
         var mapa=rota.buscar(de,null,Caminho.apoioPerigoso(corpo));
         if (rota.saida!=null && !mapa.containsKey(rota.saida)) return falha("Sem caminho de volta à borda.");
+        // Em escavações, tente chegar às fontes antes de gastar a reserva
+        // com correntes próximas que se formariam de novo.
+        int corte=0;
+        if (rota.saida!=null) while (corte<ordem.size() && mundo.getFluidState(ordem.get(corte)).isSource()) corte++;
+        if (tentar(ordem.subList(0,corte),mapa,retirar) || tentar(ordem.subList(corte,ordem.size()),mapa,retirar))
+            return true;
+        semAcesso=true;
+        return falha("Sem face visível ou acesso seco para conter o líquido"+onde+" Abra acesso pela margem.");
+    }
+
+    private boolean tentar(List<BlockPos> ordem,java.util.Map<BlockPos,BlockPos> mapa,BlockPos retirar) {
+        if (ordem.isEmpty()) return false;
+        var de=corpo.blockPosition();
         for (var p:ordem) {
             boolean lava=mundo.getBlockState(p).is(Blocks.LAVA);
             if (tapar(bolsa,p)) {
@@ -172,8 +185,7 @@ final class Vedacao {
                 return true;
             }
         }
-        semAcesso=true;
-        return falha("Sem face visível ou acesso seco para conter o líquido"+onde+" Abra acesso pela margem.");
+        return false;
     }
 
     static boolean podeDesmontar(Mochila bolsa,BlockPos p) {

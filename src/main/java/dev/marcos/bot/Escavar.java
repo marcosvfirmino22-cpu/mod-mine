@@ -22,7 +22,7 @@ final class Escavar implements Trabalho {
     // A zona isolada vale só para a passagem atual. Ao recarregar, faça
     // nova leitura desde a camada mais alta que ficou incompleta.
     private final BitSet isoladas=new BitSet(256);
-    private int topoIsolado=Integer.MIN_VALUE, tentativasDique;
+    private int topoIsolado=Integer.MIN_VALUE, tentativasDique, estoqueAoAdiar;
     private String motivoLiquido, faltaDique;
     private String motivo;
     private Estado voltando;
@@ -63,7 +63,7 @@ final class Escavar implements Trabalho {
         y = mundo.getMaxY();
     }
 
-    public String descricao() { return limites(canto) + " • Y " + y + " até " + fundo + " • " + quebrados + " blocos" + (pendentes.isEmpty()?"":" • Pendentes "+pendentes.size()) + (abrindoPara==null?"":" • Abrindo margem em "+abrindoPara.toShortString()) + (motivoLiquido==null?"":" • Área adiada. "+motivoLiquido) + vedacao.status()+obra.status()+bolsa.pilar.status(); }
+    public String descricao() { return limites(canto) + " • Y " + y + " até " + fundo + " • " + quebrados + " blocos" + (pendentes.isEmpty()?"":" • Pendentes "+pendentes.size()) + (abrindoPara==null?"":" • Abrindo margem em "+abrindoPara.toShortString()) + (motivoLiquido==null || motivo!=null?"":" • Área adiada. "+motivoLiquido) + vedacao.status()+obra.status()+bolsa.pilar.status(); }
     public String bloqueio() { return motivo; }
     public void salvar(CompoundTag n) {
         n.putLong("chunk", canto.asLong());
@@ -295,6 +295,7 @@ final class Escavar implements Trabalho {
         alvo=abrindoPara=passarelaPara=focoMargem=null;
         novasRotas();
         motivoLiquido=causa;
+        estoqueAoAdiar=Ponte.blocos(bolsa,false);
         for (var p:liquidos) {
             pendentes.add(p);
             topoIsolado=Math.max(topoIsolado,Math.max(y,p.getY()));
@@ -595,6 +596,13 @@ final class Escavar implements Trabalho {
                     if (!contencao(p) && (rota == null || !degrau(p))) opcoes.add(p);
                 }
                 if (!opcoes.isEmpty() || !liquidos.isEmpty()) break;
+                // Com material novo, aproveite a altura atual antes de descer.
+                // Só tente novamente se o saldo cresceu desde o último adiamento.
+                if (!isoladas.isEmpty() && Ponte.blocos(bolsa,false)>estoqueAoAdiar) {
+                    reabrirIsoladas();
+                    novasRotas();
+                    return Estado.TRABALHANDO;
+                }
                 y--;
             }
             if (opcoes.isEmpty() && liquidos.isEmpty()) return Estado.TRABALHANDO;
