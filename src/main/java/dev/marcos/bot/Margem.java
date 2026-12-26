@@ -38,6 +38,10 @@ final class Margem {
     }
 
     boolean podeAbrir(BlockPos p,BlockPos liquido) {
+        return admissivel(p,liquido,false);
+    }
+
+    private boolean admissivel(BlockPos p,BlockPos liquido,boolean preparando) {
         var estado=mundo.getBlockState(p);
         if (!Abertura.natural(estado.getBlock()) || estado.getDestroySpeed(mundo,p)<0
                 || estado.hasBlockEntity() || !estado.getFluidState().isEmpty()) return false;
@@ -49,9 +53,28 @@ final class Margem {
             var v=p.relative(d);
             if (!mundo.isLoaded(v) || mundo.getBlockState(v).hasBlockEntity()) return false;
             if (mundo.getFluidState(v).isEmpty()) continue;
-            if (!v.equals(liquido) || (d!=Direction.DOWN && !fechado(p,liquido))) return false;
+            if (!v.equals(liquido) || (d!=Direction.DOWN && !preparando && !fechado(p,liquido))) return false;
         }
         return true;
+    }
+
+    // Só preencha lacunas secas com base estável. Não altere a janela
+    // até o mundo confirmar a existência de todas as paredes e do piso.
+    Set<BlockPos> lacunas(BlockPos janela,BlockPos liquido,java.util.function.Predicate<BlockPos> permitida) {
+        if (janela.getY()!=liquido.getY() || janela.distManhattan(liquido)!=1
+                || !permitida.test(janela) || !admissivel(janela,liquido,true)
+                || !Caminho.livre(mundo,janela.above())) return Set.of();
+        var faltam=new LinkedHashSet<BlockPos>();
+        for (var d:Direction.values()) {
+            if (d==Direction.UP) continue;
+            var p=janela.relative(d);
+            if (p.equals(liquido) || paredeFirme(p)) continue;
+            if (!permitida.test(p) || !bolsa.podeQuebrar(mundo,p) || !mundo.getBlockState(p).isAir()
+                    || !paredeFirme(p.below()) || !mundo.getEntities(bolsa.corpo,new AABB(p)).isEmpty()
+                    || !Vedacao.podeDesmontar(bolsa,p)) return Set.of();
+            faltam.add(p);
+        }
+        return faltam;
     }
 
     // Primeiro a tampa. Depois procure a primeira obstrução entre um apoio

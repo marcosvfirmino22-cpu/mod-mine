@@ -19,6 +19,11 @@ final class Escavar implements Trabalho {
     private int y, quebrados, passos, inicioEscada;
     private BlockPos alvo;
     private final BitSet fechadas = new BitSet(256);
+    // A zona isolada vale só para a passagem atual. Ao recarregar, faça
+    // nova leitura desde a camada mais alta que ficou incompleta.
+    private final BitSet isoladas=new BitSet(256);
+    private int topoIsolado=Integer.MIN_VALUE, tentativasDique;
+    private String motivoLiquido, faltaDique;
     private String motivo;
     private Estado voltando;
     private Caminho rota;
@@ -58,15 +63,15 @@ final class Escavar implements Trabalho {
         y = mundo.getMaxY();
     }
 
-    public String descricao() { return limites(canto) + " • Y " + y + " até " + fundo + " • " + quebrados + " blocos" + (pendentes.isEmpty()?"":" • Pendentes "+pendentes.size()) + (abrindoPara==null?"":" • Abrindo margem em "+abrindoPara.toShortString()) + vedacao.status()+obra.status()+bolsa.pilar.status(); }
+    public String descricao() { return limites(canto) + " • Y " + y + " até " + fundo + " • " + quebrados + " blocos" + (pendentes.isEmpty()?"":" • Pendentes "+pendentes.size()) + (abrindoPara==null?"":" • Abrindo margem em "+abrindoPara.toShortString()) + (motivoLiquido==null?"":" • Área adiada. "+motivoLiquido) + vedacao.status()+obra.status()+bolsa.pilar.status(); }
     public String bloqueio() { return motivo; }
     public void salvar(CompoundTag n) {
         n.putLong("chunk", canto.asLong());
         n.putInt("fundo", fundo);
-        n.putInt("camada", y);
+        n.putInt("camada", Math.max(y,topoIsolado));
         n.putInt("blocos", quebrados);
         n.putLongArray("pendentes",pendentes.stream().mapToLong(BlockPos::asLong).toArray());
-        n.putLongArray("fechadas", fechadas.toLongArray());
+        n.putLongArray("fechadas", isoladas.isEmpty()?fechadas.toLongArray():new long[0]);
         if (rota != null) {
             n.putLong("saidaPe", rota.saida.asLong());
             n.putInt("escada", inicioEscada);
@@ -99,6 +104,7 @@ final class Escavar implements Trabalho {
     }
     public void retomar() {
         cancelar();
+        reabrirIsoladas();
         motivo=null;
         abrindoPara=passarelaPara=focoMargem=null;
         pontesTentadas.clear();
@@ -284,18 +290,54 @@ final class Escavar implements Trabalho {
         return null;
     }
 
+    private Estado isolar(List<BlockPos> liquidos,String causa) {
+        cancelar();
+        alvo=abrindoPara=passarelaPara=focoMargem=null;
+        novasRotas();
+        motivoLiquido=causa;
+        for (var p:liquidos) {
+            pendentes.add(p);
+            topoIsolado=Math.max(topoIsolado,Math.max(y,p.getY()));
+            // Preserve a janela, o dique e o terreno debaixo deles.
+            for (int dx=-2;dx<=2;dx++) for (int dz=-2;dz<=2;dz++) {
+                var v=p.offset(dx,0,dz);
+                if (contem(canto,v)) isoladas.set(indice(v));
+            }
+        }
+        return Estado.TRABALHANDO;
+    }
+
+    private int indice(BlockPos p) {
+        return (p.getX()-canto.getX())+16*(p.getZ()-canto.getZ());
+    }
+
+    private void reabrirIsoladas() {
+        if (!isoladas.isEmpty()) {
+            y=Math.max(y,topoIsolado);
+            fechadas.clear();
+            isoladas.clear();
+            topoIsolado=Integer.MIN_VALUE;
+        }
+        motivoLiquido=faltaDique=null;
+        tentativasDique=0;
+        focoMargem=null;
+    }
+
     private Estado revisar() {
-        pendentes.removeIf(p->mundo.getBlockState(p).isAir() || contencao(p) || degrau(p));
-        if (pendentes.isEmpty()) return voltar(Estado.TERMINOU);
-        var primeiro=pendentes.stream().max(Comparator.comparingInt(BlockPos::getY)).orElseThrow();
-        y=primeiro.getY();
+        pendentes.removeIf(p->mundo.getBlockState(p).isAir()
+            || (mundo.getFluidState(p).isEmpty() && (contencao(p) || degrau(p))));
+        if (pendentes.isEmpty() && isoladas.isEmpty()) return voltar(Estado.TERMINOU);
+        var primeiro=pendentes.stream().max(Comparator.comparingInt(BlockPos::getY)).orElse(null);
+        if (primeiro!=null) y=primeiro.getY();
         // As colunas fechadas por rocha matriz abaixo não ocultam blocos acima.
         fechadas.clear();
-        if (revisando && !avancou) {
+        if (revisando && !avancou && primeiro!=null) {
+            if (motivoLiquido!=null) return pausa(motivoLiquido);
             String causa=falta!=null ? falta : "Sem visão ou apoio com caminho de volta. Prepare uma rampa.";
             String total=pendentes.size()==1?"1 bloco pendente":pendentes.size()+" blocos pendentes";
             return pausa(total+". Confira "+primeiro.toShortString()+". "+causa);
         }
+        reabrirIsoladas();
         novasRotas();
         revisando=true;
         avancou=false;
@@ -351,7 +393,45 @@ final class Escavar implements Trabalho {
     private boolean autorizada(BlockPos p) {
         return contem(canto,p) && p.getY()>=fundo && p.getY()<=mundo.getMaxY()
             && !degrau(p) && !contencao(p)
-            && !fechadas.get((p.getX()-canto.getX())+16*(p.getZ()-canto.getZ()));
+            && !fechadas.get(indice(p)) && !isoladas.get(indice(p));
+    }
+
+    // Coloque uma peça por vez e recalcule o conjunto após cada movimento.
+    // A rota prevista precisa existir sem a janela e com o dique inteiro.
+    private boolean construirDique(BlockPos liquido,Map<BlockPos,BlockPos> mapa) {
+        var de=corpo.blockPosition();
+        for (var dir:Direction.Plane.HORIZONTAL) {
+            var janela=liquido.relative(dir);
+            var faltam=margem.lacunas(janela,liquido,this::autorizada);
+            if (faltam.isEmpty()) continue;
+            if (Ponte.blocos(bolsa,false)<=faltam.size()) {
+                faltaDique="Preciso de "+(faltam.size()+1)+" blocos para a barreira e a vedação em "
+                    +liquido.toShortString()+". Reponha pedra ou terra.";
+                continue;
+            }
+            var seguros=rota.retornoComDique(janela,faltam);
+            if (seguros.contains(de)) for (var p:faltam) {
+                if (!vedacao.erguer(p)) continue;
+                tentativasDique=0;
+                faltaDique=null;
+                margensVistas.clear();
+                pontesTentadas.clear();
+                novasRotas();
+                return true;
+            }
+            if (tentativasDique>=12) continue;
+            for (var pes:mapa.keySet()) {
+                if (pes.equals(de) || !seguros.contains(pes) || pes.distSqr(janela)>81) continue;
+                var olho=Vec3.atBottomCenterOf(pes).add(0,corpo.getEyeHeight(),0);
+                for (var p:faltam) {
+                    if (Vedacao.mirar(bolsa,p,olho)==null || !Caminho.andar(corpo,mapa,pes)) continue;
+                    tentativasDique++;
+                    navegando=45;
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private Estado abrirMargem(List<BlockPos> liquidos) {
@@ -364,14 +444,15 @@ final class Escavar implements Trabalho {
             || !mundo.getEntities(corpo,new net.minecraft.world.phys.AABB(p)).isEmpty());
         fila.sort(Comparator.<BlockPos>comparingInt(p->mundo.getFluidState(p).isSource()?0:1)
             .thenComparingDouble(p->p.distSqr(de)));
-        if (fila.isEmpty()) return pausa(vedacao.erro());
+        if (fila.isEmpty()) return isolar(liquidos,vedacao.erro());
         if (!fila.contains(focoMargem)) {
             focoMargem=fila.getFirst();
-            aberturas=0;
+            aberturas=tentativasDique=0;
+            faltaDique=null;
             pontesTentadas.clear();
             margensVistas.clear();
         }
-        if (aberturas>=16) return pausa("Não consegui expor "+focoMargem.toShortString()+" sem abrir outra passagem.");
+        if (aberturas>=16) return isolar(liquidos,"Não consegui expor "+focoMargem.toShortString()+" sem abrir outra passagem.");
         // Limite o custo por tick quando a camada contém muitas fontes.
         int consultas=0;
         for (var liquido:fila) {
@@ -392,6 +473,7 @@ final class Escavar implements Trabalho {
                     return decisao;
                 }
             }
+            if (construirDique(liquido,mapa)) return Estado.TRABALHANDO;
             margensVistas.add(liquido);
         }
         // A margem pode estar do outro lado de um vão. Reserve o bloco da
@@ -409,7 +491,7 @@ final class Escavar implements Trabalho {
                 obra.limpar();
             }
         }
-        return pausa("Não há abertura segura para o líquido em "+fila.getFirst().toShortString()
+        return isolar(liquidos,faltaDique!=null?faltaDique:"Não há abertura segura para o líquido em "+fila.getFirst().toShortString()
             +". Confira o apoio acima e as paredes que seguram o fluxo.");
     }
 
@@ -420,7 +502,9 @@ final class Escavar implements Trabalho {
         abrindoPara=null;
         if (!vedacao.conter(liquidos,rota,retirar)) {
             if (vedacao.semAcesso()) return abrirMargem(liquidos);
-            return pausa(vedacao.erro());
+            var mapa=rota.buscar(corpo.blockPosition(),null,Caminho.apoioPerigoso(corpo));
+            if (!mapa.containsKey(rota.saida)) return semRetorno(mapa);
+            return isolar(liquidos,vedacao.erro());
         }
         if (focoMargem!=null && mundo.getFluidState(focoMargem).isEmpty()) focoMargem=null;
         return Estado.TRABALHANDO;
@@ -441,7 +525,10 @@ final class Escavar implements Trabalho {
         }
         if (obra.ativa() && passarelaPara!=null) {
             if (!Vedacao.tapavel(bolsa,mundo,passarelaPara)) obra.limpar();
-            else if (!obra.viajar(passarelaPara)) return pausa(obra.erro());
+            else if (!obra.viajar(passarelaPara)) {
+                faltaDique=obra.erro();
+                obra.limpar();
+            }
             if (!obra.ativa()) {
                 passarelaPara=null;
                 margensVistas.clear();
@@ -497,7 +584,7 @@ final class Escavar implements Trabalho {
             var liquidos = new ArrayList<BlockPos>();
             for (int camada=0; camada<4 && y>=fundo; camada++) {
                 for (int i=0; i<256; i++) {
-                    if (fechadas.get(i)) continue;
+                    if (fechadas.get(i) || isoladas.get(i)) continue;
                     var p = canto.offset(i&15,y,i>>4);
                     var b = mundo.getBlockState(p);
                     if (b.isAir()) continue;
@@ -511,7 +598,7 @@ final class Escavar implements Trabalho {
                 y--;
             }
             if (opcoes.isEmpty() && liquidos.isEmpty()) return Estado.TRABALHANDO;
-            if (!liquidos.isEmpty() && !Vedacao.temBlocos(bolsa))
+            if (!liquidos.isEmpty() && !Vedacao.temBlocos(bolsa) && rota==null && opcoes.isEmpty())
                 return pausa("Faltam blocos para conter água ou lava. Reponha pedra ou terra e continue.");
             if (!corpo.onGround()) { passos++; return Estado.TRABALHANDO; }
             if (rota == null && !entrada()) return pausa("Sem caminho seguro. Prepare um piso firme na borda da chunk.");
@@ -543,7 +630,7 @@ final class Escavar implements Trabalho {
                     for (int i=0;i<256;i++) {
                         var p=canto.offset(i&15,h,i>>4);
                         var b=mundo.getBlockState(p);
-                        if (!fechadas.get(i) && !degrau(p) && !contencao(p) && !b.isAir() && !b.hasBlockEntity()
+                        if (!fechadas.get(i) && !isoladas.get(i) && !degrau(p) && !contencao(p) && !b.isAir() && !b.hasBlockEntity()
                                 && b.getFluidState().isEmpty() && b.getDestroySpeed(mundo,p)>=0) baixos.add(p);
                     }
                 }
@@ -561,7 +648,7 @@ final class Escavar implements Trabalho {
                 examinados.add(p);
                 if (!bolsa.podeQuebrar(mundo,p) || !rota.voltarPossivel(de,p)) continue;
                 if (obra.paraQuebrar(p,rota,v->contem(canto,v) && v.getY()>=fundo && !degrau(v)
-                        && !contencao(v) && !v.equals(p))) {
+                        && !contencao(v) && !isoladas.get(indice(v)) && !v.equals(p))) {
                     if (obra.ativa() || bolsa.pilar.ativo()) alvo=p;
                     else {
                         examinados.remove(p);
@@ -611,6 +698,7 @@ final class Escavar implements Trabalho {
             if (!jogador.isSpectator() && jogador.blockPosition().below().equals(alvo))
                 return pausa("Há um jogador em cima de " + alvo.toShortString() + ". Saia da área.");
         }
+        boolean barreira=bolsa.barreiras.get(alvo)==atual.getBlock();
         var riscos=new ArrayList<BlockPos>();
         for (Direction dir : Direction.values()) {
             var lado=alvo.relative(dir);
@@ -618,12 +706,14 @@ final class Escavar implements Trabalho {
             if (mundo.getFluidState(lado).isEmpty()) continue;
             if (lado.equals(abrindoPara) && margem.fechado(alvo,lado)) continue;
             // Líquido abaixo não sobe. A próxima camada será contida antes de pisar nela.
-            if (dir==Direction.DOWN && bolsa.conterLiquidos && lado.getY()>=fundo) continue;
+            if (!barreira && dir==Direction.DOWN && bolsa.conterLiquidos && lado.getY()>=fundo) continue;
             if (!contem(canto,lado) || lado.getY()<fundo || !Vedacao.tapavel(bolsa,mundo,lado))
                 return pausa("Há líquido protegido junto de " + alvo.toShortString() + ". Drene ou isole a área.");
             riscos.add(lado);
         }
         if (!riscos.isEmpty()) return conter(riscos);
+        if (barreira && !Vedacao.podeDesmontar(bolsa,alvo))
+            return pausa("Barreira ainda necessária em "+alvo.toShortString()+". Confira o apoio e os blocos vizinhos.");
         var mira = mirar(alvo,corpo.getEyePosition());
         if (mira == null) { cancelar(); alvo=null; passos++; return Estado.TRABALHANDO; }
         switch (quebra.cortar(alvo, mira, true)) {

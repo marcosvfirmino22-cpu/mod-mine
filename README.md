@@ -1,10 +1,10 @@
-# Bot Ajudante 0.12.2
+# Bot Ajudante 0.13.0
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.12.2.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.13.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -24,7 +24,7 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 
 Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
 
-## Líquido atrás de um bloco na escavação (0.12.2)
+## Líquido atrás de um bloco na escavação (0.13.0)
 
 Com **Conter líquidos** ligado, o bot tenta primeiro vedar o líquido de uma posição seca. Quando a pedra bloqueia a visão, ele procura uma abertura por cima ou remove uma obstrução natural na área selecionada. A mensagem **Abrindo margem** mostra a coordenada do líquido. Antes de cada golpe ele confere o terreno novamente. Depois de abrir, precisa alcançar uma face visível para colocar o bloco da mochila.
 
