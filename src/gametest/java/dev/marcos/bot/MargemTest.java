@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 public class MargemTest {
-    private enum Caso { AGUA, LAVA, LATERAL, VAZAMENTO, VAO, PROTEGIDA }
+    private enum Caso { AGUA, LAVA, LATERAL, VAZAMENTO, VAO, PROTEGIDA, MUDANCA }
 
     @GameTest(maxTicks=1200) public void aguaSobPedra(GameTestHelper t) { margem(t,Caso.AGUA); }
     @GameTest(maxTicks=1200) public void lavaSobPedra(GameTestHelper t) { margem(t,Caso.LAVA); }
@@ -21,6 +21,8 @@ public class MargemTest {
     @GameTest(maxTicks=1200) public void preservaParedeDaLava(GameTestHelper t) { margem(t,Caso.VAZAMENTO); }
     @GameTest(maxTicks=1200) public void constroiAteAMargem(GameTestHelper t) { margem(t,Caso.VAO); }
     @GameTest(maxTicks=1200) public void preservaBau(GameTestHelper t) { margem(t,Caso.PROTEGIDA); }
+
+    @GameTest(maxTicks=1200) public void perdeContencaoDuranteCorte(GameTestHelper t) { margem(t,Caso.MUDANCA); }
 
     private void margem(GameTestHelper t,Caso caso) {
         var n=t.getLevel();
@@ -32,7 +34,7 @@ public class MargemTest {
         bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
         bolsa.guardar(new ItemStack(Items.COBBLESTONE,24),true);
         int cx=mob.getBlockX()>>4;
-        var canto=Escavar.canto(cx+Math.floorMod(caso.ordinal()-cx,6),(mob.getBlockZ()>>4)+5);
+        var canto=Escavar.canto(cx+Math.floorMod(caso.ordinal()-cx,7),(mob.getBlockZ()>>4)+5);
         // X local 4, Z local 15 e Y 41, como em (20, 41, -113) da chunk 1, -8.
         var fonte=canto.offset(4,41,15);
         var entrada=caso==Caso.VAO ? fonte.north(16).above() : fonte.west(5).above();
@@ -47,14 +49,14 @@ public class MargemTest {
         por.accept(fonte.below(),Blocks.BEDROCK);
         for (var d:Direction.Plane.HORIZONTAL) por.accept(fonte.relative(d),Blocks.BEDROCK);
         if (caso!=Caso.VAO) for (int x=2;x<5;x++) por.accept(fonte.west(x),Blocks.BEDROCK);
-        boolean lateral=caso==Caso.LATERAL || caso==Caso.VAZAMENTO;
-        boolean risco=caso==Caso.VAZAMENTO || caso==Caso.PROTEGIDA;
+        boolean lateral=caso==Caso.LATERAL || caso==Caso.VAZAMENTO || caso==Caso.MUDANCA;
+        boolean risco=caso==Caso.VAZAMENTO || caso==Caso.PROTEGIDA || caso==Caso.MUDANCA;
         var tampa=lateral ? fonte.west() : fonte.above();
         if (lateral) {
             por.accept(fonte.above(),Blocks.BEDROCK);
             por.accept(tampa.below(),Blocks.BEDROCK);
             por.accept(tampa.south(),Blocks.BEDROCK);
-            if (!risco) por.accept(tampa.north(),Blocks.BEDROCK);
+            if (caso!=Caso.VAZAMENTO) por.accept(tampa.north(),Blocks.BEDROCK);
         }
         if (caso!=Caso.VAO) por.accept(tampa,caso==Caso.PROTEGIDA ? Blocks.BARREL : Blocks.STONE);
         var tipo=caso==Caso.AGUA || caso==Caso.VAO ? Blocks.WATER : Blocks.LAVA;
@@ -65,6 +67,7 @@ public class MargemTest {
         salvo.putInt("camada",41);
         var tarefa=Escavar.restaurar(bolsa,salvo);
         float vida=mob.getHealth();
+        boolean[] mudou={false};
         boolean[] abriu={false},tapou={false},construiu={false};
         t.onEachTick(()->{
             bolsa.regioes.acompanhar(n,mob.blockPosition());
@@ -75,6 +78,10 @@ public class MargemTest {
             t.assertTrue(t.getTick()<1170 && mob.getHealth()==vida && !mob.isInLava() && !mob.isInWater()
                 && !mob.isNoGravity() && n.getBlockState(fora).is(Blocks.BEDROCK),msg);
             abriu[0]|=tarefa.descricao().contains("Abrindo margem");
+            if (caso==Caso.MUDANCA && abriu[0] && !mudou[0] && mob.getMainHandItem().is(Items.IRON_PICKAXE)) {
+                n.removeBlock(tampa.north(),false);
+                mudou[0]=true;
+            }
             construiu[0]|=bolsa.ponte(entrada.south().below());
             if (n.getBlockState(fonte).is(Blocks.COBBLESTONE)) {
                 tapou[0]=true;
@@ -82,6 +89,7 @@ public class MargemTest {
             }
             if (estado==Trabalho.Estado.TRABALHANDO) return;
             if (risco) {
+                t.assertTrue(caso!=Caso.MUDANCA || mudou[0],msg);
                 t.assertTrue(estado==Trabalho.Estado.PAUSADO && n.getBlockState(fonte).is(tipo)
                     && n.getBlockState(tampa).is(lateral?Blocks.STONE:Blocks.BARREL) && Ponte.blocos(bolsa)==24,msg);
             } else {

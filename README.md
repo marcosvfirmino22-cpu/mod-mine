@@ -24,6 +24,12 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 
 Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
 
+## Líquido atrás de um bloco na escavação (0.12.2)
+
+Com **Conter líquidos** ligado, o bot tenta primeiro vedar o líquido de uma posição seca. Quando a pedra bloqueia a visão, ele procura uma abertura por cima ou remove uma obstrução natural na área selecionada. A mensagem **Abrindo margem** mostra a coordenada do líquido. Antes de cada golpe ele confere o terreno novamente. Depois de abrir, precisa alcançar uma face visível para colocar o bloco da mochila.
+
+Ele só abre uma janela lateral se o espaço tiver piso firme e as outras três laterais fechadas. Se a margem estiver além de um vão, pode construir uma passarela, reservando pelo menos um bloco para a vedação. Baús, degraus da saída e barreiras de divisa permanecem protegidos. Se a passagem for insegura, ele pausa. Confira o aviso, a picareta e o estoque de pedra ou terra, depois use `/bot continuar`.
+
 ## Conter água e lava (0.11.1)
 
 1. No **Celular → Alcance**, confira **Conter líquidos** e o número de blocos disponíveis para contenção. O ajuste fica salvo. Vem ligado em um bot novo. Na primeira abertura de um salvamento antigo, herda a preferência de **Abrir caminho**. Depois, os dois controles são independentes.

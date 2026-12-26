@@ -30,6 +30,7 @@ final class Escavar implements Trabalho {
     private final Margem margem;
     private BlockPos abrindoPara,passarelaPara,focoMargem;
     private int aberturas;
+    private final Set<BlockPos> margensVistas=new HashSet<>();
     private final Set<BlockPos> pontesTentadas=new HashSet<>();
 
     static BlockPos canto(int cx, int cz) { return new BlockPos(cx * 16, 0, cz * 16); }
@@ -101,6 +102,7 @@ final class Escavar implements Trabalho {
         motivo=null;
         abrindoPara=passarelaPara=focoMargem=null;
         pontesTentadas.clear();
+        margensVistas.clear();
         novasRotas();
         revisando=avancou=false;
         passos = semApoio = esperaChunk = reparos = 0;
@@ -367,9 +369,14 @@ final class Escavar implements Trabalho {
             focoMargem=fila.getFirst();
             aberturas=0;
             pontesTentadas.clear();
+            margensVistas.clear();
         }
         if (aberturas>=16) return pausa("Não consegui expor "+focoMargem.toShortString()+" sem abrir outra passagem.");
+        // Limite o custo por tick quando a camada contém muitas fontes.
+        int consultas=0;
         for (var liquido:fila) {
+            if (margensVistas.contains(liquido)) continue;
+            if (++consultas>4) return Estado.TRABALHANDO;
             var secos=new ArrayList<BlockPos>();
             var laterais=new ArrayList<BlockPos>();
             for (var p:margem.obstrucoes(liquido,mapa.keySet())) {
@@ -385,6 +392,7 @@ final class Escavar implements Trabalho {
                     return decisao;
                 }
             }
+            margensVistas.add(liquido);
         }
         // A margem pode estar do outro lado de um vão. Reserve o bloco da
         // vedação e construa apenas no ar, sem usar o líquido como piso.
@@ -434,7 +442,10 @@ final class Escavar implements Trabalho {
         if (obra.ativa() && passarelaPara!=null) {
             if (!Vedacao.tapavel(bolsa,mundo,passarelaPara)) obra.limpar();
             else if (!obra.viajar(passarelaPara)) return pausa(obra.erro());
-            if (!obra.ativa()) passarelaPara=null;
+            if (!obra.ativa()) {
+                passarelaPara=null;
+                margensVistas.clear();
+            }
             return Estado.TRABALHANDO;
         }
         if (obra.ativa()) {
@@ -621,6 +632,7 @@ final class Escavar implements Trabalho {
                 if (abrindoPara!=null) {
                     aberturas++;
                     pontesTentadas.clear();
+                    margensVistas.clear();
                     // Agora a face pode estar visível. A colocação ainda exige
                     // alcance real, apoio, permissão, espaço e bloco na mochila.
                     Vedacao.tapar(bolsa,abrindoPara);

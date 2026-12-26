@@ -20,27 +20,31 @@ final class Margem {
         mundo=(ServerLevel)bolsa.corpo.level();
     }
 
+    private boolean paredeFirme(BlockPos p) {
+        return Caminho.piso(mundo,p) && !(mundo.getBlockState(p).getBlock() instanceof FallingBlock);
+    }
+
     // Uma abertura na lateral só é admissível se o fluxo não puder sair
     // da casa escavada. Confira de novo antes de cada golpe.
     boolean fechado(BlockPos p,BlockPos liquido) {
         if (p.getY()!=liquido.getY() || p.distManhattan(liquido)!=1
-                || !Caminho.piso(mundo,p.below()) || !Caminho.livre(mundo,p.above())
+                || !paredeFirme(p.below()) || !Caminho.livre(mundo,p.above())
                 || !mundo.getEntities(bolsa.corpo,new AABB(p.above())).isEmpty()) return false;
         for (var d:Direction.Plane.HORIZONTAL) {
             var lado=p.relative(d);
-            if (!lado.equals(liquido) && !Caminho.piso(mundo,lado)) return false;
+            if (!lado.equals(liquido) && !paredeFirme(lado)) return false;
         }
         return true;
     }
 
     boolean podeAbrir(BlockPos p,BlockPos liquido) {
+        var estado=mundo.getBlockState(p);
+        if (!Abertura.natural(estado.getBlock()) || estado.getDestroySpeed(mundo,p)<0
+                || estado.hasBlockEntity() || !estado.getFluidState().isEmpty()) return false;
         if (!bolsa.conterLiquidos || !Vedacao.temBlocos(bolsa) || !Vedacao.tapavel(bolsa,mundo,liquido)
                 || !bolsa.podeQuebrar(mundo,p) || bolsa.ponte(p) || p.getY()<liquido.getY()
                 || mundo.getBlockState(p.above()).getBlock() instanceof FallingBlock
                 || !mundo.getEntities(bolsa.corpo,new AABB(p).expandTowards(0,1,0)).isEmpty()) return false;
-        var estado=mundo.getBlockState(p);
-        if (!Abertura.natural(estado.getBlock()) || estado.getDestroySpeed(mundo,p)<0
-                || estado.hasBlockEntity() || !estado.getFluidState().isEmpty()) return false;
         for (var d:Direction.values()) {
             var v=p.relative(d);
             if (!mundo.isLoaded(v) || mundo.getBlockState(v).hasBlockEntity()) return false;
