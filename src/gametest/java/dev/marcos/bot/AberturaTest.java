@@ -103,9 +103,36 @@ public class AberturaTest {
         });
     }
 
-    @GameTest(maxTicks=1500) public void tapaLavaAntesDeCavar(GameTestHelper t) {
+    // A sala original é fechada. O bot não pode colocar atrás de uma parede intacta.
+    @GameTest(maxTicks=500) public void naoTapaLavaAtrasDaParede(GameTestHelper t) {
         paredeComLava(t);
-        chegar(t,ajudante(t,2,11,3),new BlockPos(6,11,3));
+        var b=ajudante(t,2,11,3);
+        var ponte=new Ponte(b.bolsa);
+        var alvo=t.absolutePos(new BlockPos(6,11,3));
+        t.onEachTick(()->{
+            if (!b.corpo().onGround()) return;
+            if (!ponte.ativa()) t.assertTrue(ponte.abrir(alvo),"Não planejou");
+            if (ponte.viajar(alvo)) return;
+            t.assertTrue(ponte.erro()!=null && ponte.erro().contains("visível"),"Motivo incorreto "+ponte.erro());
+            t.assertTrue(Ponte.blocos(b.bolsa)==32,"Gastou atrás da parede");
+            t.assertBlockPresent(Blocks.STONE,new BlockPos(4,11,3));
+            t.assertBlockPresent(Blocks.LAVA,new BlockPos(5,11,3));
+            b.remover();
+            t.succeed();
+        });
+    }
+
+    @GameTest(maxTicks=1000) public void tapaLavaAntesDeCavar(GameTestHelper t) {
+        // Um corredor com acesso por cima da lava, sem passagem lateral.
+        encher(t,0,7,18,18,2,4,Blocks.STONE);
+        for (int z:new int[]{2,4}) encher(t,0,7,19,23,z,z,Blocks.GLASS);
+        encher(t,0,7,21,21,3,3,Blocks.GLASS);
+        t.setBlock(3,19,3,Blocks.LAVA);
+        t.setBlock(4,19,3,Blocks.STONE);
+        t.setBlock(6,19,3,Blocks.IRON_ORE);
+        t.setBlock(2,19,3,Blocks.STONE);
+        var b=ajudante(t,1,19,3);
+        chegar(t,b,new BlockPos(6,19,3));
     }
 
     @GameTest public void respeitaCavarDesligado(GameTestHelper t) {
@@ -124,20 +151,47 @@ public class AberturaTest {
     private static void escavarComLiquido(GameTestHelper t,Block liquido) {
         var b=ajudante(t,2,1,2);
         var mundo=t.getLevel();
-        var p=b.corpo().blockPosition().atY(mundo.getMaxY()-1);
+        var mob=b.corpo();
+        // Reserve uma chunk diferente para cada cenário mesmo com testes simultâneos.
+        int cx=mob.getBlockX()>>4;
+        cx+=Math.floorMod((liquido==Blocks.WATER?0:1)-cx,3);
+        var canto=Escavar.canto(cx,mob.getBlockZ()>>4);
+        int y=mundo.getMaxY()-(liquido==Blocks.WATER ? 16 : 12);
+        var inicio=canto.offset(-1,y,liquido==Blocks.WATER?4:11);
+        var p=inicio.east(9);
+        var minerio=inicio.east(5).north();
+        for(int x=0;x<=11;x++) for(int z=-1;z<=1;z++)
+            mundo.setBlockAndUpdate(inicio.offset(x,-1,z),Blocks.BEDROCK.defaultBlockState());
+        for(var d:net.minecraft.core.Direction.Plane.HORIZONTAL)
+            mundo.setBlockAndUpdate(p.relative(d),Blocks.BEDROCK.defaultBlockState());
+        mundo.setBlockAndUpdate(minerio,Blocks.IRON_ORE.defaultBlockState());
         mundo.setBlockAndUpdate(p,liquido.defaultBlockState());
-        var tarefa=new Escavar(b.bolsa,Escavar.canto(p.getX()>>4,p.getZ()>>4),p.getY());
+        mob.snapTo(inicio.getX()+0.5,y,inicio.getZ()+0.5,0,0);
+        b.bolsa.regioes.acompanhar(mundo,inicio);
+        var tarefa=new Escavar(b.bolsa,canto,y);
+        boolean[] tapou={false};
+        float vida=mob.getHealth();
         t.onEachTick(()->{
-            if (mundo.getBlockState(p).is(liquido)) {
-                t.assertTrue(tarefa.tick()!=Trabalho.Estado.PAUSADO,"Parou no líquido: "+tarefa.bloqueio());
-                return;
+            b.bolsa.regioes.acompanhar(mundo,mob.blockPosition());
+            var estado=tarefa.tick();
+            String msg=tarefa.descricao()+" • "+tarefa.bloqueio()+" "+mob.position()+" relativo "+mob.blockPosition().subtract(inicio)
+                +" chão="+mob.onGround()+" removido="+mob.isRemoved()+" idade="+mob.tickCount+" "+liquido+" "+mundo.getBlockState(p)+" "+mundo.getBlockState(minerio)+" tick "+t.getTick();
+            t.assertTrue(t.getTick()<780,msg);
+            t.assertTrue(estado!=Trabalho.Estado.PAUSADO && mob.getHealth()==vida && !mob.isNoGravity(),msg);
+            if (!tapou[0] && mundo.getBlockState(p).is(Blocks.COBBLESTONE)) {
+                t.assertTrue(Ponte.blocos(b.bolsa)==31 && mob.blockPosition().distSqr(p)<25 && mob.onGround(),msg);
+                tapou[0]=true;
             }
-            t.assertTrue(mundo.getBlockState(p).is(Blocks.COBBLESTONE),"Não tapou com bloco da mochila");
-            tarefa.cancelar();
-            mundo.removeBlock(p,false);
-            b.bolsa.regioes.liberar();
-            b.remover();
-            t.succeed();
+            if (estado==Trabalho.Estado.TERMINOU) {
+                t.assertTrue(tapou[0] && mundo.getBlockState(p).isAir() && mundo.getBlockState(minerio).isAir()
+                    && b.bolsa.countItem(Items.RAW_IRON)==1 && mob.blockPosition().equals(inicio),msg);
+                for(int x=0;x<=11;x++) for(int z=-1;z<=1;z++)
+                    mundo.removeBlock(inicio.offset(x,-1,z),false);
+                for(var d:net.minecraft.core.Direction.Plane.HORIZONTAL) mundo.removeBlock(p.relative(d),false);
+                System.out.println("CONTENCAO_OK "+msg);
+                b.remover();
+                t.succeed();
+            }
         });
     }
 
@@ -161,7 +215,7 @@ public class AberturaTest {
                 return;
             }
             if (quebra.esperar()) return;
-            Vedacao.recolher(b.bolsa,quebra,null);
+            Vedacao.recolher(b.bolsa,quebra);
             // A barreira só sai depois que a correnteza ao redor secar.
             if (t.getLevel().getBlockState(p).isAir() && b.bolsa.barreiras.isEmpty()) {
                 b.remover();

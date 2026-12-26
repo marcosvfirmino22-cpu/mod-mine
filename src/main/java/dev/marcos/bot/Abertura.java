@@ -40,6 +40,7 @@ final class Abertura {
     private final Mob mob;
     private final ServerLevel mundo;
     private final Quebra quebra;
+    private final Vedacao vedacao;
     private final BlockPos alvo;
     private final boolean solido;
     private List<BlockPos> rota;
@@ -51,6 +52,7 @@ final class Abertura {
         mob=bolsa.corpo;
         mundo=(ServerLevel)mob.level();
         quebra=new Quebra(bolsa);
+        vedacao=new Vedacao(bolsa);
         this.alvo=alvo.immutable();
         solido=mundo.isLoaded(alvo) && !mundo.getBlockState(alvo).getCollisionShape(mundo,alvo).isEmpty();
     }
@@ -68,8 +70,8 @@ final class Abertura {
     }
 
     String erro() { return erro; }
-    String status() { return " • Abrindo caminho "+Math.min(passo,rota.size()-1)+"/"+(rota.size()-1); }
-    void cancelar() { quebra.limpar(); }
+    String status() { return " • Abrindo caminho "+Math.min(passo,rota.size()-1)+"/"+(rota.size()-1)+vedacao.status(); }
+    void cancelar() { quebra.limpar(); vedacao.limpar(); }
 
     private boolean material() { return Ponte.blocos(bolsa)>0; }
 
@@ -241,19 +243,11 @@ final class Abertura {
     private boolean cavar(BlockPos p) {
         if (!mob.onGround()) return true;
         if (!cavavel(p)) return refazer();
-        if (Vedacao.tapavel(bolsa,mundo,p)) {
+        var liquidos=Vedacao.tapavel(bolsa,mundo,p) ? List.of(p) : Vedacao.vizinhos(mundo,p);
+        if (!liquidos.isEmpty()) {
             quebra.limpar();
-            if (!Vedacao.tapar(bolsa,p)) return falha("Faltam blocos para a barreira.");
+            if (!vedacao.conter(liquidos,null,p)) return falha(vedacao.erro());
             tempo=0;
-            espera=4;
-            return true;
-        }
-        var liquido=Vedacao.vizinho(mundo,p);
-        if (liquido!=null) {
-            quebra.limpar();
-            if (!Vedacao.tapar(bolsa,liquido)) return falha("Faltam blocos para a barreira.");
-            tempo=0;
-            espera=4;
             return true;
         }
         var mira=Quebra.pontoDeCorte(mundo,mob,p);
@@ -292,6 +286,8 @@ final class Abertura {
 
     /** Um tick. Falso quando falhou (veja erro); ao terminar, terminou() é verdadeiro. */
     boolean tick() {
+        if (!bolsa.cavar) return falha("Abrir caminho foi desativado.");
+        if (vedacao.esperar()) return true;
         mob.getNavigation().stop();
         if (quebra.esperar()) return true;
         if (espera>0) { espera--; return true; }
@@ -299,7 +295,7 @@ final class Abertura {
         if (passo>=rota.size()) {
             var falta=revelar(rota.getLast());
             if (falta!=null) return cavar(falta);
-            if (Vedacao.recolher(bolsa,quebra,null)) { tempo=0; return true; }
+            if (Vedacao.recolher(bolsa,quebra)) { tempo=0; return true; }
             fim=true;
             return true;
         }
@@ -312,7 +308,7 @@ final class Abertura {
             return true;
         }
         boolean pilar=de.getX()==para.getX() && de.getZ()==para.getZ() && para.getY()>de.getY();
-        if (mob.onGround() && !aqui.equals(de) && !aqui.equals(para) && Math.abs(aqui.getY()-de.getY())>1)
+        if (mob.onGround() && !aqui.equals(de) && !aqui.equals(para) && (Math.abs(aqui.getY()-de.getY())>1 || aqui.distManhattan(de)>1))
             return refazer();
         for (var v:vazios(de,para)) {
             // No pilar, o próprio bloco colocado ocupa a posição de partida.
