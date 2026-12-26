@@ -27,7 +27,7 @@
 | 3.17 | 0.12.1 • Recalcular rotas, reparar a saída e revisitar blocos pendentes | ChatGPT | implementado na branch chatgpt/rotas-escavacao |
 | 3.18 | 0.12.2 • Abrir acesso seguro antes da contenção de água e lava | ChatGPT | implementado na branch chatgpt/acesso-liquidos |
 | 3.19 | 0.13.0 • Barreiras preventivas e retomada de áreas com líquido | ChatGPT | implementado na branch chatgpt/barreiras-automaticas |
-| 3.20 | 0.14.0 • Recuperação automática durante a escavação | ChatGPT | em desenvolvimento na branch chatgpt/recuperacao-escavacao |
+| 3.20 | 0.14.0 • Recuperação automática durante a escavação | ChatGPT | implementado na branch chatgpt/recuperacao-escavacao |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |

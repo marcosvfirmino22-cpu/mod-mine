@@ -24,6 +24,14 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 
 Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
 
+## Recuperação automática durante a escavação (0.14.0)
+
+Se a rota de volta se romper, o ajudante procura um desvio a pé ou outra saída acessível na borda à mesma altura. Ele preserva a posição dos degraus reservados. Sem desvio, compara passagens retas de até oito blocos e reparos do piso. Prefere a ligação seca que consome menos material. Se for preciso, tenta vedar água ou lava dentro da seleção com **Conter líquidos** ativo. Confere o saldo livre da mochila e recalcula a passagem após cada colocação.
+
+O voo de recuperação depende de **Celular → Alcance → Voo automático** ou `/bot voo sim`. Ele só decola com espaço livre e um pouso seco ligado à saída. Pode tentar pousar perto de um alvo quando a aproximação a pé falhar. Ao pousar, restaura a aparência escolhida e reavalia a rota antes de trabalhar. O bot não minera, entrega nem coloca blocos durante esse voo. Use `/bot voo nao` para manter a recuperação em terra.
+
+Um bloco sob um jogador, uma barreira que ainda precisa de apoio ou um minério sem ferramenta adequada pode ficar pendente enquanto ele trabalha em outras colunas. Se a revisão não der resultado, o aviso explica o que falta. Com a saída perdida e sem alternativa segura, ele pausa antes de minerar. Perigo imediato, recipientes e proteções continuam interrompendo o trabalho. Corrija a causa indicada e use `/bot continuar`.
+
 ## Barreiras de contenção na escavação (0.13.0)
 
 Com **Conter líquidos** ligado, o bot tenta primeiro vedar o líquido de uma posição seca. Quando a pedra bloqueia a visão, ele procura uma abertura por cima ou remove uma obstrução natural na área selecionada. A mensagem **Abrindo margem** mostra a coordenada do líquido. Antes de cada golpe ele confere o terreno novamente. Depois de abrir, precisa alcançar uma face visível para colocar o bloco da mochila.

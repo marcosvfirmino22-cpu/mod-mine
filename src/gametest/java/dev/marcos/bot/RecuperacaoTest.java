@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 public class RecuperacaoTest {
-    private enum Caso { DESVIO, PASSAGEM, REPARO, AGUA, VOO, DESLIGADO, FERRAMENTA, OBSTRUIDA }
+    private enum Caso { DESVIO, PASSAGEM, REPARO, AGUA, VOO, DESLIGADO, FERRAMENTA, OBSTRUIDA, SEM_POUSO }
 
     @GameTest(maxTicks=1000) public void prefereDesvio(GameTestHelper t) { testar(t,Caso.DESVIO); }
     @GameTest(maxTicks=1000) public void ligaDuasMargens(GameTestHelper t) { testar(t,Caso.PASSAGEM); }
@@ -22,6 +22,8 @@ public class RecuperacaoTest {
     @GameTest(maxTicks=1000) public void semVooAguardaMaterial(GameTestHelper t) { testar(t,Caso.DESLIGADO); }
     @GameTest(maxTicks=1000) public void adiaObsidianaEMineraTerra(GameTestHelper t) { testar(t,Caso.FERRAMENTA); }
     @GameTest(maxTicks=1000) public void mudaSaidaBloqueada(GameTestHelper t) { testar(t,Caso.OBSTRUIDA); }
+
+    @GameTest(maxTicks=1000) public void resgateSomenteComPousoLivre(GameTestHelper t) { testar(t,Caso.SEM_POUSO); }
 
     private void testar(GameTestHelper t,Caso caso) {
         var n=t.getLevel();
@@ -33,7 +35,7 @@ public class RecuperacaoTest {
         b.vooHabilitado(caso!=Caso.DESLIGADO);
         b.bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
         int cx=mob.getBlockX()>>4;
-        var canto=Escavar.canto(cx+Math.floorMod(caso.ordinal()-cx,8),(mob.getBlockZ()>>4)+4);
+        var canto=Escavar.canto(cx+Math.floorMod(caso.ordinal()-cx,Caso.values().length),(mob.getBlockZ()>>4)+4);
         int y=n.getMaxY()-86;
         var entrada=canto.offset(-1,y,0);
         var inicio=entrada.east(caso==Caso.PASSAGEM?4:2);
@@ -66,7 +68,12 @@ public class RecuperacaoTest {
             por.accept(piso,Blocks.BEDROCK);
             por.accept(terra,Blocks.DIRT);
         }
-        if (caso!=Caso.VOO && caso!=Caso.DESLIGADO)
+        boolean resgate=caso==Caso.VOO || caso==Caso.SEM_POUSO;
+        if (caso==Caso.SEM_POUSO) {
+            por.accept(entrada.east().above(),Blocks.BEDROCK);
+            por.accept(entrada.above(2),Blocks.BEDROCK);
+        }
+        if (!resgate && caso!=Caso.DESLIGADO)
             b.bolsa.guardar(new ItemStack(Items.COBBLESTONE,3),true);
         else b.bolsa.guardar(new ItemStack(Items.COBBLESTONE,3)); // carga reservada
         mob.snapTo(inicio.getX()+.5,y,inicio.getZ()+.5,0,0);
@@ -76,7 +83,7 @@ public class RecuperacaoTest {
         new Escavar(b.bolsa,canto,y-1).salvar(salvo);
         salvo.putInt("camada",y);
         salvo.putLong("saidaPe",entrada.asLong());
-        salvo.putInt("escada",0);
+        salvo.putInt("escada",15); // A passagem de teste não ocupa a escada.
         b.iniciar(Escavar.restaurar(b.bolsa,salvo));
         float vida=mob.getHealth();
         boolean[] voou={false},construiu={false},retomou={false},adiou={false};
@@ -91,7 +98,7 @@ public class RecuperacaoTest {
                 && n.getBlockState(entrada.below()).is(Blocks.BEDROCK),msg);
             if (noAr || b.vooAtivo()) t.assertTrue(n.getBlockState(alvo)==antes,msg);
             if (b.vooAtivo()) {
-                t.assertTrue(caso==Caso.VOO && b.aparencia()==Aparencia.PAPAGAIO && mob.isNoGravity(),msg);
+                t.assertTrue(resgate && b.aparencia()==Aparencia.PAPAGAIO && mob.isNoGravity(),msg);
                 voou[0]=true;
             }
             if (antes!=n.getBlockState(alvo)) t.assertTrue(!mob.isNoGravity() && mob.onGround()
@@ -105,8 +112,12 @@ public class RecuperacaoTest {
                 construiu[0]=true;
             }
             if (b.pausado()) {
-                t.assertTrue(!retomou[0] && (caso==Caso.DESLIGADO || caso==Caso.FERRAMENTA),msg);
-                if (caso==Caso.DESLIGADO) {
+                t.assertTrue(!retomou[0] && (caso==Caso.DESLIGADO || caso==Caso.FERRAMENTA || caso==Caso.SEM_POUSO),msg);
+                if (caso==Caso.SEM_POUSO) {
+                    t.assertTrue(!voou[0] && !construiu[0] && mob.onGround() && !mob.isNoGravity()
+                        && n.getBlockState(alvo).is(Blocks.IRON_ORE),msg);
+                    n.removeBlock(entrada.east().above(),false);
+                } else if (caso==Caso.DESLIGADO) {
                     t.assertTrue(!voou[0] && !construiu[0] && n.getBlockState(alvo).is(Blocks.IRON_ORE)
                         && b.bolsa.countItem(Items.COBBLESTONE)==3,msg);
                     b.bolsa.setItem(7,new ItemStack(Items.COBBLESTONE));
@@ -121,8 +132,8 @@ public class RecuperacaoTest {
             if (b.ocupado()) return;
             boolean obra=caso==Caso.PASSAGEM || caso==Caso.REPARO || caso==Caso.AGUA || caso==Caso.DESLIGADO;
             t.assertTrue(n.getBlockState(alvo).isAir() && (caso==Caso.FERRAMENTA || ferro[0]==1)
-                && (caso==Caso.VOO)==voou[0] && construiu[0]==obra && mob.onGround() && !mob.isNoGravity()
-                && (caso==Caso.DESLIGADO || caso==Caso.FERRAMENTA)==retomou[0],msg);
+                && resgate==voou[0] && construiu[0]==obra && mob.onGround() && !mob.isNoGravity()
+                && (caso==Caso.DESLIGADO || caso==Caso.FERRAMENTA || caso==Caso.SEM_POUSO)==retomou[0],msg);
             System.out.println("RECUPERA_OK "+msg);
             b.remover();
             dono.discard();

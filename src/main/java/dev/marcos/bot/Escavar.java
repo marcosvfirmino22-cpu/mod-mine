@@ -193,8 +193,19 @@ final class Escavar implements Trabalho {
         }
         var mapa=rota.buscar(de,rota.saida,null);
         if (!mapa.containsKey(rota.saida)) return semRetorno(mapa);
-        if (!Caminho.andar(corpo,mapa,rota.saida))
-            return pausa("Saída bloqueada. Restaure os degraus até " + rota.saida.toShortString() + ".");
+        if (!Caminho.andar(corpo,mapa,rota.saida)) {
+            // A navegação recusou o primeiro passo. Procure outra ligação
+            // que dispense esse apoio, mesmo com um mapa ainda conectado.
+            var passo=rota.saida;
+            while (!mapa.get(passo).equals(de)) passo=mapa.get(passo);
+            var desvio=rota.buscar(de,null,passo.below());
+            if (!desvio.containsKey(rota.saida)) return semRetorno(desvio);
+            if (!Caminho.andar(corpo,desvio,rota.saida)) {
+                if (bolsa.bot!=null && voosTentados.add(rota.saida)
+                        && bolsa.bot.recuperar(this,rota.saida,Set.of(rota.saida))) return Estado.TRABALHANDO;
+                return pausa("Saída bloqueada. Confira a passagem até "+rota.saida.toShortString()+".");
+            }
+        }
         navegando = 45;
         return Estado.TRABALHANDO;
     }
@@ -402,7 +413,9 @@ final class Escavar implements Trabalho {
         }
         var outra=rota.buscar(rota.saida,null,Caminho.apoioPerigoso(corpo));
         var acao=recuperacao.resolver(this,rota,mapa,outra.keySet(),
-            p->contem(canto,p) && p.getY()>=fundo && !isoladas.get(indice(p)) && !contencao(p),obra);
+            p->contem(canto,p) && p.getY()>=fundo && !isoladas.get(indice(p)) && !contencao(p)
+                && !(degrau(p.below()) && Caminho.piso(mundo,p.below()))
+                && !(degrau(p.below(2)) && Caminho.piso(mundo,p.below(2))),obra);
         if (acao!=Recuperacao.Acao.FALHOU) {
             if (acao==Recuperacao.Acao.ANDANDO) { navegando=45; passos++; }
             novasRotas();
