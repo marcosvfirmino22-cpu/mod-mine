@@ -209,6 +209,16 @@ final class Escavar implements Trabalho {
             desistirDaPosicao();
             return false;
         }
+        if (!de.equals(t.pes) && ajustes<6) {
+            // Caminho.andar percorre até oito casas por trecho. Recalcule o
+            // próximo trecho sem marcar o destino distante como inalcançável.
+            var mapa=rota.buscar(de,null,null);
+            if (mapa.containsKey(rota.saida) && Caminho.andar(corpo,mapa,t.pes)) {
+                navegando=45;
+                passos++;
+                return true;
+            }
+        }
         if (de.equals(t.pes)) {
             if (!Caminho.apoia(corpo,t.bloco) && mirar(t.bloco,corpo.getEyePosition())!=null
                     && rota.voltarPossivel(de,t.bloco)) {
@@ -268,12 +278,12 @@ final class Escavar implements Trabalho {
     private Estado revisar() {
         pendentes.removeIf(p->mundo.getBlockState(p).isAir() || contencao(p) || degrau(p));
         if (pendentes.isEmpty()) return voltar(Estado.TERMINOU);
-        var primeiro=pendentes.iterator().next();
-        y=pendentes.stream().mapToInt(BlockPos::getY).max().orElseThrow();
+        var primeiro=pendentes.stream().max(Comparator.comparingInt(BlockPos::getY)).orElseThrow();
+        y=primeiro.getY();
         // As colunas fechadas por rocha matriz abaixo não ocultam blocos acima.
         fechadas.clear();
         if (revisando && !avancou) {
-            String causa=falta!=null ? falta : "Sem posição segura com visão e caminho de volta.";
+            String causa=falta!=null ? falta : "Sem visão ou apoio com caminho de volta. Prepare uma rampa.";
             String total=pendentes.size()==1?"1 bloco pendente":pendentes.size()+" blocos pendentes";
             return pausa(total+". Confira "+primeiro.toShortString()+". "+causa);
         }

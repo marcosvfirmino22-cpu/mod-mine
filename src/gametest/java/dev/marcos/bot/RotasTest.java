@@ -34,7 +34,7 @@ public class RotasTest {
             b.bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
             vida=mob.getHealth();
             int cx=mob.getBlockX()>>4;
-            canto=Escavar.canto(cx+Math.floorMod(indice-cx,6),(mob.getBlockZ()>>4)-4);
+            canto=Escavar.canto(cx+Math.floorMod(indice-cx,6),(mob.getBlockZ()>>4)-(indice>=6?7:4));
             entrada=canto.offset(-1,n.getMaxY()-64,0);
             b.bolsa.regioes.acompanhar(n,entrada);
             por(entrada.below(),Blocks.BEDROCK);
@@ -178,6 +178,31 @@ public class RotasTest {
                 i.b.remover();
                 for (var p:i.colocados) i.n.removeBlock(p,false);
                 t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=1000) public void miraBloqueadaDuranteAObra(GameTestHelper t) {
+        var i=new Ilha(t,6,1);
+        var alvo=i.entrada.east(8);
+        var obstaculo=alvo.west();
+        i.por(alvo,Blocks.IRON_ORE);
+        i.b.bolsa.guardar(new ItemStack(Items.COBBLESTONE,12),true);
+        boolean[] mudou={false},desobstruiu={false};
+        t.onEachTick(()->{
+            var estado=i.rodar();
+            if (!mudou[0] && i.b.bolsa.ponte(i.entrada.east().below())) {
+                i.por(obstaculo,Blocks.DIRT);
+                i.por(obstaculo.above(),Blocks.BEDROCK);
+                mudou[0]=true;
+            }
+            t.assertTrue(estado!=Trabalho.Estado.PAUSADO,i.msg());
+            if (mudou[0] && i.n.getBlockState(obstaculo).isAir() && i.n.getBlockState(alvo).is(Blocks.IRON_ORE))
+                desobstruiu[0]=true;
+            if (estado==Trabalho.Estado.TERMINOU) {
+                t.assertTrue(desobstruiu[0] && i.b.bolsa.countItem(Items.RAW_IRON)==1 && i.b.bolsa.countItem(Items.DIRT)==1
+                    && i.n.getBlockState(obstaculo.above()).is(Blocks.BEDROCK),i.msg());
+                i.fim("nova mira");
             }
         });
     }

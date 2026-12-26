@@ -108,6 +108,16 @@ O comando aceita de 1 a 4096 troncos. Use Tab para completar a espécie. Os nome
 - A fabricação automática tenta pedra, madeira, cobre e ferro, nessa ordem, desde que a ferramenta sirva para o bloco. Diamantes só são usados com ordem expressa, como `/bot fabricar picareta diamante`. Minérios brutos não substituem barras. A fabricação usa materiais da mochila, sem retirar itens do baú.
 - Para começar com uma picareta de pedra, coloque ao menos dois troncos e três pedregulhos na mochila. Leve reservas para uma escavação longa. Se uma ferramenta quebrar, ele procura outra ou tenta fabricar uma nova. A escavação pode usar materiais coletados. Durante um pedido de madeira, os troncos do pedido ficam reservados para entrega.
 
+## Rotas e blocos pendentes (0.12.1)
+
+A coordenada do **bloco pendente** indica o alvo da escavação. A **saída** é o ponto de retorno na borda externa. Por exemplo, na chunk (1, −8), X vai de 16 a 31 e Z de −128 a −113. O bloco (17, 44, −128) está dentro da área.
+
+O ajudante tenta outras faces visíveis, muda de posição no apoio e procura outras rotas a pé. Também pode construir uma ponte com uma curva de 90° de até 16 blocos no total. Se perder a visão durante a obra, ele recalcula antes de quebrar. Os materiais continuam saindo da mochila.
+
+Quando esgota as opções de acesso, ele registra os blocos pendentes e segue para o restante seguro. O contador aparece em `/bot status`. A lista fica salva com a tarefa. Antes de concluir, ele volta às camadas pendentes. Se uma revisão inteira não liberar mais nenhum bloco, pausa com a quantidade restante e uma coordenada. Resolva a causa e use `/bot continuar`.
+
+Se um único degrau ausente puder reconectar a escada à saída, ele tenta repô-lo com um bloco sólido disponível. Quando a passagem não puder ser recuperada com segurança, o bot pausa antes de minerar. Confira a escada, o espaço para a cabeça e a entrada.
+
 ## Escavar uma chunk
 
 **A operação remove também blocos de construções. Não há comando para desfazer.** Prefira testar em uma cópia do mundo. Deixe o depósito fora da área.

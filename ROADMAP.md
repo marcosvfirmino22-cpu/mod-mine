@@ -24,7 +24,7 @@
 | 3.14 | 0.11.0 • Barreira contra água e lava | Claude | branch `claude/abrir-caminho`, conferir no jogo |
 | 3.15 | 0.11.1 • Conter e substituir líquidos ao alcance, com aproximação a pé | ChatGPT | implementado na branch chatgpt/contencao-liquidos |
 | 3.16 | 0.12.0 • Pontes, escadas e pilares para chegar ao ponto de quebra | ChatGPT | implementado na branch chatgpt/alcance-obras |
-| 3.17 | 0.12.1 • Recalcular rotas, reparar a saída e revisitar blocos pendentes | ChatGPT | em desenvolvimento |
+| 3.17 | 0.12.1 • Recalcular rotas, reparar a saída e revisitar blocos pendentes | ChatGPT | implementado na branch chatgpt/rotas-escavacao |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |
