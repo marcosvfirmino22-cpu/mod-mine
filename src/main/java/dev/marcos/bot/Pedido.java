@@ -187,6 +187,7 @@ final class Pedido implements Trabalho {
             return Estado.TRABALHANDO;
         }
         if (!seguro(n,alvo)) {
+            if (semMaterial) return pausa("Faltam blocos para a barreira. Reponha pedra ou terra e continue.");
             quebra.limpar();
             ignorados.add(alvo);
             alvo=null;

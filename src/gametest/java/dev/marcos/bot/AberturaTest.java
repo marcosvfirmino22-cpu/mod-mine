@@ -153,7 +153,7 @@ public class AberturaTest {
         var mundo=t.getLevel();
         var mob=b.corpo();
         var canto=Escavar.canto(mob.getBlockX()>>4,mob.getBlockZ()>>4);
-        int y=mundo.getMaxY()-12;
+        int y=mundo.getMaxY()-(liquido==Blocks.WATER ? 16 : 12);
         var inicio=canto.offset(-1,y,liquido==Blocks.WATER?4:11);
         var p=inicio.east(9);
         var minerio=inicio.east(5).north();
@@ -164,13 +164,15 @@ public class AberturaTest {
         mundo.setBlockAndUpdate(minerio,Blocks.IRON_ORE.defaultBlockState());
         mundo.setBlockAndUpdate(p,liquido.defaultBlockState());
         mob.snapTo(inicio.getX()+0.5,y,inicio.getZ()+0.5,0,0);
+        b.bolsa.regioes.acompanhar(mundo,inicio);
         var tarefa=new Escavar(b.bolsa,canto,y);
         boolean[] tapou={false};
         float vida=mob.getHealth();
         t.onEachTick(()->{
+            b.bolsa.regioes.acompanhar(mundo,mob.blockPosition());
             var estado=tarefa.tick();
             String msg=tarefa.descricao()+" • "+tarefa.bloqueio()+" "+mob.position()+" relativo "+mob.blockPosition().subtract(inicio)
-                +" "+liquido+" "+mundo.getBlockState(p)+" "+mundo.getBlockState(minerio)+" tick "+t.getTick();
+                +" chão="+mob.onGround()+" removido="+mob.isRemoved()+" idade="+mob.tickCount+" "+liquido+" "+mundo.getBlockState(p)+" "+mundo.getBlockState(minerio)+" tick "+t.getTick();
             if (t.getTick()%100==0) System.out.println("DIQUE "+msg);
             t.assertTrue(t.getTick()<780,msg);
             t.assertTrue(estado!=Trabalho.Estado.PAUSADO && mob.getHealth()==vida && !mob.isNoGravity(),msg);

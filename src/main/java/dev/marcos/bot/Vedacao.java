@@ -50,7 +50,7 @@ final class Vedacao {
 
     // Um bloco encharcado, alga ou recipiente nunca vira material de aterro.
     static boolean tapavel(Mochila bolsa,ServerLevel mundo,BlockPos p) {
-        if (!bolsa.cavar || !bolsa.podeQuebrar(mundo,p)) return false;
+        if (!bolsa.conterLiquidos || !bolsa.podeQuebrar(mundo,p)) return false;
         var b=mundo.getBlockState(p);
         return b.is(Blocks.WATER) || b.is(Blocks.LAVA);
     }
@@ -111,12 +111,14 @@ final class Vedacao {
     /** Uma ação por vez. Após caminhar, consulte os líquidos e a face novamente. */
     boolean conter(List<BlockPos> alvos,Caminho rota,BlockPos retirar) {
         var de=corpo.blockPosition();
+        if (!bolsa.conterLiquidos) return falha("Contenção desligada. Ative Conter líquidos.");
         var ordem=new ArrayList<>(alvos);
         ordem.sort(Comparator.<BlockPos>comparingInt(p->mundo.getFluidState(p).isSource()?0:1)
             .thenComparingDouble(p->p.distSqr(de)));
         var primeiro=ordem.getFirst();
+        ordem.removeIf(p->!tapavel(bolsa,mundo,p) || !mundo.getEntities(corpo,new AABB(p)).isEmpty());
+        if (ordem.isEmpty()) return falha("Líquido protegido ou espaço ocupado em "+primeiro.toShortString()+".");
         String onde=" em "+primeiro.toShortString()+".";
-        if (!bolsa.cavar) return falha("Contenção desligada. Ative Abrir caminho.");
         if (!temBlocos(bolsa)) return falha("Faltam blocos para conter o líquido"+onde+" Reponha pedra ou terra e continue.");
         if (++tentativas>16) return falha("Não consegui chegar à margem"+onde);
         if (!corpo.onGround()) return true;
@@ -125,7 +127,6 @@ final class Vedacao {
         var mapa=rota.buscar(de,null,Caminho.apoioPerigoso(corpo));
         if (rota.saida!=null && !mapa.containsKey(rota.saida)) return falha("Sem caminho de volta à borda.");
         for (var p:ordem) {
-            if (!tapavel(bolsa,mundo,p) || !mundo.getEntities(corpo,new AABB(p)).isEmpty()) continue;
             boolean lava=mundo.getBlockState(p).is(Blocks.LAVA);
             if (tapar(bolsa,p)) {
                 status=lava ? " • Contendo lava" : " • Contendo água";
@@ -140,8 +141,7 @@ final class Vedacao {
             var centro=Vec3.atBottomCenterOf(pes);
             var olho=centro.add(0,corpo.getEyeHeight(),0);
             for (var p:ordem) {
-                if (pes.distSqr(p)>58 || !tapavel(bolsa,mundo,p)
-                        || !mundo.getEntities(corpo,new AABB(p)).isEmpty() || mirar(bolsa,p,olho)==null) continue;
+                if (pes.distSqr(p)>58 || mirar(bolsa,p,olho)==null) continue;
                 if (de.equals(pes)) {
                     if (corpo.position().distanceToSqr(centro)<0.005) continue;
                     corpo.getMoveControl().setWantedPosition(centro.x,centro.y,centro.z,Bot.PASSO);
@@ -161,7 +161,7 @@ final class Vedacao {
     static boolean recolher(Mochila bolsa,Quebra quebra) {
         var corpo=bolsa.corpo;
         var mundo=(ServerLevel)corpo.level();
-        if (!bolsa.cavar || !corpo.onGround() || !Caminho.seguro(mundo,corpo.blockPosition())) return false;
+        if (!bolsa.conterLiquidos || !corpo.onGround() || !Caminho.seguro(mundo,corpo.blockPosition())) return false;
         for (var i=bolsa.barreiras.entrySet().iterator();i.hasNext();) {
             var entrada=i.next();
             var p=entrada.getKey();

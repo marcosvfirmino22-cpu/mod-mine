@@ -56,6 +56,7 @@ final class Mochila extends SimpleContainer {
     boolean construirAoSeguir = true;
     /** Cavar, fazer degraus e pilar para chegar ao destino. */
     boolean cavar = true;
+    boolean conterLiquidos = true;
     /** Barreiras colocadas contra líquidos, para recolher quando sobrarem. */
     final java.util.LinkedHashMap<BlockPos,Block> barreiras = new java.util.LinkedHashMap<>();
 
@@ -306,6 +307,7 @@ final class Mochila extends SimpleContainer {
         nbt.putBoolean("construirAoSeguir",construirAoSeguir);
         nbt.putBoolean("preferenciaObrasMigrada",true);
         nbt.putBoolean("cavar",cavar);
+        nbt.putBoolean("conterLiquidos",conterLiquidos);
         var saldo=new HashMap<Item,Integer>();
         if (!pontes.isEmpty() || !barreiras.isEmpty()) {
             nbt.putString("mundoPontes",corpo.level().dimension().identifier().toString());
@@ -336,6 +338,7 @@ final class Mochila extends SimpleContainer {
         construirAoSeguir=!nbt.getBooleanOr("preferenciaObrasMigrada",false)
             || nbt.getBooleanOr("construirAoSeguir",true);
         cavar=nbt.getBooleanOr("cavar",true);
+        conterLiquidos=nbt.getBooleanOr("conterLiquidos",cavar);
         escavados.clear();
         barreiras.clear();
         if (corpo.level().dimension().identifier().toString().equals(nbt.getStringOr("mundoPontes",""))) {

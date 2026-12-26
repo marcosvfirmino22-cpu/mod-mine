@@ -195,7 +195,7 @@ final class Escavar implements Trabalho {
     // Se houver um rio fora da seleção, use a própria parede da borda como dique.
     // O mesmo vale para o fundo. Nunca substitua o líquido de outra chunk.
     private boolean contencao(BlockPos p) {
-        if (!bolsa.cavar) return false;
+        if (!bolsa.conterLiquidos) return false;
         for (var d:Direction.values()) {
             var v=p.relative(d);
             if ((!contem(canto,v) || v.getY()<fundo) && mundo.isLoaded(v) && !mundo.getFluidState(v).isEmpty())
@@ -256,7 +256,7 @@ final class Escavar implements Trabalho {
                     var p = canto.offset(i&15,y,i>>4);
                     var b = mundo.getBlockState(p);
                     if (b.isAir()) continue;
-                    if (bolsa.cavar && Vedacao.tapavel(bolsa,mundo,p)) { liquidos.add(p); continue; }
+                    if (bolsa.conterLiquidos && Vedacao.tapavel(bolsa,mundo,p)) { liquidos.add(p); continue; }
                     if (!b.getFluidState().isEmpty() || b.hasBlockEntity())
                         return pausa("Remova o líquido ou bloco especial em " + p.toShortString() + ".");
                     if (b.getDestroySpeed(mundo,p)<0) { fechadas.set(i); continue; }
@@ -335,7 +335,7 @@ final class Escavar implements Trabalho {
             if (!mundo.isLoaded(lado)) return pausa("Carregue a área ao redor de " + alvo.toShortString() + ".");
             if (mundo.getFluidState(lado).isEmpty()) continue;
             // Líquido abaixo não sobe. A próxima camada será contida antes de pisar nela.
-            if (dir==Direction.DOWN && bolsa.cavar && lado.getY()>=fundo) continue;
+            if (dir==Direction.DOWN && bolsa.conterLiquidos && lado.getY()>=fundo) continue;
             if (!contem(canto,lado) || lado.getY()<fundo || !Vedacao.tapavel(bolsa,mundo,lado))
                 return pausa("Há líquido protegido junto de " + alvo.toShortString() + ". Drene ou isole a área.");
             riscos.add(lado);

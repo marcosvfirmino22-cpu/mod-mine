@@ -35,9 +35,9 @@ public class ContencaoTest {
             n.setBlockAndUpdate(perto,Blocks.OAK_SLAB.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED,true));
             t.assertTrue(!Vedacao.tapar(b.bolsa,perto),"Substituiu laje encharcada");
             n.setBlockAndUpdate(perto,Blocks.WATER.defaultBlockState());
-            b.bolsa.cavar=false;
+            b.bolsa.conterLiquidos=false;
             t.assertTrue(!Vedacao.tapar(b.bolsa,perto),"Ignorou a opção desligada");
-            b.bolsa.cavar=true;
+            b.bolsa.conterLiquidos=true;
             t.spawn(EntityTypes.ARMOR_STAND,3,66,3);
             t.assertTrue(!Vedacao.tapar(b.bolsa,perto) && Ponte.blocos(b.bolsa)==8,"Soterrou uma entidade ou gastou material");
             n.removeBlock(longe,false);

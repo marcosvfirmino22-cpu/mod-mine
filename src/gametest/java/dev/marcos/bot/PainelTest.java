@@ -26,7 +26,10 @@ public class PainelTest {
         Painel.responder(p,"pausar");
         t.assertTrue(bot.status().contains("Sem apoio."),"Perdeu o motivo da pausa");
         Painel.responder(p,"obras nao");
+        Painel.responder(p,"liquidos nao");
         var retorno=com.google.gson.JsonParser.parseString(Painel.responder(p,"chamar")).getAsJsonObject();
+        t.assertTrue(!retorno.get("liquidos").getAsBoolean() && retorno.get("cavar").getAsBoolean(),
+            "Não preservou contenção independente de abrir caminho");
         t.assertTrue(!retorno.get("obras").getAsBoolean(),"Chamar reativou as obras");
         Painel.responder(p,"remover");
         t.succeed();

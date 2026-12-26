@@ -300,17 +300,20 @@ public final class TelaCelular extends Screen {
     private void alcance() {
         centro("Raio de coleta",110,38,AZUL);
         int i=0;
-        for (int r:new int[]{32,64,96,128}) opcao(i++,55,29,r+" blocos",numero("raio")==r,()->enviar("raio "+r));
-        centro("Blocos para obras • "+numero("blocosObra"),110,118,AZUL);
+        for (int r:new int[]{32,64,96,128}) opcao(i++,49,22,r+" blocos",numero("raio")==r,()->enviar("raio "+r));
+        centro(cabe("Obras "+numero("blocosObra")+" • Contenção "+numero("blocosSecos"),196),110,95,AZUL);
         boolean obras=sim("obras");
-        botao(10,133,200,20,"Construir ao seguir • "+(obras?"Sim":"Não"),obras?VERDE:CARTAO,
+        botao(10,108,200,19,"Construir ao seguir • "+(obras?"Sim":"Não"),obras?VERDE:CARTAO,
             ()->enviar(obras?"obras nao":"obras sim"));
         boolean voo=sim("voo");
-        botao(10,156,200,20,"Voo automático • "+(voo?"Sim":"Não"),voo?VERDE:CARTAO,
+        botao(10,130,200,19,"Voo automático • "+(voo?"Sim":"Não"),voo?VERDE:CARTAO,
             ()->enviar(voo?"voo nao":"voo sim"));
         boolean cavar=sim("cavar");
-        botao(10,179,200,20,"Abrir caminho (cavar) • "+(cavar?"Sim":"Não"),cavar?VERDE:CARTAO,
+        botao(10,152,200,19,"Abrir caminho (cavar) • "+(cavar?"Sim":"Não"),cavar?VERDE:CARTAO,
             ()->enviar(cavar?"cavar nao":"cavar sim"));
+        boolean liquidos=sim("liquidos");
+        botao(10,174,200,19,"Conter líquidos • "+(liquidos?"Sim":"Não"),liquidos?VERDE:CARTAO,
+            ()->enviar(liquidos?"liquidos nao":"liquidos sim"));
     }
 
     private void mochila() {
