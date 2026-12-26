@@ -151,18 +151,25 @@ final class Caminho {
     }
 
     private Map<BlockPos,BlockPos> buscar(BlockPos inicio, BlockPos ate, BlockPos retirar,int tolerancia) {
-        return buscar(inicio,ate,retirar,tolerancia,null);
+        return buscar(inicio,ate,retirar,tolerancia,null,Set.of());
     }
 
     // Para simular a volta após desmontar o pilar, libere apenas os blocos
     // confirmados da coluna e nunca conte o próprio pilar como apoio de saída.
     boolean voltarDoPilar(Pilar pilar,BlockPos retirar) {
-        return pilar.integro() && buscar(pilar.base(),saida,retirar,0,pilar).containsKey(saida);
+        return pilar.integro() && buscar(pilar.base(),saida,retirar,0,pilar,Set.of()).containsKey(saida);
     }
 
-    private Map<BlockPos,BlockPos> buscar(BlockPos inicio,BlockPos ate,BlockPos retirar,int tolerancia,Pilar pilar) {
+    // Simule as paredes prontas sem colocar blocos no mundo nem contar
+    // com a pedra que será aberta. Os novos blocos não servem de atalho.
+    Set<BlockPos> retornoComDique(BlockPos retirar,Set<BlockPos> paredes) {
+        return buscar(saida,null,retirar,0,null,paredes).keySet();
+    }
+
+    private Map<BlockPos,BlockPos> buscar(BlockPos inicio,BlockPos ate,BlockPos retirar,int tolerancia,
+                                          Pilar pilar,Set<BlockPos> paredes) {
         Map<BlockPos,BlockPos> anterior = new LinkedHashMap<>();
-        if (inicio.below().equals(retirar) || (pilar==null && !seguro(nivel,inicio))) return anterior;
+        if (paredes.contains(inicio) || paredes.contains(inicio.above()) || inicio.below().equals(retirar) || (pilar==null && !seguro(nivel,inicio))) return anterior;
         anterior.put(inicio, inicio);
         var fila = new ArrayDeque<BlockPos>();
         fila.add(inicio);
@@ -178,9 +185,11 @@ final class Caminho {
                 var b = !livre(nivel, lateral) ? lateral.above()
                     : piso(nivel, lateral.below()) ? lateral : lateral.below();
                 if (anterior.containsKey(b) || b.below().equals(retirar) || !seguro(nivel, b)) continue;
+                if (!paredes.isEmpty() && (paredes.contains(b) || paredes.contains(b.above()))) continue;
                 if (pilar!=null && pilar.ocupa(b.below())) continue;
                 if (a.getY()!=b.getY()) {
                     var teto=(a.getY()<b.getY()?a:b).above(2);
+                    if (paredes.contains(teto)) continue;
                     if (!livre(nivel,teto) && (pilar==null || !pilar.ocupa(teto))) continue;
                 }
                 anterior.put(b, a);

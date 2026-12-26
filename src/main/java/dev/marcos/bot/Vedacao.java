@@ -82,12 +82,27 @@ final class Vedacao {
     }
 
     static boolean tapar(Mochila bolsa,BlockPos p) {
+        return colocar(bolsa,p,false);
+    }
+
+    boolean erguer(BlockPos p) {
+        if (!colocar(bolsa,p,true)) return false;
+        status=" • Construindo barreira em "+p.toShortString();
+        espera=6;
+        return true;
+    }
+
+    private static boolean colocar(Mochila bolsa,BlockPos p,boolean parede) {
         var mob=bolsa.corpo;
         var mundo=(ServerLevel)mob.level();
+        if (parede) {
+            if (!bolsa.conterLiquidos || !bolsa.podeQuebrar(mundo,p) || !mundo.getBlockState(p).isAir()
+                    || Ponte.blocos(bolsa,false)<2) return false;
+        } else if (!tapavel(bolsa,mundo,p)) return false;
         var pes=mob.blockPosition();
         if (!mob.onGround() || mob.isNoGravity() || !Caminho.seguro(mundo,pes)
                 || !Caminho.apoia(mob,pes.below()) || mob.isInWater() || mob.isInLava()
-                || !tapavel(bolsa,mundo,p) || mob.getBoundingBox().intersects(new AABB(p))
+                || mob.getBoundingBox().intersects(new AABB(p))
                 || !mundo.getEntities(mob,new AABB(p)).isEmpty()) return false;
         var mira=mirar(bolsa,p,mob.getEyePosition());
         if (mira==null) return false;
@@ -129,6 +144,19 @@ final class Vedacao {
         if (rota==null) rota=new Caminho(mundo,null,null);
         var mapa=rota.buscar(de,null,Caminho.apoioPerigoso(corpo));
         if (rota.saida!=null && !mapa.containsKey(rota.saida)) return falha("Sem caminho de volta à borda.");
+        // Em escavações, tente chegar às fontes antes de gastar a reserva
+        // com correntes próximas que se formariam de novo.
+        int corte=0;
+        if (rota.saida!=null) while (corte<ordem.size() && mundo.getFluidState(ordem.get(corte)).isSource()) corte++;
+        if (tentar(ordem.subList(0,corte),mapa,retirar) || tentar(ordem.subList(corte,ordem.size()),mapa,retirar))
+            return true;
+        semAcesso=true;
+        return falha("Sem face visível ou acesso seco para conter o líquido"+onde+" Abra acesso pela margem.");
+    }
+
+    private boolean tentar(List<BlockPos> ordem,java.util.Map<BlockPos,BlockPos> mapa,BlockPos retirar) {
+        if (ordem.isEmpty()) return false;
+        var de=corpo.blockPosition();
         for (var p:ordem) {
             boolean lava=mundo.getBlockState(p).is(Blocks.LAVA);
             if (tapar(bolsa,p)) {
@@ -157,8 +185,19 @@ final class Vedacao {
                 return true;
             }
         }
-        semAcesso=true;
-        return falha("Sem face visível ou acesso seco para conter o líquido"+onde+" Abra acesso pela margem.");
+        return false;
+    }
+
+    static boolean podeDesmontar(Mochila bolsa,BlockPos p) {
+        var mundo=(ServerLevel)bolsa.corpo.level();
+        if (!mundo.getEntities(bolsa.corpo,new AABB(p.above())).isEmpty()
+                || mundo.getBlockState(p.above()).getBlock() instanceof FallingBlock) return false;
+        for (var d:Direction.values()) {
+            var v=p.relative(d);
+            if (!mundo.isLoaded(v) || !mundo.getFluidState(v).isEmpty()
+                    || mundo.getBlockState(v).hasBlockEntity()) return false;
+        }
+        return true;
     }
 
     /** Retire apenas a própria barreira, sem soltar líquido, areia ou um jogador. */
@@ -172,15 +211,7 @@ final class Vedacao {
             if (!mundo.isLoaded(p)) continue;
             if (!mundo.getBlockState(p).is(entrada.getValue())) { i.remove(); continue; }
             if (corpo.blockPosition().distSqr(p)>58 || Caminho.apoia(corpo,p)
-                    || !bolsa.podeQuebrar(mundo,p) || !mundo.getEntities(corpo,new AABB(p.above())).isEmpty()
-                    || mundo.getBlockState(p.above()).getBlock() instanceof FallingBlock) continue;
-            boolean segura=true;
-            for (var d:Direction.values()) {
-                var v=p.relative(d);
-                if (!mundo.isLoaded(v) || !mundo.getFluidState(v).isEmpty()
-                        || mundo.getBlockState(v).hasBlockEntity()) { segura=false; break; }
-            }
-            if (!segura) continue;
+                    || !bolsa.podeQuebrar(mundo,p) || !podeDesmontar(bolsa,p)) continue;
             var mira=Quebra.pontoDeCorte(mundo,corpo,p);
             if (mira==null) continue;
             var resultado=quebra.cortar(p,mira,true);
