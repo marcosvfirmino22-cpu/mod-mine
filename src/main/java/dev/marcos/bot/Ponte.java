@@ -258,6 +258,70 @@ final class Ponte {
         return Quebra.pontoDeCorte(mundo,bolsa.corpo,alvo,olho)!=null;
     }
 
+    private boolean oculta(Trecho trecho,BlockPos alvo) {
+        if (alvo.getY()>=trecho.margem.getY()) return false;
+        var olho=Vec3.atBottomCenterOf(trecho.margem).add(0,bolsa.corpo.getEyeHeight(),0);
+        var hit=Quebra.pontoDeCorte(mundo,bolsa.corpo,alvo,olho);
+        return hit==null || trecho.passos.stream().anyMatch(s->new AABB(s.pos).clip(olho,hit).isPresent());
+    }
+
+    /** A segunda perna começa sobre o último bloco da primeira. Cada apoio
+     * precisa estar livre, dentro da área e ligado à rota de volta. */
+    private Trecho curva(BlockPos inicio,Direction eixo,int primeira,Direction outro,int segunda,
+                         BlockPos alvo,java.util.function.Predicate<BlockPos> permitido) {
+        var passos=new ArrayList<Passo>();
+        var pes=inicio;
+        for (int i=0;i<primeira+segunda;i++) {
+            var piso=pes.relative(i<primeira?eixo:outro).below();
+            if (piso.equals(alvo) || !permitido.test(piso) || !livre(piso)
+                    || !bolsa.podeQuebrar(mundo,pes.below()) || !mundo.getEntities(bolsa.corpo,new AABB(piso)).isEmpty())
+                return null;
+            passos.add(new Passo(piso,pes,pes.below()));
+            pes=piso.above();
+        }
+        return new Trecho(inicio,passos,pes,false);
+    }
+
+    // Fallback local para um minério na diagonal ou uma obra reta bloqueada.
+    private Trecho alternativa(Map<BlockPos,BlockPos> mapa,BlockPos alvo,
+                               java.util.function.Predicate<BlockPos> permitido) {
+        Trecho melhor=null;
+        int custo=Integer.MAX_VALUE;
+        var origem=bolsa.corpo.blockPosition();
+        for (var p:mapa.keySet()) {
+            int dx=alvo.getX()-p.getX(), dz=alvo.getZ()-p.getZ();
+            int andar=p.distManhattan(origem);
+            if (andar>20 || andar>=custo || Math.abs(dx)+Math.abs(dz)>MAXIMO+7
+                    || alvo.getY()<p.getY()-3 || alvo.getY()>p.getY()+6
+                    || mundo.getBlockState(p.below()).hasBlockEntity()
+                    || mundo.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.LEAVES)) continue;
+            for (var d:Direction.Plane.HORIZONTAL) {
+                if (!mundo.isLoaded(p.relative(d)) || !mundo.getBlockState(p.relative(d).below()).isAir()) continue;
+                int a=dx*d.getStepX()+dz*d.getStepZ();
+                if (a<0) continue;
+                for (var lado:new Direction[]{d.getClockWise(),d.getCounterClockWise()}) {
+                    int b=dx*lado.getStepX()+dz*lado.getStepZ();
+                    if (b<1) continue;
+                    for (int l1=Math.max(1,a-4);l1<=Math.min(15,Math.max(1,a));l1++) {
+                        for (int l2=Math.max(1,b-4);l2<=Math.min(MAXIMO-l1,b);l2++) {
+                            int c=andar+4*(l1+l2);
+                            if (c>=custo) break;
+                            var fim=p.relative(d,l1).relative(lado,l2);
+                            if (!permitido.test(fim.below()) || !mundo.getBlockState(fim.below()).isAir()
+                                    || !visao(fim,alvo)) continue;
+                            var trecho=curva(p,d,l1,lado,l2,alvo,permitido);
+                            if (trecho==null || oculta(trecho,alvo)) continue;
+                            melhor=trecho;
+                            custo=c;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        return melhor;
+    }
+
     /** Uma passarela de trabalho pode terminar no ar, sem uma segunda margem.
      * A última casa é escolhida pelo raio até o bloco, e não pela distância ao centro. */
     boolean paraQuebrar(BlockPos alvo,Caminho rota,java.util.function.Predicate<BlockPos> permitido) {
@@ -314,11 +378,7 @@ final class Ponte {
                         if (trecho==null || trecho.passos.stream().anyMatch(s->!permitido.test(s.pos))) continue;
                         // Um tabuleiro acima do minério pode esconder a face que
                         // era visível antes de construir. Considere o piso futuro.
-                        if (rota.saida!=null && alvo.getY()<pes.getY()) {
-                            var olho=Vec3.atBottomCenterOf(pes).add(0,mob.getEyeHeight(),0);
-                            var hit=Quebra.pontoDeCorte(mundo,mob,alvo,olho);
-                            if (hit==null || trecho.passos.stream().anyMatch(s->new AABB(s.pos).clip(olho,hit).isPresent())) continue;
-                        }
+                        if (rota.saida!=null && oculta(trecho,alvo)) continue;
                         int c=andar+dist+3*trecho.tamanho();
                         if (trecho.tamanho()>estoque) faltam=Math.min(faltam,trecho.tamanho()-estoque);
                         else if (c<custo) { melhor=trecho; coluna=null; custo=c; }
@@ -331,6 +391,7 @@ final class Ponte {
             bolsa.pilar.iniciar(coluna,alvo,altura);
             return true;
         }
+        if (melhor==null && rota.saida!=null && estoque>=2) melhor=alternativa(mapa,alvo,permitido);
         if (melhor==null) {
             if (faltam!=Integer.MAX_VALUE) erro=(faltam==1?"Falta 1 bloco":"Faltam "+faltam+" blocos")
                 +" para alcançar o alvo. Reponha pedra ou terra.";

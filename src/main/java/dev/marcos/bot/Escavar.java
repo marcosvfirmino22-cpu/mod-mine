@@ -237,9 +237,12 @@ final class Escavar implements Trabalho {
                 return Estado.TRABALHANDO;
             }
         }
+        // Fora da faixa vertical nem uma mudança lateral cria alcance.
+        int minimo=opcoes.stream().mapToInt(BlockPos::getY).min().orElseThrow();
+        int maximo=opcoes.stream().mapToInt(BlockPos::getY).max().orElseThrow();
         for (int i=0;i<ANGULOS.length;i++) {
             for (var destino:mapa.keySet()) {
-                if (destino.equals(Caminho.evitar(corpo))) continue;
+                if (destino.getY()+7<minimo || destino.getY()-4>maximo || destino.equals(Caminho.evitar(corpo))) continue;
                 var fim=ponto(destino,i);
                 if (destino.equals(de) && corpo.position().distanceToSqr(fim)<0.0025) continue;
                 var olho=fim.add(0,corpo.getEyeHeight(),0);
@@ -271,7 +274,8 @@ final class Escavar implements Trabalho {
         fechadas.clear();
         if (revisando && !avancou) {
             String causa=falta!=null ? falta : "Sem posição segura com visão e caminho de volta.";
-            return pausa(pendentes.size()+" pendente(s). Bloco "+primeiro.toShortString()+". "+causa);
+            String total=pendentes.size()==1?"1 bloco pendente":pendentes.size()+" blocos pendentes";
+            return pausa(total+". Confira "+primeiro.toShortString()+". "+causa);
         }
         novasRotas();
         revisando=true;
@@ -350,6 +354,7 @@ final class Escavar implements Trabalho {
                 // Perder a mira ou encontrar um obstáculo cancela só este plano.
                 // A próxima escolha verifica novamente o piso e a saída antes de minerar.
                 falta=obra.erro();
+                examinados.clear();
                 obrasFalhas.add(alvo);
                 alvo=null;
                 cancelar();
@@ -428,23 +433,25 @@ final class Escavar implements Trabalho {
                 melhorAltura=de.getY();
                 passos=0;
             }
-            var decisao = escolher(opcoes,mapa);
-            if (decisao != null) return decisao;
-            // Copas ou paredes acima do alcance: desobstrua de baixo para cima,
-            // sem avançar para a camada inferior do piso nem tocar fora da seleção.
-            var baixos = new ArrayList<BlockPos>();
-            for (int h=Math.min(y-1,de.getY()+5); h>=Math.max(fundo,de.getY()); h--) {
-                for (int i=0;i<256;i++) {
-                    var p=canto.offset(i&15,h,i>>4);
-                    var b=mundo.getBlockState(p);
-                    if (!fechadas.get(i) && !degrau(p) && !contencao(p) && !b.isAir() && !b.hasBlockEntity()
-                            && b.getFluidState().isEmpty() && b.getDestroySpeed(mundo,p)>=0) baixos.add(p);
-                }
-            }
-            if (!baixos.isEmpty()) {
-                decisao = escolher(baixos,mapa);
+            if (examinados.isEmpty()) {
+                var decisao = escolher(opcoes,mapa);
                 if (decisao != null) return decisao;
-            }
+                // Copas ou paredes acima do alcance: desobstrua de baixo para cima,
+                // sem avançar para a camada inferior do piso nem tocar fora da seleção.
+                var baixos = new ArrayList<BlockPos>();
+                for (int h=Math.min(y-1,de.getY()+5); h>=Math.max(fundo,de.getY()); h--) {
+                    for (int i=0;i<256;i++) {
+                        var p=canto.offset(i&15,h,i>>4);
+                        var b=mundo.getBlockState(p);
+                        if (!fechadas.get(i) && !degrau(p) && !contencao(p) && !b.isAir() && !b.hasBlockEntity()
+                                && b.getFluidState().isEmpty() && b.getDestroySpeed(mundo,p)>=0) baixos.add(p);
+                    }
+                }
+                if (!baixos.isEmpty()) {
+                    decisao = escolher(baixos,mapa);
+                    if (decisao != null) return decisao;
+                }
+            } else opcoes.sort(Comparator.comparingDouble(p->p.distSqr(de)));
             // Só construa quando nem um apoio existente nem o corte por baixo resolverem.
             // Evite ocupar a escada permanente, a borda externa e o fundo protegido.
             int lote=0;

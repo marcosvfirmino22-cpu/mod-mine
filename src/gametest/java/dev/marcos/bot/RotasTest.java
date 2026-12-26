@@ -140,4 +140,45 @@ public class RotasTest {
             }
         });
     }
+
+    @GameTest(maxTicks=1000) public void ponteEmLParaAlvoDiagonal(GameTestHelper t) {
+        var i=new Ilha(t,4,1);
+        var alvo=i.entrada.offset(8,0,8);
+        i.por(alvo,Blocks.IRON_ORE);
+        i.b.bolsa.guardar(new ItemStack(Items.COBBLESTONE,16),true);
+        boolean[] curva={false};
+        t.onEachTick(()->{
+            var estado=i.rodar();
+            curva[0]|=i.mob.getBlockX()>i.entrada.getX()+2 && i.mob.getBlockZ()>i.entrada.getZ()+2;
+            t.assertTrue(estado!=Trabalho.Estado.PAUSADO && i.n.getBlockState(i.entrada.south().below()).isAir(),i.msg());
+            if (estado==Trabalho.Estado.TERMINOU) {
+                t.assertTrue(curva[0] && i.b.bolsa.countItem(Items.RAW_IRON)==1 && Ponte.blocos(i.b.bolsa)==16,i.msg());
+                i.fim("ponte em L");
+            }
+        });
+    }
+
+    @GameTest(maxTicks=1000) public void semReparoNaoArrisca(GameTestHelper t) {
+        var i=new Ilha(t,5,2);
+        var inicio=i.entrada.east(2).below();
+        i.por(inicio.below(),Blocks.BEDROCK);
+        i.por(inicio.east(),Blocks.GOLD_ORE);
+        i.mover(inicio);
+        i.b.bolsa.guardar(new ItemStack(Items.COBBLESTONE,4));
+        var nbt=new CompoundTag();
+        i.tarefa.salvar(nbt);
+        nbt.putLong("saidaPe",i.entrada.asLong());
+        nbt.putInt("escada",0);
+        i.tarefa=Escavar.restaurar(i.b.bolsa,nbt);
+        t.onEachTick(()->{
+            if (i.rodar()==Trabalho.Estado.PAUSADO) {
+                t.assertTrue(i.tarefa.bloqueio().contains("degrau") && i.n.getBlockState(inicio.east()).is(Blocks.GOLD_ORE)
+                    && i.b.bolsa.countItem(Items.COBBLESTONE)==4,i.msg());
+                System.out.println("ROTA_OK pausa sem material livre "+i.msg());
+                i.b.remover();
+                for (var p:i.colocados) i.n.removeBlock(p,false);
+                t.succeed();
+            }
+        });
+    }
 }
