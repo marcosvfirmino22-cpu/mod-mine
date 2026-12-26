@@ -261,7 +261,7 @@ final class Ponte {
         Trecho melhor=null;
         for (var p:mapa.keySet()) {
             int andar=p.distManhattan(de);
-            if (andar>20 || andar>=custo || p.equals(Caminho.evitar(mob))
+            if (andar>20 || andar+4>=custo || p.equals(Caminho.evitar(mob))
                     || mundo.getBlockState(p.below()).hasBlockEntity()
                     || mundo.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.LEAVES)) continue;
             int dy=alvo.getY()-p.getY();
@@ -281,12 +281,12 @@ final class Ponte {
             for (var d:Direction.Plane.HORIZONTAL) {
                 int avance=(alvo.getX()-p.getX())*d.getStepX()+(alvo.getZ()-p.getZ())*d.getStepZ();
                 int lateral=Math.abs((alvo.getX()-p.getX())*d.getStepZ()-(alvo.getZ()-p.getZ())*d.getStepX());
-                if (avance<=0 || lateral>5 || dy < -3) continue;
+                if (avance<=0 || avance>MAXIMO+5 || lateral>5 || dy < -3 || dy>14) continue;
                 for (int dist=Math.max(1,avance-5);dist<=Math.min(MAXIMO,avance);dist++) {
                     var fim=p.relative(d,dist);
                     for (int h=Math.max(0,dy-6);h<=Math.min(Math.min(8,dist),Math.max(0,dy));h++) {
                         var pes=fim.above(h);
-                        if (mapa.containsKey(pes) || !permitido.test(pes.below()) || !livre(pes.below())
+                        if (andar+dist+3>=custo || mapa.containsKey(pes) || !permitido.test(pes.below()) || !livre(pes.below())
                                 || !visao(pes,alvo)) continue;
                         var trecho=escada(p,d,alvo,mapa,dist,h,true);
                         if (trecho==null || trecho.passos.stream().anyMatch(s->!permitido.test(s.pos))) continue;
@@ -303,7 +303,8 @@ final class Ponte {
             return true;
         }
         if (melhor==null) {
-            if (faltam!=Integer.MAX_VALUE) erro="Faltam "+faltam+" bloco(s) para alcançar o alvo. Reponha pedra ou terra.";
+            if (faltam!=Integer.MAX_VALUE) erro=(faltam==1?"Falta 1 bloco":"Faltam "+faltam+" blocos")
+                +" para alcançar o alvo. Reponha pedra ou terra.";
             return false;
         }
         plano=melhor;

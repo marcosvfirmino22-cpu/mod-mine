@@ -114,6 +114,7 @@ final class Pedido implements Trabalho {
     }
     public void retomar() {
         cancelar();
+        motivo="";
         corte=null; alvo=null; ignorados.clear();
     }
     private Estado pausa(String texto) {

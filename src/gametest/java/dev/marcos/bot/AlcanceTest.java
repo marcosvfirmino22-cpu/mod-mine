@@ -60,4 +60,82 @@ public class AlcanceTest {
             }
         });
     }
+
+    @GameTest(maxTicks=1000) public void pilarNaChunkComRetorno(GameTestHelper t) {
+        var n=t.getLevel();
+        var mob=t.spawn(EntityTypes.EVOKER,1,1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.setSeguindo(false);
+        var bolsa=b.bolsa;
+        bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+        bolsa.guardar(new ItemStack(Items.COBBLESTONE,12),true);
+        var canto=Escavar.canto(mob.getBlockX()>>4,(mob.getBlockZ()>>4)+4);
+        var entrada=canto.offset(-1,n.getMaxY()-28,8);
+        var alvo=entrada.east().above(10);
+        bolsa.regioes.acompanhar(n,entrada);
+        n.setBlockAndUpdate(entrada.below(),Blocks.BEDROCK.defaultBlockState());
+        n.setBlockAndUpdate(entrada.east().below(),Blocks.BEDROCK.defaultBlockState());
+        n.setBlockAndUpdate(alvo,Blocks.IRON_ORE.defaultBlockState());
+        mob.snapTo(entrada.getX()+0.5,entrada.getY(),entrada.getZ()+0.5,0,0);
+        var tarefa=new Escavar(bolsa,canto,entrada.getY());
+        boolean[] subiu={false};
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            bolsa.regioes.acompanhar(n,mob.blockPosition());
+            var estado=tarefa.tick();
+            var msg=tarefa.descricao()+" "+tarefa.bloqueio()+" "+mob.position()+" tick="+t.getTick();
+            subiu[0]|=bolsa.pilar.ativo() && mob.getY()>entrada.getY()+2;
+            t.assertTrue(estado!=Trabalho.Estado.PAUSADO && t.getTick()<975 && !mob.isNoGravity() && mob.getHealth()==vida
+                && n.getBlockState(entrada).isAir(),msg);
+            if (estado==Trabalho.Estado.TERMINOU) {
+                t.assertTrue(subiu[0] && mob.blockPosition().equals(entrada) && n.getBlockState(alvo).isAir()
+                    && bolsa.countItem(Items.RAW_IRON)==1 && Ponte.blocos(bolsa)==12 && !bolsa.pilar.ativo(),msg);
+                n.removeBlock(entrada.below(),false);
+                n.removeBlock(entrada.east().below(),false);
+                System.out.println("OBRA_OK chunk "+msg);
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=1100) public void retomaPilarEEntrega(GameTestHelper t) {
+        int y=216;
+        t.setBlock(1,y,3,Blocks.BEDROCK);
+        t.setBlock(3,y+1,3,Blocks.BARREL);
+        t.setBlock(1,y+11,3,Blocks.GOLD_ORE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,3,y+2,3);
+        var base=mob.blockPosition();
+        var bau=base.east(2);
+        b.marcarBau(bau);
+        var caixa=Deposito.abrir(b.bolsa,bau);
+        b.bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+        b.bolsa.guardar(new ItemStack(Items.COBBLESTONE,8),true);
+        b.bolsa.raio=32;
+        b.iniciar(Pedido.ler(b.bolsa,"OURO:1"));
+        boolean[] salvou={false};
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            b.tick(dono,s->t.assertTrue(false,"Entregou fora do baú"),s->{});
+            String msg=b.status()+" "+mob.position()+" tick="+t.getTick();
+            t.assertTrue(!b.pausado() && t.getTick()<1080 && mob.getHealth()==vida && !mob.isNoGravity(),msg);
+            if (!salvou[0] && mob.onGround() && mob.getBlockY()>=base.getY()+2) {
+                var dados=b.salvar();
+                b.carregar(dados);
+                t.assertTrue(b.bolsa.pilar.ativo() && b.continuar(),msg);
+                salvou[0]=true;
+            }
+            if (!b.ocupado()) {
+                t.assertTrue(salvou[0] && mob.onGround() && base.equals(mob.blockPosition()) && caixa.countItem(Items.RAW_GOLD)==1
+                    && caixa.countItem(Items.COBBLESTONE)==8 && !b.bolsa.pilar.ativo(),msg);
+                System.out.println("OBRA_OK pilar salvo e entrega "+msg);
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
 }
