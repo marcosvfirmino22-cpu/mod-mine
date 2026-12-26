@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 /** Constrói somente depois de esgotar o caminho a pé. Coordenadas do tabuleiro são blocos, não pés. */
 final class Ponte {
     private static final int MAXIMO = 16;
-    private static final List<Item> MATERIAIS = List.of(
+    static final List<Item> MATERIAIS = List.of(
         Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.DIRT, Items.STONE,
         Items.ANDESITE, Items.GRANITE, Items.DIORITE, Items.TUFF, Items.NETHERRACK, Items.BLACKSTONE,
         Items.DEEPSLATE, Items.DRIPSTONE_BLOCK, Items.CALCITE, Items.END_STONE,

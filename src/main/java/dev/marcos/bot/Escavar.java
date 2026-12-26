@@ -25,7 +25,7 @@ final class Escavar implements Trabalho {
     private boolean entrou;
     private int navegando, semApoio, esperaChunk;
     private int melhorAltura = Integer.MIN_VALUE;
-    private int tapando;
+    private final Vedacao vedacao;
 
     static BlockPos canto(int cx, int cz) { return new BlockPos(cx * 16, 0, cz * 16); }
 
@@ -46,10 +46,11 @@ final class Escavar implements Trabalho {
         corpo = bolsa.corpo;
         mundo = (ServerLevel) corpo.level();
         quebra = new Quebra(bolsa);
+        vedacao = new Vedacao(bolsa);
         y = mundo.getMaxY();
     }
 
-    public String descricao() { return limites(canto) + " • Y " + y + " até " + fundo + " • " + quebrados + " blocos"; }
+    public String descricao() { return limites(canto) + " • Y " + y + " até " + fundo + " • " + quebrados + " blocos" + vedacao.status(); }
     public String bloqueio() { return motivo; }
     public void salvar(CompoundTag n) {
         n.putLong("chunk", canto.asLong());
@@ -76,6 +77,7 @@ final class Escavar implements Trabalho {
     }
 
     public void cancelar() {
+        vedacao.limpar();
         quebra.limpar();
         corpo.getNavigation().stop();
         navegando = 0;
@@ -190,11 +192,22 @@ final class Escavar implements Trabalho {
         return null;
     }
 
-    private Estado tapar(BlockPos p) {
-        if (!Vedacao.tapar(bolsa,p))
-            return pausa("Faltam blocos para a barreira em " + p.toShortString() + ". Coloque pedregulho ou terra na mochila.");
-        tapando=4;
-        passos=0;
+    // Se houver um rio fora da seleção, use a própria parede da borda como dique.
+    // O mesmo vale para o fundo. Nunca substitua o líquido de outra chunk.
+    private boolean contencao(BlockPos p) {
+        if (!bolsa.cavar) return false;
+        for (var d:Direction.values()) {
+            var v=p.relative(d);
+            if ((!contem(canto,v) || v.getY()<fundo) && mundo.isLoaded(v) && !mundo.getFluidState(v).isEmpty())
+                return true;
+        }
+        return false;
+    }
+
+    private Estado conter(List<BlockPos> liquidos) {
+        quebra.limpar();
+        if (!vedacao.conter(liquidos,rota,alvo)) return pausa(vedacao.erro());
+        alvo=null;
         return Estado.TRABALHANDO;
     }
 
@@ -209,7 +222,7 @@ final class Escavar implements Trabalho {
         var de = corpo.blockPosition();
         if (passos > (entrou?800:3600)) return pausa("Caminho bloqueado. Confira os degraus e a entrada.");
         if (quebra.esperar()) return Estado.TRABALHANDO;
-        if (tapando>0) { tapando--; return Estado.TRABALHANDO; }
+        if (vedacao.esperar()) return Estado.TRABALHANDO;
         if (navegando > 0 && !corpo.getNavigation().isDone() && --navegando > 0) {
             passos++;
             return Estado.TRABALHANDO;
@@ -234,10 +247,6 @@ final class Escavar implements Trabalho {
             return Estado.TRABALHANDO;
         }
         semApoio=0;
-        if (alvo == null && voltando == null && Vedacao.recolher(bolsa,quebra,canto)) {
-            passos=0;
-            return Estado.TRABALHANDO;
-        }
         if (alvo == null && voltando == null && y >= fundo) {
             var opcoes = new ArrayList<BlockPos>();
             var liquidos = new ArrayList<BlockPos>();
@@ -251,23 +260,19 @@ final class Escavar implements Trabalho {
                     if (!b.getFluidState().isEmpty() || b.hasBlockEntity())
                         return pausa("Remova o líquido ou bloco especial em " + p.toShortString() + ".");
                     if (b.getDestroySpeed(mundo,p)<0) { fechadas.set(i); continue; }
-                    if (rota == null || !degrau(p)) opcoes.add(p);
+                    if (!contencao(p) && (rota == null || !degrau(p))) opcoes.add(p);
                 }
                 if (!opcoes.isEmpty() || !liquidos.isEmpty()) break;
                 y--;
             }
-            if (!liquidos.isEmpty()) {
-                // Fontes primeiro: a correnteza seca sozinha e gasta menos blocos.
-                liquidos.sort(Comparator.<BlockPos>comparingInt(p -> mundo.getFluidState(p).isSource() ? 0 : 1)
-                    .thenComparingDouble(p -> p.distSqr(de)));
-                return tapar(liquidos.getFirst());
-            }
-            if (opcoes.isEmpty()) return Estado.TRABALHANDO;
+            if (opcoes.isEmpty() && liquidos.isEmpty()) return Estado.TRABALHANDO;
+            if (!liquidos.isEmpty() && !Vedacao.temBlocos(bolsa))
+                return pausa("Faltam blocos para conter água ou lava. Reponha pedra ou terra e continue.");
             if (!corpo.onGround()) { passos++; return Estado.TRABALHANDO; }
             if (rota == null && !entrada()) return pausa("Sem caminho seguro. Prepare um piso firme na borda da chunk.");
             if (!Caminho.seguro(mundo,rota.saida)) return pausa("Entrada obstruída em " + rota.saida.toShortString() + ".");
             opcoes.removeIf(this::degrau);
-            if (opcoes.isEmpty()) { y--; return Estado.TRABALHANDO; }
+
             if (!entrou && !contem(canto,de) && !de.equals(rota.saida)) {
                 if (!Caminho.viajar(corpo,rota.saida,0)) return pausa("Sem caminho seguro até " + rota.saida.toShortString() + ".");
                 navegando = 45;
@@ -275,6 +280,8 @@ final class Escavar implements Trabalho {
                 return Estado.TRABALHANDO;
             }
             entrou = true;
+            if (!liquidos.isEmpty()) return conter(liquidos);
+            if (opcoes.isEmpty()) { y--; return Estado.TRABALHANDO; }
             if (de.getY()<melhorAltura) {
                 melhorAltura=de.getY();
                 passos=0;
@@ -288,7 +295,7 @@ final class Escavar implements Trabalho {
                 for (int i=0;i<256;i++) {
                     var p=canto.offset(i&15,h,i>>4);
                     var b=mundo.getBlockState(p);
-                    if (!fechadas.get(i) && !degrau(p) && !b.isAir() && !b.hasBlockEntity()
+                    if (!fechadas.get(i) && !degrau(p) && !contencao(p) && !b.isAir() && !b.hasBlockEntity()
                             && b.getFluidState().isEmpty() && b.getDestroySpeed(mundo,p)>=0) baixos.add(p);
                 }
             }
@@ -305,6 +312,7 @@ final class Escavar implements Trabalho {
         if (atual.isAir()) { alvo = null; quebra.limpar(); return Estado.TRABALHANDO; }
         if (!contem(canto, alvo) || degrau(alvo) || alvo.getY() < fundo || !bolsa.podeQuebrar(mundo, alvo)
                 || atual.hasBlockEntity() || !atual.getFluidState().isEmpty()) return pausa("Bloco protegido em " + alvo.toShortString());
+        if (contencao(alvo)) { alvo=null; quebra.limpar(); return Estado.TRABALHANDO; }
         if (Caminho.apoia(corpo,alvo)) {
             cancelar();
             alvo=null;
@@ -321,18 +329,22 @@ final class Escavar implements Trabalho {
             if (!jogador.isSpectator() && jogador.blockPosition().below().equals(alvo))
                 return pausa("Há um jogador em cima de " + alvo.toShortString() + ". Saia da área.");
         }
+        var riscos=new ArrayList<BlockPos>();
         for (Direction dir : Direction.values()) {
-            if (!mundo.isLoaded(alvo.relative(dir))) return pausa("Carregue a área ao redor de " + alvo.toShortString() + ".");
             var lado=alvo.relative(dir);
-            if (!mundo.getFluidState(lado).isEmpty()) {
-                if (bolsa.cavar && Vedacao.tapavel(bolsa,mundo,lado)) { quebra.limpar(); return tapar(lado); }
-                return pausa("Há líquido junto de " + alvo.toShortString() + ". Drene ou isole a área.");
-            }
+            if (!mundo.isLoaded(lado)) return pausa("Carregue a área ao redor de " + alvo.toShortString() + ".");
+            if (mundo.getFluidState(lado).isEmpty()) continue;
+            // Líquido abaixo não sobe. A próxima camada será contida antes de pisar nela.
+            if (dir==Direction.DOWN && bolsa.cavar && lado.getY()>=fundo) continue;
+            if (!contem(canto,lado) || lado.getY()<fundo || !Vedacao.tapavel(bolsa,mundo,lado))
+                return pausa("Há líquido protegido junto de " + alvo.toShortString() + ". Drene ou isole a área.");
+            riscos.add(lado);
         }
+        if (!riscos.isEmpty()) return conter(riscos);
         var mira = Quebra.pontoDeCorte(mundo, corpo, alvo);
         if (mira == null) { cancelar(); alvo=null; passos++; return Estado.TRABALHANDO; }
         switch (quebra.cortar(alvo, mira, true)) {
-            case QUEBROU -> { quebrados++; alvo = null; passos = 0; }
+            case QUEBROU -> { bolsa.barreiras.remove(alvo); quebrados++; alvo = null; passos = 0; }
             case LOTADO -> { return voltar(Estado.LOTADO); }
             case BLOQUEADO -> { return pausa("Proteção em " + alvo.toShortString() + "."); }
             case FERRAMENTA -> { return pausa("Preciso de uma ferramenta adequada para " + atual.getBlock().getName().getString()

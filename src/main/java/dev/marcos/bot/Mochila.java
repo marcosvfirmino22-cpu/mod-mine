@@ -15,6 +15,9 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.core.registries.BuiltInRegistries;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,7 +34,14 @@ final class Mochila extends SimpleContainer {
         pontes.add(pos.asLong());
         if (pontes.size()>4096) pontes.removeFirst();
     }
-    boolean ponte(BlockPos pos) { return pontes.contains(pos.asLong()); }
+    boolean ponte(BlockPos pos) {
+        var bloco=barreiras.get(pos);
+        if (bloco!=null && corpo.level().isLoaded(pos)) {
+            if (corpo.level().getBlockState(pos).is(bloco)) return true;
+            barreiras.remove(pos);
+        }
+        return pontes.contains(pos.asLong());
+    }
     int raio=Busca.PADRAO;
     ServerPlayer dono;
 
@@ -47,7 +57,7 @@ final class Mochila extends SimpleContainer {
     /** Cavar, fazer degraus e pilar para chegar ao destino. */
     boolean cavar = true;
     /** Barreiras colocadas contra líquidos, para recolher quando sobrarem. */
-    final java.util.Set<BlockPos> barreiras = new java.util.LinkedHashSet<>();
+    final java.util.LinkedHashMap<BlockPos,Block> barreiras = new java.util.LinkedHashMap<>();
 
     int escavado(Item tipo) {
         int limite=escavados.getOrDefault(tipo,0);
@@ -297,9 +307,14 @@ final class Mochila extends SimpleContainer {
         nbt.putBoolean("preferenciaObrasMigrada",true);
         nbt.putBoolean("cavar",cavar);
         var saldo=new HashMap<Item,Integer>();
-        if (!pontes.isEmpty()) {
+        if (!pontes.isEmpty() || !barreiras.isEmpty()) {
             nbt.putString("mundoPontes",corpo.level().dimension().identifier().toString());
             nbt.putLongArray("pontes",pontes.stream().mapToLong(Long::longValue).toArray());
+            // O tipo impede que a limpeza remova outro bloco na mesma posição.
+            var grupos=new HashMap<Block,List<BlockPos>>();
+            barreiras.forEach((p,b)->grupos.computeIfAbsent(b,k->new ArrayList<>()).add(p));
+            grupos.forEach((b,ps)->nbt.putLongArray("barragem/"+BuiltInRegistries.BLOCK.getKey(b),
+                ps.stream().mapToLong(BlockPos::asLong).toArray()));
         }
         var ops = corpo.level().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         for (int i = 0; i < 41; i++) {
@@ -322,8 +337,15 @@ final class Mochila extends SimpleContainer {
             || nbt.getBooleanOr("construirAoSeguir",true);
         cavar=nbt.getBooleanOr("cavar",true);
         escavados.clear();
-        if (corpo.level().dimension().identifier().toString().equals(nbt.getStringOr("mundoPontes","")))
+        barreiras.clear();
+        if (corpo.level().dimension().identifier().toString().equals(nbt.getStringOr("mundoPontes",""))) {
             for (long p:nbt.getLongArray("pontes").orElse(new long[0])) marcarPonte(BlockPos.of(p));
+            for (var item:Ponte.MATERIAIS) if (item instanceof BlockItem bloco) {
+                var tipo=bloco.getBlock();
+                for (long pos:nbt.getLongArray("barragem/"+BuiltInRegistries.BLOCK.getKey(tipo)).orElse(new long[0]))
+                    if (barreiras.size()<4096) barreiras.put(BlockPos.of(pos),tipo);
+            }
+        }
         var ops = corpo.level().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         for (int i = 0; i < 41; i++) {
             var dado = nbt.get("item" + i);

@@ -288,9 +288,18 @@ public final class Bot {
                 || e.isInWater() || e.isInLava()) return movimento;
         double x=e.getX(), z=e.getZ();
         double dx=movimento.x, dz=movimento.z;
-        if (!apoio(n,x+dx,e.getY(),z)) dx=0;
-        if (!apoio(n,x+dx,e.getY(),z+dz)) dz=0;
+        if (!apoio(n,x+dx,e.getY(),z) || tocaLiquido(n,e,dx,0)) dx=0;
+        if (!apoio(n,x+dx,e.getY(),z+dz) || tocaLiquido(n,e,dx,dz)) dz=0;
         return new Vec3(dx,movimento.y,dz);
+    }
+    // Cheque também as laterais do corpo, inclusive ao cortar uma curva na margem.
+    private static boolean tocaLiquido(ServerLevel n,Entity e,double dx,double dz) {
+        var caixa=e.getBoundingBox().move(dx,0,dz).deflate(0.001);
+        for (var p:BlockPos.betweenClosed(BlockPos.containing(caixa.minX,caixa.minY,caixa.minZ),
+                BlockPos.containing(caixa.maxX,caixa.maxY,caixa.maxZ))) {
+            if (!n.isLoaded(p) || !n.getFluidState(p).isEmpty()) return true;
+        }
+        return false;
     }
     private static boolean apoio(ServerLevel n,double x,double y,double z) {
         var destino=BlockPos.containing(x,y+0.001,z);

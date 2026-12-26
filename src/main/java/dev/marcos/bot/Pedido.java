@@ -59,6 +59,8 @@ final class Pedido implements Trabalho {
     final List<Linha> linhas;
     private final Mochila bolsa;
     private final Quebra quebra;
+    private final Vedacao vedacao;
+    private boolean semMaterial;
     private final BlockPos origem;
     private final Busca busca;
     private CortarMadeira corte;
@@ -78,6 +80,7 @@ final class Pedido implements Trabalho {
         busca=new Busca(bolsa,origem);
         linhas=List.copyOf(itens);
         quebra=new Quebra(bolsa);
+        vedacao=new Vedacao(bolsa);
     }
 
     static Pedido ler(Mochila b,String texto) {
@@ -97,10 +100,12 @@ final class Pedido implements Trabalho {
     public String descricao() {
         var l=atual();
         return l==null ? "Lista coletada" : "Pedido " + (linhas.indexOf(l)+1) + "/" + linhas.size()
-            + " • " + l.recurso.nome + " " + l.coletado + "/" + l.quantidade + (corte==null?busca.progresso():corte.progresso());
+            + " • " + l.recurso.nome + " " + l.coletado + "/" + l.quantidade + (corte==null?busca.progresso()+vedacao.status():corte.progresso());
     }
     public String bloqueio() { return motivo; }
     public void cancelar() {
+        vedacao.limpar();
+        semMaterial=false;
         quebra.limpar();
         busca.reiniciar();
         if (corte!=null) corte.cancelar();
@@ -123,8 +128,10 @@ final class Pedido implements Trabalho {
             var v=p.relative(d);
             if (!n.isLoaded(v) || n.getBlockState(v).hasBlockEntity()) return false;
             // Líquido ao lado é aceito quando dá para fazer a barreira antes de quebrar.
-            if (!n.getFluidState(v).isEmpty()
-                    && !(bolsa.cavar && Vedacao.temBlocos(bolsa) && Vedacao.tapavel(bolsa,n,v))) return false;
+            if (!n.getFluidState(v).isEmpty()) {
+                if (!Vedacao.tapavel(bolsa,n,v)) return false;
+                if (!Vedacao.temBlocos(bolsa)) { semMaterial=true; return false; }
+            }
         }
         return n.getFluidState(p).isEmpty();
     }
@@ -148,17 +155,18 @@ final class Pedido implements Trabalho {
             if (l.falta()==0) { corte.cancelar(); corte=null; return Estado.TRABALHANDO; }
             return estado;
         }
-        if (quebra.esperar()) return Estado.TRABALHANDO;
+        if (vedacao.esperar() || quebra.esperar()) return Estado.TRABALHANDO;
         var m=bolsa.corpo;
         var n=(ServerLevel)m.level();
-        if (alvo==null && Vedacao.recolher(bolsa,quebra,null)) return Estado.TRABALHANDO;
+        if (alvo==null && Vedacao.recolher(bolsa,quebra)) return Estado.TRABALHANDO;
         if (alvo==null) {
             quebra.limpar();
             alvo=buscar(n,r);
             if (busca.erro()!=null) return pausa(busca.erro());
             if (alvo==null) return !busca.acabou()?Estado.TRABALHANDO:
-                pausa(ignorados.isEmpty() ? "Sem "+r.nome+" exposto e seguro em "+bolsa.raio+" blocos da origem."
+                pausa(semMaterial ? "Faltam blocos para conter água ou lava. Reponha pedra ou terra e continue." : ignorados.isEmpty() ? "Sem "+r.nome+" exposto e seguro em "+bolsa.raio+" blocos da origem."
                     : "Sem caminho seguro até "+r.nome+".");
+            semMaterial=false;
             busca.reiniciar();
         }
         boolean carregado=n.isLoaded(alvo);
@@ -184,10 +192,10 @@ final class Pedido implements Trabalho {
             alvo=null;
             return Estado.TRABALHANDO;
         }
-        var liquido=Vedacao.vizinho(n,alvo);
-        if (liquido!=null) {
+        var liquidos=Vedacao.vizinhos(n,alvo);
+        if (!liquidos.isEmpty()) {
             quebra.limpar();
-            if (!Vedacao.tapar(bolsa,liquido)) return pausa("Faltam blocos para a barreira em " + liquido.toShortString() + ".");
+            if (!vedacao.conter(liquidos,null,alvo)) return pausa(vedacao.erro());
             return Estado.TRABALHANDO;
         }
         switch (quebra.cortar(alvo,mira,false)) {
