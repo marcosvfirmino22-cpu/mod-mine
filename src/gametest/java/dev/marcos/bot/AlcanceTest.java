@@ -174,4 +174,38 @@ public class AlcanceTest {
             }
         });
     }
+
+    @GameTest(maxTicks=600) public void seguirDuranteSubida(GameTestHelper t) {
+        int y=49;
+        t.setBlock(1,y,3,Blocks.BEDROCK);
+        t.setBlock(2,y,3,Blocks.BEDROCK);
+        t.setBlock(1,y+10,3,Blocks.DIAMOND_ORE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,2,y+1,3);
+        var base=mob.blockPosition();
+        b.bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+        b.bolsa.setItem(1,new ItemStack(Items.COBBLESTONE,8));
+        b.bolsa.raio=32;
+        b.iniciar(Pedido.ler(b.bolsa,"DIAMANTE:1"));
+        boolean[] trocou={false};
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            b.tick(dono,s->{},s->{});
+            String msg=b.status()+" "+mob.position()+" tick="+t.getTick();
+            t.assertTrue(!b.pausado() && t.getTick()<580 && mob.getHealth()==vida && !mob.isNoGravity(),msg);
+            if (!trocou[0] && mob.onGround() && mob.getBlockY()>=base.getY()+2) {
+                b.setSeguindo(true);
+                trocou[0]=true;
+            }
+            if (trocou[0] && !b.bolsa.pilar.ativo()) {
+                t.assertTrue(base.equals(mob.blockPosition()) && mob.onGround() && Ponte.blocos(b.bolsa)==8
+                    && t.getLevel().getBlockState(base.above(9)).is(Blocks.DIAMOND_ORE),msg);
+                System.out.println("OBRA_OK seguir após interromper "+msg);
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
 }

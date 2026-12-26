@@ -94,6 +94,13 @@ final class Pilar {
         if (quebra.esperar()) return Trabalho.Estado.TRABALHANDO;
         if (++espera>160) return falha("Pilar bloqueado. Confira a base em "+base.toShortString()+".");
         var pes=base.above(postos.size());
+        // Um resgate pode levar o ajudante a outro chão. Nunca remova blocos de longe.
+        if (descendo && mob.onGround() && !mob.blockPosition().equals(pes)
+                && Caminho.seguro(n,mob.blockPosition()) && !ocupa(mob.blockPosition().below())) {
+            postos.clear();
+            interromper();
+            return null;
+        }
         var piso=pes.below();
         if (!Caminho.piso(n,piso) || !Caminho.piso(n,base.below())
                 || (!postos.isEmpty() && !n.getBlockState(piso).is(postos.getLast())))
