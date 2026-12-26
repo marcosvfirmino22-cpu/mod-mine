@@ -57,6 +57,11 @@ final class Busca {
         deslocamento++;
         if (deslocamento>3000) return false;
         if (++parou>200) {
+            if (ponte.paraQuebrar(alvo,new Caminho(mundo,null,null),p->true)) {
+                parou=0;
+                return true;
+            }
+            if (ponte.erro()!=null) return false;
             var bot=Bot.controlador(mob);
             if (bot!=null && (bot.vooAtivo() || bot.iniciarVooAutomatico(alvo))) {
                 parou=0;
@@ -72,6 +77,7 @@ final class Busca {
         // Um único resultado sem rota pode ser temporário: mantenha o alvo e
         // tente novamente antes de descartá-lo da tarefa.
         if (ponte.viajar(alvo)) return true;
+        if (ponte.erro()==null && ponte.paraQuebrar(alvo,new Caminho(mundo,null,null),p->true)) return true;
         if (ponte.erro()!=null) return false;
         var bot=Bot.controlador(mob);
         if (bot!=null && bot.iniciarVooAutomatico(alvo)) return true;
@@ -81,6 +87,7 @@ final class Busca {
     boolean acabou() { return acabou; }
     String erro() { return erro; }
     String progresso() {
+        if (bolsa.pilar.ativo()) return bolsa.pilar.status();
         if (ponte.ativa()) return ponte.status();
         return inicio==null || acabou ? "" : " • Busca "+indice+"/"+regioes.size()+" chunks";
     }

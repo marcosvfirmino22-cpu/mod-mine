@@ -90,7 +90,9 @@ final class Mochila extends SimpleContainer {
     private final int[] carga = new int[36];
     private final ItemStack[] marca = new ItemStack[36];
 
-    Mochila(Mob corpo) { super(41); this.corpo = corpo; }
+    final Pilar pilar;
+    void desmarcarPonte(BlockPos p) { pontes.remove(p.asLong()); }
+    Mochila(Mob corpo) { super(41); this.corpo = corpo; pilar=new Pilar(this); }
 
     static EquipmentSlot equipamento(int i) {
         return switch (i) {
@@ -307,6 +309,7 @@ final class Mochila extends SimpleContainer {
         nbt.putBoolean("construirAoSeguir",construirAoSeguir);
         nbt.putBoolean("preferenciaObrasMigrada",true);
         nbt.putBoolean("cavar",cavar);
+        pilar.salvar(nbt);
         nbt.putBoolean("conterLiquidos",conterLiquidos);
         var saldo=new HashMap<Item,Integer>();
         if (!pontes.isEmpty() || !barreiras.isEmpty()) {
@@ -343,6 +346,7 @@ final class Mochila extends SimpleContainer {
         barreiras.clear();
         if (corpo.level().dimension().identifier().toString().equals(nbt.getStringOr("mundoPontes",""))) {
             for (long p:nbt.getLongArray("pontes").orElse(new long[0])) marcarPonte(BlockPos.of(p));
+            pilar.carregar(nbt);
             for (var item:Ponte.MATERIAIS) if (item instanceof BlockItem bloco) {
                 var tipo=bloco.getBlock();
                 for (long pos:nbt.getLongArray("barragem/"+BuiltInRegistries.BLOCK.getKey(tipo)).orElse(new long[0]))

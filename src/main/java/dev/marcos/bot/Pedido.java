@@ -99,11 +99,12 @@ final class Pedido implements Trabalho {
     private Linha atual() { return linhas.stream().filter(l->l.falta()>0).findFirst().orElse(null); }
     public String descricao() {
         var l=atual();
-        return l==null ? "Lista coletada" : "Pedido " + (linhas.indexOf(l)+1) + "/" + linhas.size()
+        return l==null ? "Lista coletada"+bolsa.pilar.status() : "Pedido " + (linhas.indexOf(l)+1) + "/" + linhas.size()
             + " • " + l.recurso.nome + " " + l.coletado + "/" + l.quantidade + (corte==null?busca.progresso()+vedacao.status():corte.progresso());
     }
     public String bloqueio() { return motivo; }
     public void cancelar() {
+        bolsa.pilar.interromper();
         vedacao.limpar();
         semMaterial=false;
         quebra.limpar();
@@ -113,6 +114,7 @@ final class Pedido implements Trabalho {
     }
     public void retomar() {
         cancelar();
+        motivo="";
         corte=null; alvo=null; ignorados.clear();
     }
     private Estado pausa(String texto) {
@@ -142,6 +144,12 @@ final class Pedido implements Trabalho {
     }
 
     public Estado tick() {
+        if (bolsa.pilar.ativo() && (corte==null || corte.concluido())) {
+            var estado=bolsa.pilar.tick(alvo);
+            if (estado==Estado.PAUSADO) return pausa(bolsa.pilar.erro());
+            if (estado!=null) return estado;
+        }
+        if (corte!=null && corte.concluido()) { corte.cancelar(); corte=null; }
         Linha l=atual();
         if (l==null) return Estado.TERMINOU;
         var r=l.recurso;
@@ -152,7 +160,7 @@ final class Pedido implements Trabalho {
             l.coletado+=corte.juntados()-antes;
             if (estado==Estado.SEM_ARVORE) return pausa("Sem árvore natural acessível de " + r.nome + ".");
             if (estado==Estado.PAUSADO) return pausa(corte.bloqueio());
-            if (l.falta()==0) { corte.cancelar(); corte=null; return Estado.TRABALHANDO; }
+            if (l.falta()==0 && !bolsa.pilar.ativo()) { corte.cancelar(); corte=null; return Estado.TRABALHANDO; }
             return estado;
         }
         if (vedacao.esperar() || quebra.esperar()) return Estado.TRABALHANDO;
@@ -171,7 +179,7 @@ final class Pedido implements Trabalho {
         }
         boolean carregado=n.isLoaded(alvo);
         if (carregado && !r.blocos.contains(n.getBlockState(alvo).getBlock())) {
-            quebra.limpar(); alvo=null;
+            busca.reiniciar(); quebra.limpar(); alvo=null;
             return Estado.TRABALHANDO;
         }
         var mira=carregado ? Quebra.pontoDeCorte(n,m,alvo) : null;
@@ -200,7 +208,7 @@ final class Pedido implements Trabalho {
             return Estado.TRABALHANDO;
         }
         switch (quebra.cortar(alvo,mira,false)) {
-            case LOTADO -> { return Estado.LOTADO; }
+            case LOTADO -> { return bolsa.pilar.ativo()?pausa("Libere espaço na mochila para descer do pilar."):Estado.LOTADO; }
             case FERRAMENTA -> { return pausa("Falta ferramenta adequada ou material para fabricar e coletar " + r.nome + "."); }
             case BLOQUEADO -> { return pausa("Bloco protegido em " + alvo.toShortString()); }
             case QUEBROU -> {

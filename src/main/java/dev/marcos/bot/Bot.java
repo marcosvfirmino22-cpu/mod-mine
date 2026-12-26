@@ -446,6 +446,12 @@ public final class Bot {
             seguindo = bau == null;
             if (!seguindo) falar.accept("Depósito concluído. Vou esperar perto do baú.");
         }
+        // Ao trocar uma coleta por "seguir", desça antes de buscar o dono.
+        if (seguindo && bolsa.pilar.ativo()) {
+            var descida=bolsa.pilar.tick(null);
+            if (descida==Trabalho.Estado.PAUSADO) pausar(bolsa.pilar.erro(),falar);
+            if (descida!=null) return;
+        }
         if (seguindo) seguir(dono,falar);
     }
 

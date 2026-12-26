@@ -1,10 +1,10 @@
-# Bot Ajudante 0.11.1
+# Bot Ajudante 0.12.0
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.11.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.12.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -32,16 +32,24 @@ Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar 
 4. Na escavação, ele trabalha por camada, sem colocar blocos do outro lado da divisa ou abaixo do Y final. Conserva os blocos de contenção necessários na borda e no fundo, além da escada de saída. Na coleta e na abertura de caminho, pode recolher uma barreira própria quando ela já não segura líquido e está ao alcance.
 5. Não há drenagem de lagos inteiros à distância. Paredes fechadas, blocos encharcados, falta de apoio, entidades ou falta de material podem impedir a obra. Confira o aviso, reponha os blocos ou abra acesso a uma margem segura e use **Continuar**. Para preservar fontes e canais da base, desligue a contenção antes de trabalhar por perto.
 
+## Alcançar blocos altos ou sobre vãos (0.12.0)
+
+A construção para alcançar um bloco é automática em pedidos, no corte de madeira e na escavação de chunks. Equipe o bot com a ferramenta para o alvo e uma picareta para desmontar suportes de pedra. Deixe blocos na mochila ou aproveite o material já escavado que ele ainda carrega. **Construir ao seguir** só controla o acompanhamento. É possível construir esses apoios com **Abrir caminho (cavar)** desligado.
+
+- Se não houver piso na outra margem, ele pode estender uma ponte ou escada até um ponto de onde consiga ver e quebrar o alvo. O trecho novo tem até 16 colunas e pode subir até 8 níveis. O bot caminha sobre a obra antes de minerar. A estrutura continua no mundo e pode ser usada na volta.
+- Para um bloco alto em área seca, ele pode pular e levantar um pilar de até 12 blocos. Usa materiais sólidos da lista de construção, sem tábuas. Depois da quebra, desmonta o próprio pilar de cima para baixo, descendo um bloco por vez. O material recuperado depende dos drops e da ferramenta usada. Ao retomar um salvamento no pilar, desce antes de recalcular a aproximação.
+- Na escavação, a colocação fica dentro da chunk e respeita o Y final e os degraus da saída. O bot pode retirar os apoios à medida que escava as camadas. Se faltar material, espaço na mochila ou ferramenta, confira o aviso e use **Continuar**. Uma mudança de terreno ou uma entidade no caminho pode exigir intervenção.
+
 ## Pontes e escadas com os blocos da mochila
 
 1. Abra **Mochila** perto do bot e coloque pedregulho, terra ou outros blocos de construção em um dos 36 espaços comuns. Em **Alcance**, confira **Blocos para obras**.
 2. Peça um minério exposto e dê uma picareta adequada. Nos pedidos, na busca de madeira e nas entregas, o bot tenta andar primeiro. Quando o caminho acaba, procura uma margem segura e planeja uma travessia reta.
 3. O ajudante constrói pontes e escadas também enquanto acompanha você, usando blocos reais da mochila. Ao entrar pela primeira vez com um salvamento da 0.7.0 ou 0.8.0, essa opção é ativada. A escolha feita na 0.7.1 ou posterior fica salva. Se preferir que ele não gaste blocos ao seguir, desative **Alcance → Construir ao seguir** ou use `/bot obras nao`. Reative com `/bot obras sim`. Com obras ligadas, ele pausa se ficar sem rota segura. Na coleta, ele tenta alcançar o mesmo alvo novamente se o caminho estiver bloqueado por pouco tempo.
-4. A barra de status mostra o avanço. Se faltar material para o trecho, reponha na mochila e use **Comandos → Continuar**. Cada bloco colocado consome uma unidade e fica no mundo.
+4. A barra de status mostra o avanço. Se faltar material para o trecho, reponha na mochila e use **Comandos → Continuar**. Cada bloco colocado consome uma unidade.
 
 O bot aproveita os blocos soltos e as sobras das novas escavações de chunk que ainda carrega. A carga dos pedidos e a carga salva antes da versão 0.7.0 ficam reservadas para entrega. Ele prioriza materiais como pedregulho, pedra, terra, tufo, ardósia, arenito e tijolos. Só usa tábuas longe de lava. Ignora cascalho, areia, minérios, baús e blocos personalizados. A escavação da chunk mantém sua própria rota de saída e suas proteções.
 
-Uma ponte reta pode ter até 16 blocos. Quando o líquido está na altura da margem, o bot começa com um degrau em terra. Uma escada pode vencer até seis níveis em oito colunas. São degraus de blocos inteiros, com um nível por passo. Na subida sobre um vão, um degrau pode gastar dois blocos. Para construir para baixo, o bot precisa enxergar um apoio sólido ao alcance. A rota precisa de espaço para a cabeça e de piso firme na chegada. A ponte passa por cima do líquido. A contenção e a abertura de caminho têm controles próprios.
+Em travessias entre duas margens, uma ponte reta pode ter até 16 blocos. Quando o líquido está na altura da margem, o bot começa com um degrau em terra. Uma escada pode vencer até seis níveis em oito colunas. São degraus de blocos inteiros, com um nível por passo. Na subida sobre um vão, um degrau pode gastar dois blocos. Para construir para baixo, o bot precisa enxergar um apoio sólido ao alcance. A rota precisa de espaço para a cabeça e de piso firme na chegada. A ponte passa por cima do líquido. A contenção e a abertura de caminho têm controles próprios.
 
 ## Aparência, sons e voo de papagaio
 

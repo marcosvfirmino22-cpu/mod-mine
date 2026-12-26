@@ -43,6 +43,7 @@ final class CortarMadeira implements Trabalho {
     }
 
     String progresso() { return busca.progresso(); }
+    boolean concluido() { return juntados>=pedido; }
     int juntados() { return juntados; }
     @Override public String descricao() { return "Madeira " + tipo.nome + " • " + juntados + "/" + pedido + busca.progresso(); }
     @Override public String bloqueio() { return motivo; }
@@ -63,11 +64,17 @@ final class CortarMadeira implements Trabalho {
 
     @Override public Estado tick() {
         ServerLevel mundo = (ServerLevel) corpo.level();
+        if (mochila.pilar.ativo()) {
+            var estado=mochila.pilar.tick(alvo);
+            if (estado==Estado.PAUSADO) motivo=mochila.pilar.erro();
+            if (estado!=null) return estado;
+        }
         if (juntados >= pedido) return Estado.TERMINOU;
         if (quebra.esperar()) return Estado.TRABALHANDO;
         if (alvo==null) {
+            boolean podeConstruir=Ponte.blocos(mochila)>0;
             alvo=busca.avancar(p -> !ignorados.contains(p) && tipo.aceita(mundo.getBlockState(p))
-                && mochila.podeQuebrar(mundo,p) && (mochila.cavar || alcancavel(mundo,p)) && ehArvore(mundo,p.immutable(),new HashSet<>()));
+                && mochila.podeQuebrar(mundo,p) && (mochila.cavar || podeConstruir || alcancavel(mundo,p)) && ehArvore(mundo,p.immutable(),new HashSet<>()));
             if (busca.erro()!=null) { motivo=busca.erro(); return Estado.PAUSADO; }
             if (alvo==null) return !busca.acabou() ? Estado.TRABALHANDO :
                 ignorados.isEmpty() ? Estado.SEM_ARVORE : Estado.PAUSADO;
@@ -75,6 +82,7 @@ final class CortarMadeira implements Trabalho {
         }
         boolean carregado=mundo.isLoaded(alvo);
         if (carregado && (!tipo.aceita(mundo.getBlockState(alvo)) || !mochila.podeQuebrar(mundo,alvo))) {
+            busca.reiniciar();
             quebra.limpar();
             alvo=null;
             return Estado.TRABALHANDO;
@@ -96,7 +104,11 @@ final class CortarMadeira implements Trabalho {
             }
             var resultado = quebra.cortar(alvo, mira, false);
             switch (resultado) {
-                case LOTADO -> { return Estado.LOTADO; }
+                case LOTADO -> {
+                    if (!mochila.pilar.ativo()) return Estado.LOTADO;
+                    motivo="Libere espaço na mochila para descer do pilar.";
+                    return Estado.PAUSADO;
+                }
                 case BLOQUEADO, FERRAMENTA -> { ignorados.add(alvo); alvo = null; }
                 case QUEBROU -> { juntados += tipo == Madeira.QUALQUER ? quebra.ultimoTotal : quebra.ultimoDrop(tipo.item()); alvo = null; }
                 default -> {}
@@ -109,7 +121,7 @@ final class CortarMadeira implements Trabalho {
         return Quebra.pontoDeCorte(mundo, corpo, pos);
     }
 
-    @Override public void cancelar() { quebra.limpar(); corpo.getNavigation().stop(); busca.reiniciar(); }
+    @Override public void cancelar() { mochila.pilar.interromper(); quebra.limpar(); corpo.getNavigation().stop(); busca.reiniciar(); }
     @Override public void retomar() { busca.reiniciar(); alvo=null; ignorados.clear(); desistencias=0; }
 
     /** Do chão, o bot só alcança troncos até uns cinco blocos acima dos pés. */

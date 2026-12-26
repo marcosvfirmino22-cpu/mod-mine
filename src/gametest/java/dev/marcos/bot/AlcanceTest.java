@@ -1,0 +1,211 @@
+package dev.marcos.bot;
+
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+
+public class AlcanceTest {
+    @GameTest(maxTicks=1100) public void ponteSemMargem(GameTestHelper t) { pedido(t,90,8,0,false); }
+    @GameTest(maxTicks=1100) public void escadaSemMargem(GameTestHelper t) { pedido(t,122,8,9,false); }
+    @GameTest(maxTicks=1100) public void pilarDesmontavel(GameTestHelper t) { pedido(t,154,0,10,false); }
+    @GameTest(maxTicks=1100) public void reservaInsuficiente(GameTestHelper t) { pedido(t,186,8,0,true); }
+
+    private void pedido(GameTestHelper t,int y,int dx,int dy,boolean falta) {
+        t.setBlock(1,y,3,Blocks.BEDROCK);
+        var n=t.getLevel();
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.vooHabilitado(false);
+        b.setSeguindo(false);
+        var origem=mob.blockPosition();
+        var alvo=origem.offset(dx,dy,0);
+        n.setBlockAndUpdate(alvo,Blocks.DIAMOND_ORE.defaultBlockState());
+        var bolsa=b.bolsa;
+        bolsa.cavar=false;
+        bolsa.raio=32;
+        bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+        bolsa.guardar(new ItemStack(Items.COBBLESTONE,10));
+        bolsa.guardar(new ItemStack(Items.COBBLESTONE,falta?1:18),true);
+        var tarefa=Pedido.ler(bolsa,"DIAMANTE:1");
+        boolean[] viu={false},retomou={false};
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            bolsa.regioes.acompanhar(n,mob.blockPosition());
+            var estado=tarefa.tick();
+            String msg=tarefa.descricao()+" "+tarefa.bloqueio()+" "+mob.position()+" saldo="+Ponte.blocos(bolsa)+" tick="+t.getTick();
+            viu[0]|=tarefa.descricao().contains(dx==0?"Pilar":dy>0?"Escada":"Ponte");
+            t.assertTrue(t.getTick()<1080 && !mob.isNoGravity() && mob.getHealth()==vida && mob.getY()>=origem.getY()-0.01,msg);
+            if (estado==Trabalho.Estado.PAUSADO) {
+                t.assertTrue(falta && !retomou[0] && tarefa.bloqueio().contains("bloco") && Ponte.blocos(bolsa)==1
+                    && n.getBlockState(alvo).is(Blocks.DIAMOND_ORE),msg);
+                bolsa.guardar(new ItemStack(Items.COBBLESTONE,17),true);
+                tarefa.retomar();
+                retomou[0]=true;
+            }
+            if (estado==Trabalho.Estado.TERMINOU) {
+                t.assertTrue(viu[0] && retomou[0]==falta && n.getBlockState(alvo).isAir() && bolsa.countItem(Items.DIAMOND)==1
+                    && bolsa.countItem(Items.COBBLESTONE)-Ponte.blocos(bolsa)==10 && mob.onGround()
+                    && new Caminho(n,null,origem).voltarPossivel(mob.blockPosition(),null),msg);
+                if (dx==0) t.assertTrue(mob.blockPosition().equals(origem) && Ponte.blocos(bolsa)==18
+                    && n.getBlockState(origem).isAir() && !bolsa.pilar.ativo(),msg);
+                else t.assertTrue(Ponte.blocos(bolsa)<18 && mob.getBlockY()>=origem.getY()+Math.max(0,dy-6),msg);
+                System.out.println("OBRA_OK "+dx+" "+dy+" reposição="+falta+" "+msg);
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=1000) public void pilarNaChunkComRetorno(GameTestHelper t) { escavar(t,true); }
+    @GameTest(maxTicks=1000) public void ponteNaChunkComRetorno(GameTestHelper t) { escavar(t,false); }
+
+    private void escavar(GameTestHelper t,boolean pilar) {
+        var n=t.getLevel();
+        var mob=t.spawn(EntityTypes.EVOKER,1,1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.setSeguindo(false);
+        var bolsa=b.bolsa;
+        bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+        bolsa.guardar(new ItemStack(Items.COBBLESTONE,12),true);
+        var canto=Escavar.canto((mob.getBlockX()>>4)+(pilar?0:3),(mob.getBlockZ()>>4)+(pilar?4:6));
+        var entrada=canto.offset(-1,n.getMaxY()-28,8);
+        var alvo=pilar?entrada.east().above(10):entrada.east(8);
+        bolsa.regioes.acompanhar(n,entrada);
+        n.setBlockAndUpdate(entrada.below(),Blocks.BEDROCK.defaultBlockState());
+        if (pilar) n.setBlockAndUpdate(entrada.east().below(),Blocks.BEDROCK.defaultBlockState());
+        n.setBlockAndUpdate(alvo,Blocks.IRON_ORE.defaultBlockState());
+        mob.snapTo(entrada.getX()+0.5,entrada.getY(),entrada.getZ()+0.5,0,0);
+        var tarefa=new Escavar(bolsa,canto,entrada.getY()-(pilar?0:1));
+        boolean[] subiu={false};
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            bolsa.regioes.acompanhar(n,mob.blockPosition());
+            var estado=tarefa.tick();
+            var msg=tarefa.descricao()+" "+tarefa.bloqueio()+" "+mob.position()+" tick="+t.getTick();
+            subiu[0]|=pilar ? bolsa.pilar.ativo() && mob.getY()>entrada.getY()+2 : mob.getBlockX()>entrada.getX()+2;
+            t.assertTrue(estado!=Trabalho.Estado.PAUSADO && t.getTick()<975 && !mob.isNoGravity() && mob.getHealth()==vida
+                && n.getBlockState(entrada).isAir(),msg);
+            if (estado==Trabalho.Estado.TERMINOU) {
+                t.assertTrue(subiu[0] && mob.blockPosition().equals(entrada) && n.getBlockState(alvo).isAir()
+                    && bolsa.countItem(Items.RAW_IRON)==1 && Ponte.blocos(bolsa)==12 && !bolsa.pilar.ativo(),msg);
+                n.removeBlock(entrada.below(),false);
+                if (pilar) n.removeBlock(entrada.east().below(),false);
+                System.out.println("OBRA_OK chunk "+msg);
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=1100) public void retomaPilarEEntrega(GameTestHelper t) {
+        int y=216;
+        t.setBlock(1,y,3,Blocks.BEDROCK);
+        t.setBlock(3,y+1,3,Blocks.BARREL);
+        t.setBlock(1,y+11,3,Blocks.GOLD_ORE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,3,y+2,3);
+        var base=mob.blockPosition();
+        var bau=base.east(2);
+        b.marcarBau(bau);
+        var caixa=Deposito.abrir(b.bolsa,bau);
+        b.bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+        b.bolsa.guardar(new ItemStack(Items.COBBLESTONE,8),true);
+        b.bolsa.raio=32;
+        b.iniciar(Pedido.ler(b.bolsa,"OURO:1"));
+        boolean[] salvou={false};
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            b.tick(dono,s->t.assertTrue(false,"Entregou fora do baú"),s->{});
+            String msg=b.status()+" "+mob.position()+" tick="+t.getTick();
+            t.assertTrue(!b.pausado() && t.getTick()<1080 && mob.getHealth()==vida && !mob.isNoGravity(),msg);
+            if (!salvou[0] && mob.onGround() && mob.getBlockY()>=base.getY()+2) {
+                var dados=b.salvar();
+                b.carregar(dados);
+                t.assertTrue(b.bolsa.pilar.ativo() && b.continuar(),msg);
+                salvou[0]=true;
+            }
+            if (!b.ocupado()) {
+                t.assertTrue(salvou[0] && mob.onGround() && base.equals(mob.blockPosition()) && caixa.countItem(Items.RAW_GOLD)==1
+                    && caixa.countItem(Items.COBBLESTONE)==8 && !b.bolsa.pilar.ativo(),msg);
+                System.out.println("OBRA_OK pilar salvo e entrega "+msg);
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=800) public void troncoAltoENovoPedido(GameTestHelper t) {
+        int y=247;
+        t.setBlock(1,y,3,Blocks.BEDROCK);
+        t.setBlock(1,y+11,3,Blocks.BIRCH_LOG);
+        t.setBlock(1,y+12,3,Blocks.BIRCH_LEAVES);
+        t.setBlock(3,y+2,3,Blocks.COPPER_ORE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.vooHabilitado(false);
+        b.setSeguindo(false);
+        var bolsa=b.bolsa;
+        bolsa.cavar=false;
+        bolsa.raio=32;
+        bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+        bolsa.setItem(1,new ItemStack(Items.IRON_AXE));
+        bolsa.setItem(2,new ItemStack(Items.DIRT,10));
+        var origem=mob.blockPosition();
+        var tarefa=Pedido.ler(bolsa,"BETULA:1,COBRE:1");
+        t.onEachTick(()->{
+            var estado=tarefa.tick();
+            String msg=tarefa.descricao()+" "+tarefa.bloqueio()+" "+mob.position()+" tick="+t.getTick();
+            t.assertTrue(t.getTick()<780 && estado!=Trabalho.Estado.PAUSADO && !mob.isNoGravity(),msg);
+            if (estado==Trabalho.Estado.TERMINOU) {
+                t.assertTrue(origem.equals(mob.blockPosition()) && bolsa.countItem(Items.BIRCH_LOG)==1
+                    && bolsa.countItem(Items.RAW_COPPER)>=1 && bolsa.countItem(Items.DIRT)==10 && !bolsa.pilar.ativo(),msg);
+                System.out.println("OBRA_OK madeira e cobre "+msg);
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+
+    @GameTest(maxTicks=600) public void seguirDuranteSubida(GameTestHelper t) {
+        int y=49;
+        t.setBlock(1,y,3,Blocks.BEDROCK);
+        t.setBlock(2,y,3,Blocks.BEDROCK);
+        t.setBlock(1,y+10,3,Blocks.DIAMOND_ORE);
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        var dono=t.spawn(EntityTypes.ARMOR_STAND,2,y+1,3);
+        var base=mob.blockPosition();
+        b.bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+        b.bolsa.setItem(1,new ItemStack(Items.COBBLESTONE,8));
+        b.bolsa.raio=32;
+        b.iniciar(Pedido.ler(b.bolsa,"DIAMANTE:1"));
+        boolean[] trocou={false};
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            b.tick(dono,s->{},s->{});
+            String msg=b.status()+" "+mob.position()+" tick="+t.getTick();
+            t.assertTrue(!b.pausado() && t.getTick()<580 && mob.getHealth()==vida && !mob.isNoGravity(),msg);
+            if (!trocou[0] && mob.onGround() && mob.getBlockY()>=base.getY()+2) {
+                b.setSeguindo(true);
+                trocou[0]=true;
+            }
+            if (trocou[0] && !b.bolsa.pilar.ativo()) {
+                t.assertTrue(base.equals(mob.blockPosition()) && mob.onGround() && Ponte.blocos(b.bolsa)==8
+                    && t.getLevel().getBlockState(base.above(9)).is(Blocks.DIAMOND_ORE),msg);
+                System.out.println("OBRA_OK seguir após interromper "+msg);
+                b.remover();
+                t.succeed();
+            }
+        });
+    }
+}
