@@ -52,13 +52,14 @@ final class Escavar implements Trabalho {
         y = mundo.getMaxY();
     }
 
-    public String descricao() { return limites(canto) + " • Y " + y + " até " + fundo + " • " + quebrados + " blocos" + vedacao.status()+obra.status()+bolsa.pilar.status(); }
+    public String descricao() { return limites(canto) + " • Y " + y + " até " + fundo + " • " + quebrados + " blocos" + (pendentes.isEmpty()?"":" • Pendentes "+pendentes.size()) + vedacao.status()+obra.status()+bolsa.pilar.status(); }
     public String bloqueio() { return motivo; }
     public void salvar(CompoundTag n) {
         n.putLong("chunk", canto.asLong());
         n.putInt("fundo", fundo);
         n.putInt("camada", y);
         n.putInt("blocos", quebrados);
+        n.putLongArray("pendentes",pendentes.stream().mapToLong(BlockPos::asLong).toArray());
         n.putLongArray("fechadas", fechadas.toLongArray());
         if (rota != null) {
             n.putLong("saidaPe", rota.saida.asLong());
@@ -71,6 +72,10 @@ final class Escavar implements Trabalho {
         t.y = n.getIntOr("camada", t.y);
         t.quebrados = n.getIntOr("blocos", 0);
         n.getLongArray("fechadas").ifPresent(dados -> t.fechadas.or(BitSet.valueOf(dados)));
+        for (long valor:n.getLongArray("pendentes").orElse(new long[0])) {
+            var pos=BlockPos.of(valor);
+            if (contem(t.canto,pos) && pos.getY()>=t.fundo && pos.getY()<=t.mundo.getMaxY()) t.pendentes.add(pos);
+        }
         if (n.contains("saidaPe")) {
             t.rota = new Caminho(t.mundo, t.canto, BlockPos.of(n.getLongOr("saidaPe", 0)));
             t.inicioEscada = n.getIntOr("escada", 0);
@@ -88,7 +93,10 @@ final class Escavar implements Trabalho {
     }
     public void retomar() {
         cancelar();
-        passos = semApoio = esperaChunk = 0;
+        motivo=null;
+        novasRotas();
+        revisando=avancou=false;
+        passos = semApoio = esperaChunk = reparos = 0;
         alvo = null;
         voltando = null;
         entrou = false;
@@ -150,50 +158,173 @@ final class Escavar implements Trabalho {
             cancelar();
             return estado;
         }
-        if (!Caminho.andar(corpo, rota.buscar(de, rota.saida, null), rota.saida))
+        var mapa=rota.buscar(de,rota.saida,null);
+        if (!mapa.containsKey(rota.saida)) return semRetorno(mapa);
+        if (!Caminho.andar(corpo,mapa,rota.saida))
             return pausa("Saída bloqueada. Restaure os degraus até " + rota.saida.toShortString() + ".");
         navegando = 45;
         return Estado.TRABALHANDO;
     }
 
-    private boolean visivel(BlockPos p, BlockPos de, boolean aqui) {
-        if (p.equals(de.below()) || (aqui && Caminho.apoia(corpo, p))) return false;
-        var olho = aqui ? corpo.getEyePosition() : Vec3.atBottomCenterOf(de).add(0,corpo.getEyeHeight(),0);
-        return Quebra.pontoDeCorte(mundo,corpo,p,olho) != null;
+    // Teste a face realmente visível. Só depois de esgotar posições normais
+    // experimente pontos laterais dentro da mesma casa de apoio.
+    private static final double[][] ANGULOS={{0,0},{.24,0},{-.24,0},{0,.24},{0,-.24},
+            {.23,.23},{-.23,.23},{.23,-.23},{-.23,-.23}};
+    private record Tentativa(BlockPos bloco,BlockPos pes,int angulo) {}
+    private final Set<Tentativa> falharam=new HashSet<>();
+    private Tentativa aproximacao;
+    private int ajustes;
+    private final Set<BlockPos> obrasFalhas=new HashSet<>();
+    private final Set<BlockPos> examinados=new HashSet<>();
+    private final Set<BlockPos> pendentes=new LinkedHashSet<>();
+    private boolean revisando, avancou;
+    private String falta;
+    private int reparos;
+
+    private void novasRotas() {
+        falharam.clear();
+        examinados.clear();
+        obrasFalhas.clear();
+        aproximacao=null;
+        ajustes=0;
+        falta=null;
+    }
+    private void desistirDaPosicao() {
+        if (aproximacao!=null) falharam.add(aproximacao);
+        aproximacao=null;
+        ajustes=0;
+        corpo.getNavigation().stop();
+        navegando=0;
+    }
+    private Vec3 ponto(BlockPos pes,int i) {
+        return Vec3.atBottomCenterOf(pes).add(ANGULOS[i][0],0,ANGULOS[i][1]);
+    }
+    private Vec3 mirar(BlockPos bloco,Vec3 olho) {
+        return Quebra.miraDeEscavacao(mundo,corpo,bloco,olho);
+    }
+    private boolean ajustar() {
+        var t=aproximacao;
+        var de=corpo.blockPosition();
+        if (!mundo.isLoaded(t.bloco) || mundo.getBlockState(t.bloco).isAir() || ++ajustes>60) {
+            desistirDaPosicao();
+            return false;
+        }
+        if (!de.equals(t.pes) && ajustes<6) {
+            // Caminho.andar percorre até oito casas por trecho. Recalcule o
+            // próximo trecho sem marcar o destino distante como inalcançável.
+            var mapa=rota.buscar(de,null,null);
+            if (mapa.containsKey(rota.saida) && Caminho.andar(corpo,mapa,t.pes)) {
+                navegando=45;
+                passos++;
+                return true;
+            }
+        }
+        if (de.equals(t.pes)) {
+            if (!Caminho.apoia(corpo,t.bloco) && mirar(t.bloco,corpo.getEyePosition())!=null
+                    && rota.voltarPossivel(de,t.bloco)) {
+                alvo=t.bloco;
+                aproximacao=null;
+                ajustes=0;
+                return true;
+            }
+            var fim=ponto(t.pes,t.angulo);
+            if (ajustes<14 && corpo.position().distanceToSqr(fim)>0.0025) {
+                corpo.getMoveControl().setWantedPosition(fim.x,fim.y,fim.z,Bot.PASSO);
+                passos++;
+                return true;
+            }
+        }
+        desistirDaPosicao();
+        return false;
     }
 
-    private Estado escolher(List<BlockPos> opcoes) {
-        var de = corpo.blockPosition();
+    private Estado escolher(List<BlockPos> opcoes,Map<BlockPos,BlockPos> mapa) {
+        var de=corpo.blockPosition();
         opcoes.sort(Comparator.comparingDouble(p -> p.distSqr(de)));
-        var mapa = rota.buscar(de,null,null);
-        if (!mapa.containsKey(rota.saida)) return pausa("Sem caminho seguro de volta à borda. Confira a escada.");
-        for (var p : opcoes) {
-            if (visivel(p,de,true) && rota.voltarPossivel(de,p)) {
-                alvo = p;
+        for (var p:opcoes) {
+            if (!Caminho.apoia(corpo,p) && mirar(p,corpo.getEyePosition())!=null && rota.voltarPossivel(de,p)) {
+                alvo=p;
                 return Estado.TRABALHANDO;
             }
         }
-        // Planeja a caminhada até o primeiro ponto com visão e apoio. Nunca anda
-        // na direção do bloco se o ponto de trabalho não estiver conectado à saída.
-        for (var destino : mapa.keySet()) {
-            if (destino.equals(de)) {
-                var centro=Vec3.atBottomCenterOf(de);
-                if (corpo.position().distanceToSqr(centro)>0.035) {
-                    corpo.getMoveControl().setWantedPosition(centro.x,centro.y,centro.z,Bot.PASSO);
-                    passos++;
-                    return Estado.TRABALHANDO;
-                }
-                continue;
-            }
-            for (var p : opcoes) {
-                if (destino.distSqr(p)>58 || !visivel(p,destino,false) || !rota.voltarPossivel(destino,p)) continue;
-                if (Caminho.andar(corpo, mapa, destino)) {
-                    navegando = 45;
-                    return Estado.TRABALHANDO;
+        // Fora da faixa vertical nem uma mudança lateral cria alcance.
+        int minimo=opcoes.stream().mapToInt(BlockPos::getY).min().orElseThrow();
+        int maximo=opcoes.stream().mapToInt(BlockPos::getY).max().orElseThrow();
+        for (int i=0;i<ANGULOS.length;i++) {
+            for (var destino:mapa.keySet()) {
+                if (destino.getY()+7<minimo || destino.getY()-4>maximo || destino.equals(Caminho.evitar(corpo))) continue;
+                var fim=ponto(destino,i);
+                if (destino.equals(de) && corpo.position().distanceToSqr(fim)<0.0025) continue;
+                var olho=fim.add(0,corpo.getEyeHeight(),0);
+                for (var p:opcoes) {
+                    if (destino.distSqr(p)>58 || p.equals(destino.below())
+                            || olho.distanceToSqr(Vec3.atCenterOf(p))>31) continue;
+                    var tentativa=new Tentativa(p,destino,i);
+                    if (falharam.contains(tentativa) || mirar(p,olho)==null || !rota.voltarPossivel(destino,p)) continue;
+                    if (destino.equals(de)) {
+                        aproximacao=tentativa;
+                        if (ajustar()) return Estado.TRABALHANDO;
+                    } else if (Caminho.andar(corpo,mapa,destino)) {
+                        aproximacao=tentativa;
+                        navegando=45;
+                        return Estado.TRABALHANDO;
+                    }
                 }
             }
         }
         return null;
+    }
+
+    private Estado revisar() {
+        pendentes.removeIf(p->mundo.getBlockState(p).isAir() || contencao(p) || degrau(p));
+        if (pendentes.isEmpty()) return voltar(Estado.TERMINOU);
+        var primeiro=pendentes.stream().max(Comparator.comparingInt(BlockPos::getY)).orElseThrow();
+        y=primeiro.getY();
+        // As colunas fechadas por rocha matriz abaixo não ocultam blocos acima.
+        fechadas.clear();
+        if (revisando && !avancou) {
+            String causa=falta!=null ? falta : "Sem visão ou apoio com caminho de volta. Prepare uma rampa.";
+            String total=pendentes.size()==1?"1 bloco pendente":pendentes.size()+" blocos pendentes";
+            return pausa(total+". Confira "+primeiro.toShortString()+". "+causa);
+        }
+        novasRotas();
+        revisando=true;
+        avancou=false;
+        passos=0;
+        return Estado.TRABALHANDO;
+    }
+
+    private Estado semRetorno(Map<BlockPos,BlockPos> mapa) {
+        if (!Caminho.seguro(mundo,rota.saida)) return pausa("Entrada obstruída em "+rota.saida.toShortString()+".");
+        // Reconstrua somente o degrau da espiral que une as duas partes da rota.
+        var outra=rota.buscar(rota.saida,null,null);
+        for (var apoio:mapa.keySet()) {
+            for (var d:Direction.Plane.HORIZONTAL) {
+                for (int dy=0;dy<=1;dy++) {
+                    var p=apoio.relative(d).above(dy).below();
+                    if (p.getY()<fundo || !degrau(p) || !mundo.getBlockState(p).isAir()
+                            || !Caminho.livre(mundo,p.above()) || !Caminho.livre(mundo,p.above(2))
+                            || (dy==1 && !Caminho.livre(mundo,apoio.above(2)))) continue;
+                    for (var lado:Direction.Plane.HORIZONTAL) for (int dh=-1;dh<=1;dh++) {
+                        var fim=p.above().relative(lado).above(dh);
+                        if (!outra.containsKey(fim) || (dh!=0 && !Caminho.livre(mundo,(dh>0?p.above():fim).above(2)))) continue;
+                        if (reparos>=4) return pausa("A escada voltou a perder apoio em "+p.toShortString()+".");
+                        if (Ponte.blocos(bolsa,false)==0) return pausa("Falta pedra ou terra para reparar o degrau "+p.toShortString()+".");
+                        if (!apoio.equals(corpo.blockPosition())) {
+                            if (!Caminho.andar(corpo,mapa,apoio)) continue;
+                            navegando=45;
+                            passos++;
+                            return Estado.TRABALHANDO;
+                        }
+                        if (!obra.reporDegrau(apoio,p)) continue;
+                        reparos++;
+                        novasRotas();
+                        return Estado.TRABALHANDO;
+                    }
+                }
+            }
+        }
+        return pausa("Sem caminho seguro de volta à borda em "+rota.saida.toShortString()+". Confira a escada.");
     }
 
     // Se houver um rio fora da seleção, use a própria parede da borda como dique.
@@ -229,7 +360,16 @@ final class Escavar implements Trabalho {
             if (estado!=null) return estado;
         }
         if (obra.ativa()) {
-            if (!obra.viajar(alvo)) return pausa(obra.erro());
+            if (!obra.viajar(alvo)) {
+                // Perder a mira ou encontrar um obstáculo cancela só este plano.
+                // A próxima escolha verifica novamente o piso e a saída antes de minerar.
+                falta=obra.erro();
+                examinados.clear();
+                obrasFalhas.add(alvo);
+                alvo=null;
+                cancelar();
+                passos++;
+            }
             return Estado.TRABALHANDO;
         }
         var de = corpo.blockPosition();
@@ -260,6 +400,8 @@ final class Escavar implements Trabalho {
             return Estado.TRABALHANDO;
         }
         semApoio=0;
+        if (aproximacao!=null && ajustar()) return Estado.TRABALHANDO;
+        if (alvo==null && voltando==null && y<fundo && !pendentes.isEmpty()) return revisar();
         if (alvo == null && voltando == null && y >= fundo) {
             var opcoes = new ArrayList<BlockPos>();
             var liquidos = new ArrayList<BlockPos>();
@@ -293,43 +435,60 @@ final class Escavar implements Trabalho {
                 return Estado.TRABALHANDO;
             }
             entrou = true;
+            var mapa=rota.buscar(de,null,null);
+            if (!mapa.containsKey(rota.saida)) return semRetorno(mapa);
             if (!liquidos.isEmpty()) return conter(liquidos);
             if (opcoes.isEmpty()) { y--; return Estado.TRABALHANDO; }
             if (de.getY()<melhorAltura) {
                 melhorAltura=de.getY();
                 passos=0;
             }
-            var decisao = escolher(opcoes);
-            if (decisao != null) return decisao;
-            // Copas ou paredes acima do alcance: desobstrua de baixo para cima,
-            // sem avançar para a camada inferior do piso nem tocar fora da seleção.
-            var baixos = new ArrayList<BlockPos>();
-            for (int h=Math.min(y-1,de.getY()+5); h>=Math.max(fundo,de.getY()); h--) {
-                for (int i=0;i<256;i++) {
-                    var p=canto.offset(i&15,h,i>>4);
-                    var b=mundo.getBlockState(p);
-                    if (!fechadas.get(i) && !degrau(p) && !contencao(p) && !b.isAir() && !b.hasBlockEntity()
-                            && b.getFluidState().isEmpty() && b.getDestroySpeed(mundo,p)>=0) baixos.add(p);
-                }
-            }
-            if (!baixos.isEmpty()) {
-                decisao = escolher(baixos);
+            if (examinados.isEmpty()) {
+                var decisao = escolher(opcoes,mapa);
                 if (decisao != null) return decisao;
-            }
+                // Copas ou paredes acima do alcance: desobstrua de baixo para cima,
+                // sem avançar para a camada inferior do piso nem tocar fora da seleção.
+                var baixos = new ArrayList<BlockPos>();
+                for (int h=Math.min(y-1,de.getY()+5); h>=Math.max(fundo,de.getY()); h--) {
+                    for (int i=0;i<256;i++) {
+                        var p=canto.offset(i&15,h,i>>4);
+                        var b=mundo.getBlockState(p);
+                        if (!fechadas.get(i) && !degrau(p) && !contencao(p) && !b.isAir() && !b.hasBlockEntity()
+                                && b.getFluidState().isEmpty() && b.getDestroySpeed(mundo,p)>=0) baixos.add(p);
+                    }
+                }
+                if (!baixos.isEmpty()) {
+                    decisao = escolher(baixos,mapa);
+                    if (decisao != null) return decisao;
+                }
+            } else opcoes.sort(Comparator.comparingDouble(p->p.distSqr(de)));
             // Só construa quando nem um apoio existente nem o corte por baixo resolverem.
             // Evite ocupar a escada permanente, a borda externa e o fundo protegido.
-            for (var p:opcoes.subList(0,Math.min(8,opcoes.size()))) {
+            int lote=0;
+            for (var p:opcoes) {
+                if (examinados.contains(p) || obrasFalhas.contains(p)) continue;
+                if (++lote>3) return Estado.TRABALHANDO;
+                examinados.add(p);
                 if (!bolsa.podeQuebrar(mundo,p) || !rota.voltarPossivel(de,p)) continue;
                 if (obra.paraQuebrar(p,rota,v->contem(canto,v) && v.getY()>=fundo && !degrau(v)
                         && !contencao(v) && !v.equals(p))) {
                     if (obra.ativa() || bolsa.pilar.ativo()) alvo=p;
-                    else navegando=45;
+                    else {
+                        examinados.remove(p);
+                        navegando=45;
+                    }
                     passos++;
                     return Estado.TRABALHANDO;
                 }
-                if (obra.erro()!=null) return pausa(obra.erro());
+                if (obra.erro()!=null) { falta=obra.erro(); obra.limpar(); }
             }
-            return pausa("Sem alcance ou caminho seguro até " + opcoes.getFirst().toShortString() + ". Prepare uma rampa.");
+            // Guarde os alvos exatos. Nunca declare a escavação completa com
+            // uma camada pendente, mesmo após salvar ou descarregar a mochila.
+            pendentes.addAll(opcoes);
+            y--;
+            examinados.clear();
+            falharam.clear();
+            return Estado.TRABALHANDO;
         }
         if (!corpo.onGround()) { quebra.limpar(); passos++; return Estado.TRABALHANDO; }
         if (voltando != null || y < fundo) return rota == null ? Estado.TERMINOU : voltar(voltando == null ? Estado.TERMINOU : voltando);
@@ -369,10 +528,19 @@ final class Escavar implements Trabalho {
             riscos.add(lado);
         }
         if (!riscos.isEmpty()) return conter(riscos);
-        var mira = Quebra.pontoDeCorte(mundo, corpo, alvo);
+        var mira = mirar(alvo,corpo.getEyePosition());
         if (mira == null) { cancelar(); alvo=null; passos++; return Estado.TRABALHANDO; }
         switch (quebra.cortar(alvo, mira, true)) {
-            case QUEBROU -> { bolsa.desmarcarPonte(alvo); bolsa.barreiras.remove(alvo); quebrados++; alvo = null; passos = 0; }
+            case QUEBROU -> {
+                if (!bolsa.ponte(alvo)) avancou=true;
+                pendentes.remove(alvo);
+                bolsa.desmarcarPonte(alvo);
+                bolsa.barreiras.remove(alvo);
+                novasRotas();
+                quebrados++;
+                alvo=null;
+                passos=0;
+            }
             case LOTADO -> { return bolsa.pilar.ativo()?pausa("Libere espaço na mochila para descer do pilar."):voltar(Estado.LOTADO); }
             case BLOQUEADO -> { return pausa("Proteção em " + alvo.toShortString() + "."); }
             case FERRAMENTA -> { return pausa("Preciso de uma ferramenta adequada para " + atual.getBlock().getName().getString()

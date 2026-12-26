@@ -5,6 +5,6 @@
   "name": "Testes do Bot Ajudante",
   "entrypoints": {
     "fabric-client-gametest": ["dev.marcos.bot.CelularClienteTest"],
-    "fabric-gametest": ["dev.marcos.bot.ProtecaoGolemTest", "dev.marcos.bot.MadeiraTest", "dev.marcos.bot.SaqueTest", "dev.marcos.bot.CenariosMadeiraTest", "dev.marcos.bot.RitmoTest", "dev.marcos.bot.AutonomiaTest", "dev.marcos.bot.RevisaoTest", "dev.marcos.bot.PainelTest", "dev.marcos.bot.NavegadorTest", "dev.marcos.bot.DistanciaTest", "dev.marcos.bot.MelhoriasTest", "dev.marcos.bot.PonteTest", "dev.marcos.bot.EscadaTest", "dev.marcos.bot.VooTest", "dev.marcos.bot.AberturaTest", "dev.marcos.bot.ContencaoTest", "dev.marcos.bot.AlcanceTest"]
+    "fabric-gametest": ["dev.marcos.bot.ProtecaoGolemTest", "dev.marcos.bot.MadeiraTest", "dev.marcos.bot.SaqueTest", "dev.marcos.bot.CenariosMadeiraTest", "dev.marcos.bot.RitmoTest", "dev.marcos.bot.AutonomiaTest", "dev.marcos.bot.RevisaoTest", "dev.marcos.bot.PainelTest", "dev.marcos.bot.NavegadorTest", "dev.marcos.bot.DistanciaTest", "dev.marcos.bot.MelhoriasTest", "dev.marcos.bot.PonteTest", "dev.marcos.bot.EscadaTest", "dev.marcos.bot.VooTest", "dev.marcos.bot.AberturaTest", "dev.marcos.bot.ContencaoTest", "dev.marcos.bot.AlcanceTest", "dev.marcos.bot.RotasTest"]
   }
 }
