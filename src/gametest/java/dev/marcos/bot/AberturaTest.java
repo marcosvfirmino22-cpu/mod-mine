@@ -169,7 +169,10 @@ public class AberturaTest {
         float vida=mob.getHealth();
         t.onEachTick(()->{
             var estado=tarefa.tick();
-            String msg=tarefa.descricao()+" • "+tarefa.bloqueio()+" "+mob.position();
+            String msg=tarefa.descricao()+" • "+tarefa.bloqueio()+" "+mob.position()+" relativo "+mob.blockPosition().subtract(inicio)
+                +" "+liquido+" "+mundo.getBlockState(p)+" "+mundo.getBlockState(minerio)+" tick "+t.getTick();
+            if (t.getTick()%100==0) System.out.println("DIQUE "+msg);
+            t.assertTrue(t.getTick()<780,msg);
             t.assertTrue(estado!=Trabalho.Estado.PAUSADO && mob.getHealth()==vida && !mob.isNoGravity(),msg);
             if (!tapou[0] && mundo.getBlockState(p).is(Blocks.COBBLESTONE)) {
                 t.assertTrue(Ponte.blocos(b.bolsa)==31 && mob.blockPosition().distSqr(p)<25 && mob.onGround(),msg);
@@ -181,6 +184,7 @@ public class AberturaTest {
                 for(int x=0;x<=11;x++) for(int z=-1;z<=1;z++)
                     mundo.removeBlock(inicio.offset(x,-1,z),false);
                 for(var d:net.minecraft.core.Direction.Plane.HORIZONTAL) mundo.removeBlock(p.relative(d),false);
+                System.out.println("CONTENCAO_OK "+msg);
                 b.remover();
                 t.succeed();
             }

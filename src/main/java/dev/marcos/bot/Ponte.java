@@ -159,7 +159,8 @@ final class Ponte {
                     (Caminho.seguro(mundo,p) && Caminho.livre(mundo,p.above(2))))) {
                 var chegada=Caminho.seguro(mundo,p.above()) ? p.above() : p;
                 // Nunca use o próprio minério como sustentação da margem de volta.
-                if (chegada.equals(Caminho.evitar(bolsa.corpo)) || chegada.below().equals(alvo) || chegada.distSqr(alvo)>=borda.distSqr(alvo)
+                if (mundo.getBlockState(chegada.below()).is(net.minecraft.tags.BlockTags.LEAVES)
+                        || chegada.equals(Caminho.evitar(bolsa.corpo)) || chegada.below().equals(alvo) || chegada.distSqr(alvo)>=borda.distSqr(alvo)
                         || rede.containsKey(chegada)) return null;
                 return planoReto(inicio,dir,primeiro,i,chegada);
             }
@@ -186,7 +187,8 @@ final class Ponte {
         var fim=inicio.relative(dir,distancia).above(altura);
         if (fim.distSqr(alvo)>=inicio.distSqr(alvo) || rede.containsKey(fim)
                 || fim.below().equals(alvo) || fim.equals(Caminho.evitar(bolsa.corpo))
-                || !Caminho.seguro(mundo,fim) || mundo.getBlockState(fim.below()).hasBlockEntity()) return null;
+                || !Caminho.seguro(mundo,fim) || mundo.getBlockState(fim.below()).is(net.minecraft.tags.BlockTags.LEAVES)
+                || mundo.getBlockState(fim.below()).hasBlockEntity()) return null;
         var passos=new ArrayList<Passo>();
         var apoio=inicio;
         for (int i=1;i<=distancia;i++) {
