@@ -21,6 +21,8 @@ final class Vedacao {
     private final Mob corpo;
     private final ServerLevel mundo;
     private int espera, andando, tentativas;
+    private boolean semAcesso;
+    boolean semAcesso() { return semAcesso; }
     private String erro, status="";
 
     Vedacao(Mochila bolsa) {
@@ -66,7 +68,7 @@ final class Vedacao {
 
     static boolean temBlocos(Mochila bolsa) { return Ponte.blocos(bolsa,false)>0; }
 
-    private static Vec3 mirar(Mochila bolsa,BlockPos p,Vec3 olho) {
+    static Vec3 mirar(Mochila bolsa,BlockPos p,Vec3 olho) {
         if (olho.distanceToSqr(Vec3.atCenterOf(p))>31) return null;
         var mundo=(ServerLevel)bolsa.corpo.level();
         for (var d:Direction.values()) {
@@ -110,6 +112,7 @@ final class Vedacao {
 
     /** Uma ação por vez. Após caminhar, consulte os líquidos e a face novamente. */
     boolean conter(List<BlockPos> alvos,Caminho rota,BlockPos retirar) {
+        semAcesso=false;
         var de=corpo.blockPosition();
         if (!bolsa.conterLiquidos) return falha("Contenção desligada. Ative Conter líquidos.");
         var ordem=new ArrayList<>(alvos);
@@ -154,6 +157,7 @@ final class Vedacao {
                 return true;
             }
         }
+        semAcesso=true;
         return falha("Sem face visível ou acesso seco para conter o líquido"+onde+" Abra acesso pela margem.");
     }
 

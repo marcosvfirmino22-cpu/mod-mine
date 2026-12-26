@@ -34,6 +34,8 @@ final class Abertura {
         Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, Blocks.EMERALD_ORE, Blocks.DEEPSLATE_EMERALD_ORE,
         Blocks.NETHER_QUARTZ_ORE, Blocks.NETHER_GOLD_ORE);
 
+    static boolean natural(Block b) { return NATURAIS.contains(b); }
+
     private record No(BlockPos pos, int custo, int total) {}
 
     private final Mochila bolsa;

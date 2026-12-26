@@ -68,6 +68,7 @@ final class Ponte {
         plano=null;
         redeObra=null;
         alvoObra=null;
+        margemLiquida=false;
         erro=null;
         feitos=espera=tempo=0;
         if (bolsa.bot!=null) bolsa.bot.encerrarObra();
@@ -122,6 +123,10 @@ final class Ponte {
     private Estoque estoqueParaObra() {
         var estoque=estoque(bolsa,false);
         boolean lava=false;
+        if (margemLiquida && estoque.total<=plano.tamanho()-feitos) {
+            falha("Faltam blocos para chegar à margem e reservar um para a contenção.");
+            return null;
+        }
         if (estoque.total<plano.tamanho()-feitos) {
             lava=pertoDeLava();
             if (!lava) estoque=estoque(bolsa,true);
@@ -252,16 +257,23 @@ final class Ponte {
 
     private Caminho redeObra;
     private BlockPos alvoObra;
+    private boolean margemLiquida;
+
+    // Para vedar, a mira precisa atingir a face do apoio vizinho, não a água.
+    private Vec3 miraDaObra(BlockPos alvo,Vec3 olho) {
+        return margemLiquida ? Vedacao.mirar(bolsa,alvo,olho)
+            : Quebra.pontoDeCorte(mundo,bolsa.corpo,alvo,olho);
+    }
     private boolean visao(BlockPos pes,BlockPos alvo) {
         if (pes.distSqr(alvo)>58 || pes.below().equals(alvo)) return false;
         var olho=Vec3.atBottomCenterOf(pes).add(0,bolsa.corpo.getEyeHeight(),0);
-        return Quebra.pontoDeCorte(mundo,bolsa.corpo,alvo,olho)!=null;
+        return miraDaObra(alvo,olho)!=null;
     }
 
     private boolean oculta(Trecho trecho,BlockPos alvo) {
         if (alvo.getY()>=trecho.margem.getY()) return false;
         var olho=Vec3.atBottomCenterOf(trecho.margem).add(0,bolsa.corpo.getEyeHeight(),0);
-        var hit=Quebra.pontoDeCorte(mundo,bolsa.corpo,alvo,olho);
+        var hit=miraDaObra(alvo,olho);
         return hit==null || trecho.passos.stream().anyMatch(s->new AABB(s.pos).clip(olho,hit).isPresent());
     }
 
@@ -324,6 +336,14 @@ final class Ponte {
 
     /** Uma passarela de trabalho pode terminar no ar, sem uma segunda margem.
      * A última casa é escolhida pelo raio até o bloco, e não pela distância ao centro. */
+    boolean paraConter(BlockPos alvo,Caminho rota,java.util.function.Predicate<BlockPos> permitido) {
+        if (ativa() || blocos(bolsa,false)<2) return false;
+        margemLiquida=true;
+        boolean iniciou=paraQuebrar(alvo,rota,permitido);
+        if (!iniciou) margemLiquida=false;
+        return iniciou;
+    }
+
     boolean paraQuebrar(BlockPos alvo,Caminho rota,java.util.function.Predicate<BlockPos> permitido) {
         var mob=bolsa.corpo;
         var de=mob.blockPosition();
@@ -343,6 +363,7 @@ final class Ponte {
         }
         int custo=Integer.MAX_VALUE, altura=0, faltam=Integer.MAX_VALUE;
         int estoque=blocos(bolsa), secos=blocos(bolsa,false);
+        if (margemLiquida) estoque=secos-1;
         BlockPos coluna=null;
         Trecho melhor=null;
         for (var p:mapa.keySet()) {
@@ -352,7 +373,7 @@ final class Ponte {
                     || mundo.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.LEAVES)) continue;
             int dy=alvo.getY()-p.getY();
             // Coluna desmontável só em local seco, sem soltar uma corrente na descida.
-            if (dy>5 && Math.abs(p.getX()-alvo.getX())<=4 && Math.abs(p.getZ()-alvo.getZ())<=4
+            if (!margemLiquida && dy>5 && Math.abs(p.getX()-alvo.getX())<=4 && Math.abs(p.getZ()-alvo.getZ())<=4
                     && Vedacao.vizinhos(mundo,alvo).isEmpty()) {
                 for (int h=1;h<=Math.min(12,dy-2);h++) {
                     var bloco=p.above(h-1);
@@ -492,7 +513,7 @@ final class Ponte {
                     if (!Caminho.andar(mob,mapa,plano.margem)) return falha("Sem acesso à ponta da obra.");
                     return true;
                 }
-                if (Quebra.pontoDeCorte(mundo,mob,alvo)==null) {
+                if (miraDaObra(alvo,mob.getEyePosition())==null) {
                     var fim=plano.margem;
                     if (!visao(fim,alvo)) return falha("A obra perdeu a visão do alvo.");
                     mob.getMoveControl().setWantedPosition(fim.getX()+0.5,fim.getY(),fim.getZ()+0.5,Bot.PASSO);
