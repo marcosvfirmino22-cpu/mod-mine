@@ -114,6 +114,7 @@ final class Escavar implements Trabalho {
         novasRotas();
         revisando=avancou=false;
         recuperacao.limpar();
+        voosTentados.clear();
         passos = semApoio = esperaChunk = 0;
         alvo = null;
         voltando = null;
@@ -147,6 +148,7 @@ final class Escavar implements Trabalho {
         Caminho reserva=null;
         int indiceReserva=0;
         var onde = corpo.blockPosition();
+        var acessiveis=contem(canto,onde) ? new Caminho(mundo,canto,null).buscar(onde,null,null) : null;
         for (int i=0; i<60; i++) {
             var b = borda(i, onde.getY());
             for (Direction dir : Direction.Plane.HORIZONTAL) {
@@ -156,7 +158,7 @@ final class Escavar implements Trabalho {
                     var p = fora.offset(0, dh, 0);
                     double custo = p.distSqr(onde) + 3*dh*dh;
                     if (custo >= melhor || !Caminho.seguro(mundo,p)) continue;
-                    if (contem(canto, onde) && !new Caminho(mundo,canto,p).voltarPossivel(onde,null)) {
+                    if (acessiveis!=null && !acessiveis.containsKey(p)) {
                         if (custo<distanciaReserva) {
                             distanciaReserva=custo;
                             reserva=new Caminho(mundo,canto,p);
@@ -211,6 +213,7 @@ final class Escavar implements Trabalho {
     private boolean revisando, avancou;
     private String falta;
     private final Recuperacao recuperacao;
+    private final Set<BlockPos> voosTentados=new HashSet<>();
     private final Map<BlockPos,String> adiados=new LinkedHashMap<>();
 
     private void novasRotas() {
@@ -382,15 +385,20 @@ final class Escavar implements Trabalho {
     private Estado semRetorno(Map<BlockPos,BlockPos> mapa) {
         // Nunca inicie um corte sem rota de volta. Quando a entrada antiga
         // ficar ocupada, procure outra posição na borda na mesma altura.
-        if (!Caminho.seguro(mundo,rota.saida)) {
+        boolean bloqueada=!Caminho.seguro(mundo,rota.saida);
+        if (bloqueada || !mapa.containsKey(rota.saida)) {
             var perto=mapa.keySet().stream().filter(p->!contem(canto,p) && p.getY()==rota.saida.getY()
+                && p.getX()>=canto.getX()-1 && p.getX()<=canto.getX()+16
+                && p.getZ()>=canto.getZ()-1 && p.getZ()<=canto.getZ()+16
                 && !p.equals(Caminho.evitar(corpo)) && !mundo.getBlockState(p.below()).hasBlockEntity())
                 .min(Comparator.comparingDouble(p->p.distSqr(rota.saida)));
-            if (perto.isEmpty()) return pausa("Entrada obstruída em "+rota.saida.toShortString()+".");
-            rota=new Caminho(mundo,canto,perto.get());
-            novasRotas();
-            recuperacao.limpar();
-            return Estado.TRABALHANDO;
+            if (perto.isPresent()) {
+                rota=new Caminho(mundo,canto,perto.get());
+                novasRotas();
+                recuperacao.limpar();
+                return Estado.TRABALHANDO;
+            }
+            if (bloqueada) return pausa("Entrada obstruída em "+rota.saida.toShortString()+".");
         }
         var outra=rota.buscar(rota.saida,null,Caminho.apoioPerigoso(corpo));
         var acao=recuperacao.resolver(this,rota,mapa,outra.keySet(),
@@ -523,6 +531,41 @@ final class Escavar implements Trabalho {
             +". Confira o apoio acima e as paredes que seguram o fluxo.");
     }
 
+    // Última tentativa de aproximação. O pouso precisa servir para a ação
+    // e continuar ligado à saída a pé, mesmo depois de retirar o alvo.
+    private boolean aproximarPorVoo(List<BlockPos> alvos,Map<BlockPos,BlockPos> mapa,boolean liquido) {
+        var bot=bolsa.bot;
+        if (bot==null || !bot.podeRecuperar(this) || bot.aguardandoVoo()) return false;
+        var de=corpo.blockPosition();
+        var pousos=new HashSet<BlockPos>();
+        var candidatos=new HashSet<BlockPos>();
+        for (var p:alvos) {
+            if (voosTentados.contains(p) || !bolsa.podeQuebrar(mundo,p)) continue;
+            if (liquido && (!Vedacao.tapavel(bolsa,mundo,p) || !Vedacao.temBlocos(bolsa)
+                    || !mundo.getEntities(corpo,new net.minecraft.world.phys.AABB(p)).isEmpty())) continue;
+            candidatos.add(p);
+            if (candidatos.size()==8) break;
+        }
+        if (candidatos.isEmpty()) return false;
+        for (var pes:mapa.keySet()) {
+            if (pes.equals(de) || !contem(canto,pes)) continue;
+            var olho=Vec3.atBottomCenterOf(pes).add(0,corpo.getEyeHeight(),0);
+            for (var p:candidatos) {
+                if (pes.distSqr(p)>58 || pes.below().equals(p)) continue;
+                if (liquido ? Vedacao.mirar(bolsa,p,olho)==null : mirar(p,olho)==null) continue;
+                if (!rota.voltarPossivel(pes,p)) continue;
+                pousos.add(pes);
+                break;
+            }
+            if (pousos.size()==16) break;
+        }
+        if (pousos.isEmpty() || !bot.recuperar(this,rota.saida,pousos)) return false;
+        voosTentados.addAll(candidatos);
+        novasRotas();
+        margensVistas.clear();
+        return true;
+    }
+
     private Estado conter(List<BlockPos> liquidos) {
         quebra.limpar();
         var retirar=alvo;
@@ -532,6 +575,7 @@ final class Escavar implements Trabalho {
             if (vedacao.semAcesso()) return abrirMargem(liquidos);
             var mapa=rota.buscar(corpo.blockPosition(),null,Caminho.apoioPerigoso(corpo));
             if (!mapa.containsKey(rota.saida)) return semRetorno(mapa);
+            if (aproximarPorVoo(liquidos,mapa,true)) return Estado.TRABALHANDO;
             return isolar(liquidos,vedacao.erro());
         }
         if (focoMargem!=null && mundo.getFluidState(focoMargem).isEmpty()) focoMargem=null;
@@ -695,6 +739,7 @@ final class Escavar implements Trabalho {
                 }
                 if (obra.erro()!=null) { falta=obra.erro(); obra.limpar(); }
             }
+            if (!falharam.isEmpty() && aproximarPorVoo(opcoes,mapa,false)) return Estado.TRABALHANDO;
             // Guarde os alvos exatos. Nunca declare a escavação completa com
             // uma camada pendente, mesmo após salvar ou descarregar a mochila.
             pendentes.addAll(opcoes);
@@ -764,6 +809,7 @@ final class Escavar implements Trabalho {
                     Vedacao.tapar(bolsa,abrindoPara);
                     abrindoPara=null;
                 }
+                voosTentados.remove(alvo);
                 pendentes.remove(alvo);
                 bolsa.desmarcarPonte(alvo);
                 bolsa.barreiras.remove(alvo);

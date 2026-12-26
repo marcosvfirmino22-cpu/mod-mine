@@ -67,8 +67,8 @@ final class Recuperacao {
         for (var apoio:acessiveis) {
             if (apoio.equals(Caminho.evitar(bolsa.corpo)) || mundo.getBlockState(apoio.below()).hasBlockEntity()) continue;
             for (var d:Direction.Plane.HORIZONTAL) {
-                // Primeiro uma passagem reta, depois um reparo local, por
-                // último uma travessia que exige substituir água ou lava.
+                // Compare os traçados secos pelo material necessário. Não
+                // contorne um degrau faltante com uma ponte mais cara.
                 for (int subir=0;subir<=1;subir++) {
                     var primeiro=apoio.relative(d).above(subir).below();
                     if (subir==1 && (!Caminho.piso(mundo,primeiro.below()) || !Caminho.livre(mundo,apoio.above(2)))) continue;
@@ -87,7 +87,7 @@ final class Recuperacao {
                             break;
                         }
                         var tipo=molhado ? Tipo.LIQUIDO : n>1 ? Tipo.PASSAGEM : Tipo.REPARO;
-                        int custo=tipo.ordinal()*1000+n*8+de.distManhattan(apoio);
+                        int custo=(molhado?10000:0)+n*100+de.distManhattan(apoio);
                         if (melhor==null || custo<melhor.custo) melhor=new Plano(apoio,primeiro,tipo,custo);
                         break;
                     }

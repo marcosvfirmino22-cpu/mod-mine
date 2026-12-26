@@ -39,7 +39,7 @@ public class RecuperacaoTest {
         var inicio=entrada.east(caso==Caso.PASSAGEM?4:2);
         var piso=entrada.east().below();
         var alvo=entrada.east().south();
-        var terra=inicio.south();
+        var terra=inicio.east(2);
         var blocos=new HashSet<BlockPos>();
         java.util.function.BiConsumer<BlockPos,Block> por=(pos,bloco)->{
             n.setBlockAndUpdate(pos,bloco.defaultBlockState());
@@ -96,6 +96,7 @@ public class RecuperacaoTest {
             }
             if (antes!=n.getBlockState(alvo)) t.assertTrue(!mob.isNoGravity() && mob.onGround()
                 && b.aparencia()==Aparencia.STEVE,msg);
+            if (caso==Caso.FERRAMENTA && n.getBlockState(terra).isAir()) t.assertTrue(adiou[0],msg);
             adiou[0]|=b.status().contains("Adiado");
             if (n.getBlockState(piso).is(Blocks.COBBLESTONE)) {
                 if (caso==Caso.PASSAGEM && !construiu[0])
