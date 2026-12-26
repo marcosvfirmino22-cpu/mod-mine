@@ -51,6 +51,24 @@ final class Voo {
     }
 
     private boolean planejar(Predicate<BlockPos> destino) {
+        return planejar(destino,p->true);
+    }
+
+    // Na lavra só aceite pousos previamente ligados à saída. O trajeto
+    // permanece na seleção ou na única coluna de entrada e de partida.
+    boolean recuperar(Escavar tarefa, BlockPos saida, java.util.Set<BlockPos> pousos) {
+        var mundo=(ServerLevel)corpo.level();
+        var inicio=corpo.blockPosition();
+        alvo=saida;
+        pairar=false;
+        return planejar(p->!p.equals(inicio) && pousos.contains(p) && seguro(mundo,p)
+                && !p.equals(Caminho.evitar(corpo)) && !mundo.getBlockState(p.below()).hasBlockEntity()
+                && mundo.getEntities(corpo,new AABB(p).expandTowards(0,1,0)).isEmpty(),
+            p->p.getY()>tarefa.fundo && (Escavar.contem(tarefa.canto,p)
+                || p.atY(inicio.getY()).equals(inicio) || p.atY(saida.getY()).equals(saida)));
+    }
+
+    private boolean planejar(Predicate<BlockPos> destino,Predicate<BlockPos> permitido) {
         rota.clear();
         proximo = parado = 0;
         distanciaAnterior = Double.MAX_VALUE;
@@ -75,7 +93,7 @@ final class Voo {
                 if (Math.abs(seguinte.getX()-inicio.getX()) > 24
                         || Math.abs(seguinte.getZ()-inicio.getZ()) > 24
                         || Math.abs(seguinte.getY()-inicio.getY()) > 16
-                        || anteriores.containsKey(seguinte) || !espacoLivre(mundo, seguinte)) continue;
+                        || anteriores.containsKey(seguinte) || !permitido.test(seguinte) || !espacoLivre(mundo, seguinte)) continue;
                 anteriores.put(seguinte, atual);
                 distancias.put(seguinte,distancias.get(atual)+1);
                 fila.add(seguinte);
