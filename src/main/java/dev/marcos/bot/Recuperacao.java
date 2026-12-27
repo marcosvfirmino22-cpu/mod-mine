@@ -25,6 +25,7 @@ final class Recuperacao {
 
     String status() { return rampa.ativa()?rampa.status():status; }
     String motivo() { return motivo; }
+    boolean reconstruindo() { return rampa.ativa(); }
     boolean esperar() {
         if (rampa.esperar()) return true;
         if (espera<=0) return false;

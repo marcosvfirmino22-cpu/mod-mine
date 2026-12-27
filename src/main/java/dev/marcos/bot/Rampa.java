@@ -134,7 +134,7 @@ final class Rampa {
                                 || !bolsa.podeQuebrar(mundo,no.pes.below())) continue;
                         pecas=1;
                         if (dy>0 && !Caminho.piso(mundo,piso.below())) {
-                            if (!livre(piso.below(),autorizar)) continue;
+                            if (esc.degrau(piso.below()) || !livre(piso.below(),autorizar)) continue;
                             pecas=2;
                         }
                         // A espiral tem preferência entre trajetos de custo semelhante.
@@ -186,6 +186,7 @@ final class Rampa {
         feitos++;
         espera=6;
         obra.removeFirst();
+        status=" • Reconstruindo saída "+feitos+"/"+(feitos+obra.size())+" em "+proxima.piso.toShortString();
         return Recuperacao.Acao.OCUPADO;
     }
 }

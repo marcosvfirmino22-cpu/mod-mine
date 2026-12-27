@@ -497,7 +497,10 @@ final class Escavar implements Trabalho {
             adotar(perto);
             return Estado.TRABALHANDO;
         }
-        if ((!saidaValida(rota.saida) || Math.abs(rota.saida.getY()-corpo.getBlockY())>6)
+        // Não troque o destino da obra a cada degrau quando já existe um
+        // plano válido. Uma alteração real da saída ainda exige nova leitura.
+        if ((!saidaValida(rota.saida) || (!recuperacao.reconstruindo()
+                && Math.abs(rota.saida.getY()-corpo.getBlockY())>6))
                 && !reserva() && !saidaValida(rota.saida))
             return pausa("Entrada obstruída. Prepare uma saída seca na borda da chunk.");
         var outra=rota.buscar(rota.saida,null,Caminho.apoioPerigoso(corpo));

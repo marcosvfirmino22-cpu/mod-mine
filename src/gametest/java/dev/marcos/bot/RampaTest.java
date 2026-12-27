@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 public class RampaTest {
-    private enum Caso { SUBIDA, OUTRA, CURVA, ESTOQUE, SALVAR, VOO, OBSTACULO }
+    private enum Caso { SUBIDA, OUTRA, CURVA, ESTOQUE, SALVAR, VOO, OBSTACULO, PROFUNDA }
 
     @GameTest(maxTicks=1200) public void refazQuatroDegraus(GameTestHelper t) { testar(t,Caso.SUBIDA); }
     @GameTest(maxTicks=1200) public void escadaNaParedeNorte(GameTestHelper t) { testar(t,Caso.OUTRA); }
@@ -22,6 +22,8 @@ public class RampaTest {
     @GameTest(maxTicks=1200) public void voaSomenteSemReparo(GameTestHelper t) { testar(t,Caso.VOO); }
 
     @GameTest(maxTicks=1200) public void protegeBauQueSurgeNaObra(GameTestHelper t) { testar(t,Caso.OBSTACULO); }
+
+    @GameTest(maxTicks=1200) public void desnivelDeDozeBlocos(GameTestHelper t) { testar(t,Caso.PROFUNDA); }
 
     private void testar(GameTestHelper t,Caso caso) {
         var n=t.getLevel();
@@ -37,8 +39,10 @@ public class RampaTest {
         var canto=Escavar.canto(cx+Math.floorMod(caso.ordinal()-cx,Caso.values().length),(mob.getBlockZ()>>4)+3);
         int y=185;
         boolean curva=caso==Caso.CURVA, outra=caso==Caso.OUTRA, voo=caso==Caso.VOO;
-        var inicio=canto.offset(curva?5:4,y,curva || outra?4:0);
-        var antiga=canto.offset(-1,curva?y:y+5,outra?4:0);
+        int altura=caso==Caso.PROFUNDA?12:5;
+        int custo=curva?9:2*(altura-1);
+        var inicio=canto.offset(curva?5:altura-1,y,curva || outra?4:0);
+        var antiga=canto.offset(-1,curva?y:y+altura,outra?4:0);
         var fim=outra?canto.offset(4,y+5,-1):antiga;
         var minerio=inicio.south();
         var pontos=new HashSet<BlockPos>();
@@ -54,7 +58,7 @@ public class RampaTest {
             for (int z=0;z<=8;z++) for (int h=-1;h<=6;h++) por.accept(canto.offset(3,y+h,z),Blocks.BEDROCK);
         }
         if (caso==Caso.SUBIDA) por.accept(minerio,Blocks.IRON_ORE);
-        int disponiveis=voo?0:caso==Caso.ESTOQUE?7:curva?9:8;
+        int disponiveis=voo?0:caso==Caso.ESTOQUE?7:custo;
         if (disponiveis>0) bolsa.guardar(new ItemStack(Items.COBBLESTONE,disponiveis),true);
         bolsa.guardar(new ItemStack(Items.STONE,10)); // reserva de pedido
         mob.snapTo(inicio.getX()+.5,y,inicio.getZ()+.5,0,0);
@@ -126,14 +130,14 @@ public class RampaTest {
                 tarefa.salvar(salvo);
                 var recarregada=Escavar.restaurar(bolsa,salvo);
                 int total=0;
-                for (var p:BlockPos.betweenClosed(canto.above(y-1),canto.offset(15,y+4,15))) {
+                for (var p:BlockPos.betweenClosed(canto.above(y-1),canto.offset(15,y+altura,15))) {
                     if (n.getBlockState(p).is(Blocks.COBBLESTONE)) {
                         t.assertTrue(recarregada.degrau(p),msg);
                         pontos.add(p.immutable());
                         total++;
                     }
                 }
-                t.assertTrue(total==(curva?9:8),msg);
+                t.assertTrue(total==custo,msg);
             } else t.assertTrue(bot.aparencia()==Aparencia.STEVE,msg);
             System.out.println("RAMPA_OK "+msg);
             bot.remover();
