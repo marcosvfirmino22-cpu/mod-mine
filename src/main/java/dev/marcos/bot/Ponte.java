@@ -238,13 +238,23 @@ final class Ponte {
     boolean reporDegrau(BlockPos pes,BlockPos p) {
         var mob=bolsa.corpo;
         var base=p.getY()==pes.getY()?p.below():pes.below();
+        if (!Caminho.piso(mundo,base) || base.distManhattan(p)!=1 || !bolsa.podeQuebrar(mundo,base)) return false;
+        return colocarDegrau(pes,p,mirar(base,mob.getEyePosition()));
+    }
+
+    boolean descerDegrau(BlockPos p) {
+        var mob=bolsa.corpo;
+        // O piso inferior não é adjacente ao bloco sob os pés. Exija
+        // a face visível de uma base real ao lado ou embaixo do vão.
+        return colocarDegrau(mob.blockPosition(),p,Vedacao.mirar(bolsa,p,mob.getEyePosition()));
+    }
+
+    private boolean colocarDegrau(BlockPos pes,BlockPos p,Vec3 mira) {
+        var mob=bolsa.corpo;
         int slot=slotMaterial(bolsa,false);
-        if (slot<0 || !mob.onGround() || mob.isNoGravity() || !mob.blockPosition().equals(pes)
+        if (mira==null || slot<0 || !mob.onGround() || mob.isNoGravity() || !mob.blockPosition().equals(pes)
                 || !Caminho.seguro(mundo,pes) || !Caminho.apoia(mob,pes.below()) || !livre(p)
-                || !Caminho.piso(mundo,base) || base.distManhattan(p)!=1 || !bolsa.podeQuebrar(mundo,base)
                 || mob.getBoundingBox().intersects(new AABB(p)) || !mundo.getEntities(mob,new AABB(p)).isEmpty()) return false;
-        var mira=mirar(base,mob.getEyePosition());
-        if (mira==null) return false;
         var bloco=((BlockItem)bolsa.getItem(slot).getItem()).getBlock();
         mob.getNavigation().stop();
         mob.getLookControl().setLookAt(mira.x,mira.y,mira.z);
