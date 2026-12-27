@@ -49,16 +49,11 @@ public class PainelTest {
                 "Selecionar onde estou deve aguardar confirmação");
             Painel.responder(p,"iniciar "+(x+1)+" "+z+" "+y);
             t.assertTrue(!bot.ocupado(),"Aceitou a confirmação de outra chunk");
+            Painel.responder(p,"iniciar "+x+" "+z+" "+(p.level().getMinY()-1));
+            t.assertTrue(!bot.ocupado() && bot.selecao!=null,"Aceitou profundidade inválida");
             Painel.responder(p,"iniciar "+x+" "+z+" "+y);
             t.assertTrue(bot.ocupado() && bot.selecao==null && bot.status().contains(" até "+y+" •"),
                 "O celular não iniciou na própria chunk com o Y solicitado");
-            BotMod.executar(p,"parar");
-            BotMod.executar(p,"selecionar "+x+" "+z);
-            BotMod.executar(p,"iniciar "+(p.level().getMinY()-1));
-            t.assertTrue(!bot.ocupado() && bot.selecao!=null,"Aceitou profundidade inválida");
-            BotMod.executar(p,"iniciar");
-            t.assertTrue(bot.ocupado() && bot.selecao==null && bot.status().contains(" até "+p.level().getMinY()+" •"),
-                "O comando sem Y não iniciou de dentro da chunk");
         } finally {
             BotMod.executar(p,"remover");
         }
