@@ -31,6 +31,7 @@
 | 3.21 | 0.15.0 • Saída dinâmica e construção progressiva da escada | ChatGPT | implementado na branch chatgpt/saida-dinamica |
 | 3.22 | 0.16.0 • Reconstrução automática da saída, escadas e pontes com curvas | ChatGPT | implementado na branch chatgpt/reconstrucao-saida |
 | 3.23 | 0.16.1 • Iniciar a escavação de dentro da chunk | ChatGPT | implementado na branch chatgpt/iniciar-dentro-da-chunk |
+| 3.24 | 0.17.0 • Rede de até dez baús e barris com entrega parcial | ChatGPT | implementado na branch chatgpt/rede-de-baus |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |

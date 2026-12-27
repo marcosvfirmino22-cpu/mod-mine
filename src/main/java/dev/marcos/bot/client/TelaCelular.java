@@ -22,7 +22,7 @@ import net.minecraft.world.item.Items;
 /** Controle de bolso. A tela só envia ações e o servidor confirma cada mudança. */
 public final class TelaCelular extends Screen {
     private enum Aba {
-        CASA("Ajudante"), CONTROLE("Comandos"), BOLSA("Mochila"), BAU("Entrega"), VISUAL("Aparência"),
+        CASA("Ajudante"), CONTROLE("Comandos"), BOLSA("Mochila"), BAU("Armazém"), VISUAL("Aparência"),
         LISTA("Lista de coleta"), CATALOGO("Escolher item"), PROGRESSO("Progresso"),
         MADEIRA("Madeira"), CHUNK("Escavação"), FERRAMENTA("Oficina"), ALCANCE("Alcance"),
         ESTADO("Detalhes"), NOTIFICACOES("Notificações"), NUMERO("Quantidade"), CONFIRMAR("Confirmar");
@@ -41,7 +41,7 @@ public final class TelaCelular extends Screen {
     private JsonObject dados;
     private Aba aba=Aba.CASA;
     private GuiGraphicsExtractor g;
-    private int x,y,mx,my,pulso,avisoAte,folha,paginaLista,paginaColeta,paginaApps;
+    private int x,y,mx,my,pulso,avisoAte,folha,paginaLista,paginaColeta,paginaApps,paginaBaus;
     private String buscaCatalogo="";
     private String madeira="QUALQUER", tipo="PICARETA", material="PEDRA", aviso="", pergunta="", acao="";
     private int quantidade=32,cx,cz,fundo;
@@ -272,7 +272,7 @@ public final class TelaCelular extends Screen {
         opcao(2,38,29,"Seguir",false,()->confirmar("Seguir você e cancelar a tarefa atual?","seguir"));
         opcao(3,38,29,"Parar",false,()->confirmar("Cancelar a tarefa e manter os itens na mochila?","parar"));
         opcao(4,38,29,"Chamar",false,()->confirmar("Trazer o bot até você e pausar o trabalho?","chamar"));
-        opcao(5,38,29,"Remover",false,()->confirmar("Remover o bot e devolver os itens? O vínculo do baú será apagado.","remover"));
+        opcao(5,38,29,"Remover",false,()->confirmar("Remover o bot e devolver os itens? A rede de depósitos será apagada.","remover"));
         paragrafo(texto("status"),12,130,196,6,CINZA);
     }
     private void visual() {
@@ -284,10 +284,35 @@ public final class TelaCelular extends Screen {
         paragrafo("A troca de aparência preserva a tarefa e o equipamento.",12,160,196,3,CINZA);
     }
     private void bau() {
-        paragrafo("Com a mira no baú ou barril, use o celular e toque em Vincular. Mantenha a área de escavação livre.",12,40,196,6,TEXTO);
-        largo(110,"Vincular baú",()->enviar("bau"));
-        botao(10,136,200,21,"Voltar a entregar a mim",CARTAO,()->enviar("desvincular"));
-        paragrafo("Toque na barra inferior para conferir o destino atual.",12,166,196,3,CINZA);
+        var baus=dados.getAsJsonArray("baus");
+        if (baus==null) { centro("Chame o ajudante.",110,60,CINZA); return; }
+        int n=baus.size(), limite=numero("limiteBaus");
+        int paginas=Math.max(1,(n+4)/5);
+        paginaBaus=Math.min(paginaBaus,paginas-1);
+        frase(n+"/"+limite,11,35,AZUL);
+        frase(cabe(n==0?"Entrega ao dono":texto("base"),154),53,35,CINZA);
+        if (n<limite) largo(47,"+ Adicionar baú na mira",()->{
+            paginaBaus=n/5;
+            enviar("bau");
+        });
+        else centro("Rede completa",110,53,OURO);
+        if (n==0) {
+            paragrafo("Mire em um baú ou barril ao abrir o celular. Repita para adicionar outros depósitos.",12,80,196,5,TEXTO);
+            paragrafo("Se um encher, o bot tenta o próximo da lista. Baú duplo conta como um destino.",12,133,196,5,CINZA);
+            return;
+        }
+        for (int i=paginaBaus*5;i<Math.min(n,paginaBaus*5+5);i++) {
+            int linha=i+1, b=70+(i%5)*18;
+            var destino=baus.get(i).getAsJsonObject();
+            String pos=destino.get("pos").getAsString(), id=destino.get("id").getAsString();
+            caixa(10,b,178,16,CARTAO);
+            frase(cabe(linha+" • "+pos,170),14,b+4,linha==numero("bauAtual")?VERDE:TEXTO);
+            botao(190,b,20,16,"×",CARTAO,()->confirmar("Desvincular o depósito "+linha+" em "+pos+
+                "? Os itens ficam no lugar.","desvincular "+linha+" "+id));
+        }
+        pagina(160,paginaBaus,paginas,v->paginaBaus=v);
+        botao(10,179,200,16,"Desvincular todos",CARTAO,()->confirmar(
+            "Remover todos os vínculos e voltar a entregar a você? Os itens ficam nos depósitos.","limpar_baus"));
     }
     private void notificacoes() {
         frase("Aviso atual",12,36,AZUL);

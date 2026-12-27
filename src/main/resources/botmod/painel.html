@@ -55,8 +55,9 @@ td,th{padding:10px 2px;border-bottom:1px solid var(--line)}th{color:var(--muted)
 <button data-act="pausar" data-icon="pause">Pausar</button><button data-act="continuar" data-icon="play">Continuar</button>
 <button data-act="parar" data-icon="stop">Cancelar</button><button data-act="inventario" data-icon="bag">Inventário</button>
 </div></article>
-<article><h2>Destino da coleta</h2><p class="info">Mire no baú ou barril no jogo. Para receber os itens pessoalmente, desvincule o baú.</p>
-<div class="row"><button data-act="bau">Vincular baú</button><button data-act="desvincular" class="flat">Desvincular</button></div></article>
+<article><h2>Rede de depósitos</h2><p class="info">Mire no baú ou barril no jogo. Quando encher, o bot tenta o próximo da lista.</p>
+<p id="base"></p><div id="baus"></div>
+<div class="row"><button data-act="bau" id="addBau">Adicionar na mira</button><button id="clearBaus" class="flat">Desvincular todos</button></div></article>
 <article><h2>Oficina</h2><div class="row"><label>Ferramenta<select id="tool"><option value="PICARETA">Picareta</option><option value="MACHADO">Machado</option><option value="PA">Pá</option><option value="ENXADA">Enxada</option></select></label>
 <label>Material<select id="mat"><option value="PEDRA">Pedra</option><option value="MADEIRA">Madeira</option><option value="COBRE">Cobre</option><option value="FERRO">Ferro</option><option value="DIAMANTE">Diamante</option></select></label></div>
 <div class="row gap"><button id="craft">Fabricar</button><button data-act="machado">Dar machado</button></div></article>
@@ -113,7 +114,18 @@ function add(){
  const sel=row.firstChild;options(sel,data.recursos);sel.value=Object.keys(data.recursos).find(v=>!all('#rows select').some(s=>s.value===v));
  row.lastChild.onclick=()=>{row.remove();$('add').disabled=false};$('rows').append(row);$('add').disabled=$('rows').children.length>=10;
 }
+$('clearBaus').onclick=()=>{if(confirm('Desvincular todos os depósitos e voltar a entregar a você?'))send('limpar_baus')};
 function render(){
+ const baus=data.baus||[];
+ $('base').textContent=baus.length?baus.length+'/'+data.limiteBaus+' • '+data.base:'Entrega ao dono';
+ $('clearBaus').disabled=!baus.length;$('addBau').disabled=!data.ativo||baus.length>=data.limiteBaus;
+ $('baus').replaceChildren();
+ baus.forEach(({pos,id},i)=>{
+  const row=document.createElement('button');
+  row.className='flat gap';row.textContent=(i+1===data.bauAtual?'● ':'')+(i+1)+' • '+pos+'   ×';
+  row.onclick=()=>{if(confirm('Desvincular o depósito em '+pos+'?'))send('desvincular '+(i+1)+' '+id)};
+  $('baus').append(row);
+ });
  $('login').hidden=true;$('app').hidden=false;document.querySelector('nav').hidden=false;$('net').textContent='● Conectado';
  $('task').textContent=data.ocupado?'Em serviço':'Agora';$('status').textContent=data.status;$('pos').textContent=data.pos||'';
  $('here').textContent='Você está na chunk '+data.cx+', '+data.cz+' • Y '+data.y;

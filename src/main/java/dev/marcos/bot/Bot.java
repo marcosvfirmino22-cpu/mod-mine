@@ -43,8 +43,8 @@ public final class Bot {
     private Runnable aoFecharMochila = () -> {};
     private Trabalho tarefa;
     Pedido pedido;
-    private BlockPos bau;
-    private String base = "", area = "", motivo = "";
+    final RedeBaus rede = new RedeBaus();
+    private String area = "", motivo = "";
     BlockPos selecao;
     private Aparencia visual = Aparencia.STEVE;
     private Aparencia visualAnterior;
@@ -351,17 +351,50 @@ public final class Bot {
     }
 
     boolean bauNaArea(BlockPos p) {
-        return bau != null && base.equals(dimensao()) && Deposito.ocupa((ServerLevel)corpo.level(), bau, p);
+        return rede.dimensao().equals(dimensao()) && rede.ocupa((ServerLevel)corpo.level(),p);
+    }
+
+    String adicionarBau(BlockPos p) {
+        var mundo=(ServerLevel)corpo.level();
+        String motivo=rede.impedimento(mundo,dimensao(),p);
+        if (motivo!=null) return motivo;
+        if ((tarefa instanceof Escavar esc && area.equals(dimensao()) && Deposito.ocupa(mundo,p,esc.canto))
+                || (selecao!=null && Deposito.ocupa(mundo,p,selecao)))
+            return "Escolha um baú totalmente fora da chunk de escavação.";
+        rede.adicionar(dimensao(),p);
+        return null;
     }
 
     boolean marcarBau(BlockPos p) {
-        if (p != null && tarefa instanceof Escavar esc && area.equals(dimensao())
-                && Deposito.ocupa((ServerLevel)corpo.level(), p, esc.canto)) return false;
-        retorno.limpar();
-        bau = p;
-        base = dimensao();
-        viagem = espera = 0;
+        if (p!=null) return adicionarBau(p)==null;
+        rede.limpar();
+        redefinirEntrega();
         return true;
+    }
+
+    String removerBau(int numero, Long esperado) {
+        int i=numero-1;
+        if (i<0 || i>=rede.total() || (esperado!=null && rede.local(i).asLong()!=esperado))
+            return "Confira a lista de depósitos. Esse destino não está nessa posição.";
+        rede.remover(i);
+        redefinirEntrega();
+        return "Destino "+numero+" removido. "+(rede.total()==0 ? "Entrega ao dono." : "Restam "+rede.total()+" depósitos.");
+    }
+
+    private void redefinirEntrega() {
+        if (!entregando) return;
+        interromper();
+        viagem=0;
+    }
+
+    private void tentarProximo(String causa, boolean cheio, Consumer<String> falar) {
+        if (rede.atual()==null || !rede.avancar(cheio)) {
+            pausar(rede.bloqueio(causa),falar);
+            return;
+        }
+        retorno.limpar();
+        corpo.getNavigation().stop();
+        viagem=espera=0;
     }
 
     void tick(LivingEntity dono, Consumer<ItemStack> entregar, Consumer<String> falar) {
@@ -427,12 +460,23 @@ public final class Bot {
                     ? " • Sem mais árvores ao alcance." : " • Coleta encerrada. Vou entregar."));
                 tarefa = null;
             }
+            rede.reiniciar();
             entregando = true;
             viagem = espera = 0;
         }
 
         if (entregando) {
-            if (bau != null && !base.equals(dimensao())) { pausar("O baú está em outra dimensão.", falar); return; }
+            var bau=rede.atual();
+            if (bau!=null && !rede.dimensao().equals(dimensao())) {
+                pausar("Os depósitos estão em "+rede.dimensao()+".",falar);
+                return;
+            }
+            var mundo=(ServerLevel)corpo.level();
+            // Só descarte um destino desaparecido em terreno já carregado.
+            if (bau!=null && !retorno.ativa() && mundo.isLoaded(bau) && !Deposito.existe(mundo,bau)) {
+                tentarProximo("Baú ausente. Confira o depósito.",false,falar);
+                return;
+            }
             Vec3 pos = bau != null ? Vec3.atCenterOf(bau) : dono.position();
             // Só consulte a linha de visão no alcance de entrega. Um dono distante
             // pode estar separado do bot por muitas chunks ainda descarregadas.
@@ -440,14 +484,14 @@ public final class Bot {
             boolean acessivel = perto && (bau == null ? corpo.hasLineOfSight(dono)
                 : Quebra.pontoDeCorte((ServerLevel)corpo.level(), corpo, bau) != null);
             if (!acessivel || retorno.ativa()) {
-                if (++viagem > 3600) { pausar("Não alcancei o destino. Confira o caminho e o baú.", falar); return; }
+                if (++viagem > 3600) { tentarProximo("Não alcancei o destino. Confira o caminho e o baú.",false,falar); return; }
                 if (retorno.ativa() || --espera <= 0) {
                     if (!retorno.viajar(BlockPos.containing(pos))) {
                         if (iniciarVooAutomatico(BlockPos.containing(pos))) return;
                         if (retorno.abrir(BlockPos.containing(pos))) return;
                         if (retorno.erro()!=null) { pausar(retorno.erro(),falar); return; }
                         if (viagem > 60 && corpo.onGround()) {
-                            pausar("Sem caminho seguro ou visão até o destino.", falar);
+                            tentarProximo("Sem caminho seguro ou visão até o destino.",false,falar);
                             return;
                         }
                     }
@@ -458,9 +502,13 @@ public final class Bot {
             corpo.getNavigation().stop();
             if (bau == null) bolsa.entregar(entregar);
             else {
+                if (tarefa instanceof Escavar esc && area.equals(dimensao()) && Deposito.ocupa(mundo,bau,esc.canto)) {
+                    pausar("Há um depósito na área de escavação.",falar);
+                    return;
+                }
                 var destino = Deposito.abrir(bolsa, bau);
-                if (destino == null) { pausar("Baú ausente, trancado ou bloqueado.", falar); return; }
-                if (!bolsa.depositar(destino)) { pausar("Baú cheio. Guardei o restante.", falar); return; }
+                if (destino == null) { tentarProximo("Baú ausente, trancado ou bloqueado.",false,falar); return; }
+                if (!bolsa.depositar(destino)) { tentarProximo("Baú cheio. Restante na mochila.",true,falar); return; }
             }
             entregando = false;
             espera = viagem = 0;
@@ -589,6 +637,7 @@ public final class Bot {
         if (!pausado || (!area.equals(dimensao()) && tarefa != null)) return false;
         if (depositoEmRisco()) return false;
         semAvanco=0;
+        if (entregando) rede.reiniciar();
         pausado = false;
         motivo = "";
         espera = viagem = 0;
@@ -599,7 +648,8 @@ public final class Bot {
     String status() {
         return (vooAtivo && resgatando ? "Voo de recuperação • " : "") + (pausado ? "Pausa • " + motivo + " " : "") + (entregando ? "Entregando. "+retorno.status() : "")
             + (tarefa != null ? tarefa.descricao() : entregando ? "" : seguindo ? "Seguindo"+retorno.status() : "Aguardando")
-            + " • Mochila " + bolsa.ocupados() + "/36 • " + (bau == null ? "Entrega ao dono" : "Baú " + bau.toShortString());
+            + " • Mochila " + bolsa.ocupados() + "/36 • " + (rede.atual()==null ? "Entrega ao dono"
+                : "Baú "+rede.numero()+"/"+rede.total()+" • "+rede.atual().toShortString());
     }
 
     ItemStack receberMachado(ItemStack machado) {
@@ -642,7 +692,7 @@ public final class Bot {
             if (visualAnterior!=null) n.putString("visualAnteriorVoo",visualAnterior.name());
             if (destinoVoo!=null) n.putLong("destinoVoo",destinoVoo.asLong());
         } else if (visualAnterior==null && visual==Aparencia.PAPAGAIO) n.putString("visual",visual.name());
-        if (bau != null) { n.putLong("bau", bau.asLong()); n.putString("base", base); }
+        rede.salvar(n);
         n.putString("area", area);
         n.putBoolean("entrega", entregando);
         if (pedido != null) {
@@ -680,7 +730,7 @@ public final class Bot {
                 esperaRota=20;
             }
         } else corpo.setNoGravity(false);
-        if (n.contains("bau")) { bau = BlockPos.of(n.getLongOr("bau", 0)); base = n.getStringOr("base", ""); }
+        rede.carregar(n);
         area = n.getStringOr("area", "");
         if (n.contains("linhas")) {
             pedido = Pedido.restaurar(bolsa,n);
