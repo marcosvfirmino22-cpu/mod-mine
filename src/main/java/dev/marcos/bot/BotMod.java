@@ -316,7 +316,7 @@ public class BotMod implements ModInitializer {
         var canto = Escavar.canto(x,z);
         if (!valida(bot, canto)) return "Escolha uma chunk carregada, dentro da borda, sem o baú vinculado.";
         bot.selecao = canto;
-        return Escavar.limites(canto) + ". ATENÇÃO! A escavação destrói construções. Saia da área."
+        return Escavar.limites(canto) + ". ATENÇÃO! A escavação destrói construções. Cuidado com os buracos."
             + " /bot chunk iniciar vai até Y " + p.level().getMinY() + ". Para limitar use /bot chunk iniciar <Y>.";
     }
 
@@ -330,7 +330,6 @@ public class BotMod implements ModInitializer {
         var mundo = p.level();
         var canto = bot.selecao;
         if (canto == null || !valida(bot, canto)) return "Primeiro use /bot chunk selecionar numa área válida.";
-        if (Escavar.contem(canto, p.blockPosition())) return "Saia da chunk selecionada antes de iniciar.";
         if (y < mundo.getMinY() || y > mundo.getMaxY()) return "Y fora da altura do mundo.";
         bot.selecao = null;
         bot.iniciar(new Escavar(bot.bolsa, canto, y));

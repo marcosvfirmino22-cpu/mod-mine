@@ -4,6 +4,7 @@ import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.Node;
@@ -84,11 +85,20 @@ final class Caminho {
         return piso(n, p.below()) && livre(n, p) && livre(n, p.above());
     }
 
-    static boolean apoia(Mob mob, BlockPos p) {
-        var caixa = mob.getBoundingBox();
+    // Na divisa, os pés podem ocupar dois ou até quatro blocos ao mesmo tempo.
+    static boolean apoia(Entity entidade, BlockPos p) {
+        var caixa = entidade.getBoundingBox();
         return p.getY() < caixa.minY && p.getY()+1.51 >= caixa.minY
             && caixa.minX < p.getX()+1 && caixa.maxX > p.getX()
             && caixa.minZ < p.getZ()+1 && caixa.maxZ > p.getZ();
+    }
+
+    static boolean pisoDeJogador(ServerLevel mundo, BlockPos piso) {
+        for (var jogador : mundo.players()) {
+            if (!jogador.isSpectator() && (jogador.blockPosition().below().equals(piso) || apoia(jogador,piso)))
+                return true;
+        }
+        return false;
     }
 
     /** A navegação comum não enxerga um alvo a várias chunks de distância.

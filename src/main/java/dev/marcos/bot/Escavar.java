@@ -880,10 +880,8 @@ final class Escavar implements Trabalho {
             passos++;
             return Estado.TRABALHANDO;
         }
-        for (var jogador : mundo.players()) {
-            if (!jogador.isSpectator() && jogador.blockPosition().below().equals(alvo))
-                return adiar("Há um jogador em cima de " + alvo.toShortString() + ". Saia da área.");
-        }
+        if (Caminho.pisoDeJogador(mundo,alvo))
+            return adiar("Piso ocupado em " + alvo.toShortString() + ". Libere esse bloco.");
         boolean barreira=bolsa.barreiras.get(alvo)==atual.getBlock();
         var riscos=new ArrayList<BlockPos>();
         for (Direction dir : Direction.values()) {
