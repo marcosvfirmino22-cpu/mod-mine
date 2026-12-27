@@ -82,7 +82,7 @@ final class Pilar {
             opcoes.add(p);
         }
         if (opcoes.isEmpty()) return null;
-        opcoes.sort(Comparator.comparingInt(BlockPos::getY).reversed().thenComparingDouble(p->p.distSqr(pes)));
+        opcoes.sort(Comparator.comparingInt((BlockPos p)->p.getY()).reversed().thenComparingDouble(p->p.distSqr(pes)));
         for (int custo=0;custo<=Math.min(disponiveis,subir+alcance);custo++) {
             for (int h=Math.min(custo,subir);h>=Math.max(0,custo-alcance);h--) {
                 int lateral=custo-h;
