@@ -158,13 +158,13 @@ final class Escavar implements Trabalho {
         int nivel=de.getY();
         var antiga=rota==null?null:rota.saida;
         boolean valida=antiga!=null && mapa.containsKey(antiga) && saidaValida(antiga);
-        if (valida && antiga.getY()<=nivel+1) return antiga;
+        if (valida && Math.abs(antiga.getY()-nivel)<=1) return antiga;
         BlockPos melhor=valida?antiga:null;
         double custo=valida ? antiga.distSqr(de)+3.0*Math.pow(antiga.getY()-nivel,2) : Double.MAX_VALUE;
         for (var p:mapa.keySet()) {
             if (!saidaValida(p)) continue;
             int dy=p.getY()-nivel;
-            if (valida && (p.getY()>=antiga.getY() || Math.abs(dy)>=antiga.getY()-nivel)) continue;
+            if (valida && Math.abs(dy)>=Math.abs(antiga.getY()-nivel)) continue;
             double valor=p.distSqr(de)+(dy>0?5.0:3.0)*dy*dy;
             if (valor<custo) { melhor=p; custo=valor; }
         }
@@ -210,8 +210,10 @@ final class Escavar implements Trabalho {
                 return Estado.TRABALHANDO;
             }
         }
-        if ((rota==null || !saidaValida(rota.saida)) && !reserva())
-            return pausa("Não encontrei entrada seca na borda da chunk. Prepare um apoio.");
+        if (rota==null || !saidaValida(rota.saida) || Math.abs(rota.saida.getY()-de.getY())>6) {
+            if (!reserva() && (rota==null || !saidaValida(rota.saida)))
+                return pausa("Não encontrei entrada seca na borda da chunk. Prepare um apoio.");
+        }
         if (!Caminho.viajar(corpo,rota.saida,0))
             return pausa("Sem acesso à borda da chunk. Confira a passagem perto de "+rota.saida.toShortString()+".");
         navegando=45;
@@ -231,6 +233,7 @@ final class Escavar implements Trabalho {
         for (var d:Direction.Plane.HORIZONTAL) {
             var acima=p.relative(d).above(2);
             if (!mapa.containsKey(acima) || (!acima.equals(rota.saida) && !degrau(acima.below()))) continue;
+            if (!rota.retornoComDique(null,Set.of(p)).contains(corpo.blockPosition())) return false;
             if (!obra.descerDegrau(p)) {
                 // Um único deslocamento curto, apenas para baixo ou no mesmo piso.
                 if (p.equals(aproximandoDegrau) || corpo.getBlockY()<acima.getY()
@@ -780,7 +783,9 @@ final class Escavar implements Trabalho {
             opcoes.removeIf(this::degrau);
             recuperacao.limpar();
             if (!liquidos.isEmpty()) return conter(liquidos);
-            if (completarDegrau(y,mapa)) return Estado.TRABALHANDO;
+            // Inclua lacunas recém-atravessadas quando uma camada veio vazia.
+            for (int h=Math.min(y+2,de.getY()-1);h>=y;h--)
+                if (completarDegrau(h,mapa)) return Estado.TRABALHANDO;
             if (opcoes.isEmpty()) { y--; return Estado.TRABALHANDO; }
             if (de.getY()<melhorAltura) {
                 melhorAltura=de.getY();

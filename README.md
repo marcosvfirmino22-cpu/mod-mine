@@ -24,9 +24,17 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 
 Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
 
+## Saída dinâmica e escada progressiva (0.15.0)
+
+Use `/bot continuar` para retomar uma tarefa, inclusive de versões anteriores. Ao entrar, voltar de uma entrega, trabalhar em outra altura ou perder a passagem, o ajudante procura uma saída seca que possa alcançar a pé. O campo **Saída** de `/bot status` mostra onde ele pode sair da escavação. A coordenada pode mudar de altura. Ele não precisa visitar esse ponto a cada corte.
+
+Antes de remover um apoio, o bot verifica se ainda terá como sair. Se o caminho original depender desse bloco, procura outra borda alcançável sem ele. Se precisar descarregar ou concluir a tarefa, caminha até a borda. Uma saída na borda ainda pode ficar longe do baú. A entrega exige chegar ao destino.
+
+A escada conserva os degraus de cada trecho mesmo quando a saída muda. Durante a descida, o ajudante pode completar degraus ausentes dentro da chunk com blocos livres ou sobras da mineração. Precisa de uma face visível ao alcance e espaço para a cabeça. Em um vão sem apoio, pode ser necessário preparar uma base. O voo de recuperação continua opcional. Ele sempre pousa antes de minerar.
+
 ## Recuperação automática durante a escavação (0.14.0)
 
-Se a rota de volta se romper, o ajudante procura um desvio a pé ou outra saída acessível na borda à mesma altura. Ele preserva a posição dos degraus reservados. Sem desvio, compara passagens retas de até oito blocos e reparos do piso. Prefere a ligação seca que consome menos material. Se for preciso, tenta vedar água ou lava dentro da seleção com **Conter líquidos** ativo. Confere o saldo livre da mochila e recalcula a passagem após cada colocação.
+Se a rota de volta se romper, o ajudante procura um desvio a pé ou outra saída acessível na borda, inclusive em outra altura. Ele preserva a posição dos degraus reservados. Sem desvio, compara passagens retas de até oito blocos e reparos do piso. Prefere a ligação seca que consome menos material. Se for preciso, tenta vedar água ou lava dentro da seleção com **Conter líquidos** ativo. Confere o saldo livre da mochila e recalcula a passagem após cada colocação.
 
 O voo de recuperação depende de **Celular → Alcance → Voo automático** ou `/bot voo sim`. Ele só decola com espaço livre e um pouso seco ligado à saída. Pode tentar pousar perto de um alvo quando a aproximação a pé falhar. Ao pousar, restaura a aparência escolhida e reavalia a rota antes de trabalhar. O bot não minera, entrega nem coloca blocos durante esse voo. Use `/bot voo nao` para manter a recuperação em terra.
 
@@ -145,7 +153,7 @@ Se um único degrau ausente puder reconectar a escada à saída, ele tenta repô
 3. Use `/bot chunk iniciar 60` para escavar da superfície até Y 60, inclusive. **Sem o número, `/bot chunk iniciar` vai até o limite inferior do mundo.** A escavação de cada coluna termina no primeiro bloco inquebrável, como a rocha matriz.
 4. Confira `/bot status`. O bot mantém a região ativa enquanto trabalha. Ele trabalha uma camada por vez, respeita o alcance de 4,5 blocos e a durabilidade. Na aba **Mineração**, também é possível selecionar a área, limitar o Y e confirmar os limites antes de iniciar.
 
-O bot só minera com os pés apoiados e o bloco visível. Procura uma entrada na borda, verifica se consegue voltar após a quebra e deixa uma escada de blocos do terreno ao longo do perímetro interno. Esses blocos permanecem na escavação. Não retire a escada durante a tarefa. Em copas altas, cavernas, desníveis ou bordas sem apoio pode ser preciso abrir passagem ou preparar uma rampa manualmente. A volta para o baú também depende de um caminho transitável e visão do destino.
+O bot só minera com os pés apoiados e o bloco visível. Procura uma entrada na borda, verifica se consegue voltar após a quebra e mantém uma escada ao longo do perímetro interno, aproveitando o terreno e preenchendo lacunas quando possível. Esses blocos permanecem na escavação. Não retire a escada durante a tarefa. Em copas altas, cavernas, desníveis ou bordas sem apoio pode ser preciso abrir passagem ou preparar uma rampa manualmente. A volta para o baú também depende de um caminho transitável e visão do destino.
 
 O bot interrompe a escavação se encontrar líquidos que não possa conter, recipientes ou outros blocos com dados próprios, bloqueios de acesso, falta de ferramenta obrigatória ou de saída segura. Resolva a causa indicada antes de usar `/bot continuar`. Mantenha jogadores e animais longe da área.
 

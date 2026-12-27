@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 public class SaidaTest {
-    private enum Caso { RETOMAR, DENTRO, DEPOSITO, BLOQUEADA, DESCIDA, RESERVA, MUDANCA }
+    private enum Caso { RETOMAR, DENTRO, DEPOSITO, BLOQUEADA, DESCIDA, RESERVA, MUDANCA, CONECTADA }
 
     @GameTest(maxTicks=800) public void continuarNaBordaInferior(GameTestHelper t) { testar(t,Caso.RETOMAR); }
     @GameTest(maxTicks=800) public void saidaMaisBaixaAoMinerar(GameTestHelper t) { testar(t,Caso.DENTRO); }
@@ -21,6 +21,8 @@ public class SaidaTest {
     @GameTest(maxTicks=800) public void constroiDoisDegraus(GameTestHelper t) { testar(t,Caso.DESCIDA); }
     @GameTest(maxTicks=800) public void escadaRespeitaCarga(GameTestHelper t) { testar(t,Caso.RESERVA); }
     @GameTest(maxTicks=800) public void trocaNaHoraDeVoltar(GameTestHelper t) { testar(t,Caso.MUDANCA); }
+
+    @GameTest(maxTicks=800) public void dispensaSubidaMesmoComEscadaInteira(GameTestHelper t) { testar(t,Caso.CONECTADA); }
 
     @GameTest public void preservaEspiralDasVersoesAnteriores(GameTestHelper t) {
         var canto=Escavar.canto(-1,-3);
@@ -40,6 +42,53 @@ public class SaidaTest {
         t.succeed();
     }
 
+    @GameTest(maxTicks=500) public void trocaAntesDeCortarUltimoApoio(GameTestHelper t) {
+        var n=t.getLevel();
+        var mob=t.spawn(EntityTypes.EVOKER,2,1,2);
+        Bot.prepararCorpo(mob);
+        var bot=new Bot(mob);
+        bot.setSeguindo(false);
+        var bolsa=bot.bolsa;
+        bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+        var canto=Escavar.canto(mob.getBlockX()>>4,(mob.getBlockZ()>>4)+4);
+        var de=canto.offset(5,145,0);
+        var alvo=de.west().below();
+        var antiga=de.west().north();
+        var nova=de.east().north();
+        bolsa.regioes.acompanhar(n,de);
+        var bases=java.util.List.of(antiga.below(),nova.below(),de.below(),de.east().below());
+        for (var p:bases) n.setBlockAndUpdate(p,Blocks.BEDROCK.defaultBlockState());
+        n.setBlockAndUpdate(alvo,Blocks.IRON_ORE.defaultBlockState());
+        mob.snapTo(de.getX()+.5,de.getY(),de.getZ()+.5,0,0);
+        var salvo=new CompoundTag();
+        new Escavar(bolsa,canto,alvo.getY()).salvar(salvo);
+        salvo.putInt("camada",alvo.getY());
+        salvo.putLong("saidaPe",antiga.asLong());
+        salvo.putInt("escada",4);
+        var tarefa=Escavar.restaurar(bolsa,salvo);
+        var rede=new Caminho(n,canto,antiga);
+        t.assertTrue(rede.voltarPossivel(de,null) && !rede.voltarPossivel(de,alvo),"Cenário sem apoio crítico.");
+        boolean[] trocou={false};
+        t.onEachTick(()->{
+            if (t.getTick()<8) return;
+            bolsa.regioes.acompanhar(n,mob.blockPosition());
+            var estado=tarefa.tick();
+            tarefa.salvar(salvo);
+            var msg=tarefa.descricao()+" "+tarefa.bloqueio()+" "+mob.position();
+            t.assertTrue(!mob.isNoGravity() && estado!=Trabalho.Estado.PAUSADO,msg);
+            if (n.getBlockState(alvo).is(Blocks.IRON_ORE)) {
+                trocou[0]|=salvo.getLongOr("saidaPe",0)==nova.asLong();
+                t.assertTrue(mob.blockPosition().equals(de),msg);
+            } else t.assertTrue(trocou[0],msg);
+            if (estado!=Trabalho.Estado.TERMINOU) return;
+            t.assertTrue(mob.blockPosition().equals(nova) && bolsa.countItem(Items.RAW_IRON)==1,msg);
+            System.out.println("SAIDA_OK APOIO "+msg);
+            bot.remover();
+            for (var p:bases) n.removeBlock(p,false);
+            t.succeed();
+        });
+    }
+
     private void testar(GameTestHelper t,Caso caso) {
         var n=t.getLevel();
         var mob=t.spawn(EntityTypes.EVOKER,2,1,2);
@@ -51,15 +100,16 @@ public class SaidaTest {
         boolean escada=caso==Caso.DESCIDA || caso==Caso.RESERVA;
         if (escada) bolsa.guardar(new ItemStack(Items.COBBLESTONE,2),caso==Caso.DESCIDA);
         int cx=mob.getBlockX()>>4;
-        var canto=Escavar.canto(cx+Math.floorMod(caso.ordinal()-cx,7),(mob.getBlockZ()>>4)+4);
+        var canto=Escavar.canto(cx+Math.floorMod(caso.ordinal()-cx,Caso.values().length),(mob.getBlockZ()>>4)+4);
         // A entrada antiga tem a posição local e altura de (-1,-3,-49) na chunk (-1,-3).
         var antiga=canto.offset(15,-3,-1);
         int y=escada?175:-15;
-        var saida=escada?canto.offset(-1,y,0):canto.offset(10,y,-1);
+        int x=caso==Caso.CONECTADA?3:10;
+        var saida=escada?canto.offset(-1,y,0):canto.offset(x,y,-1);
         var dentro=saida.south();
         var inicio=switch (caso) {
             case DEPOSITO -> saida.north(5);
-            case DENTRO, BLOQUEADA, MUDANCA -> dentro;
+            case DENTRO, BLOQUEADA, MUDANCA, CONECTADA -> dentro;
             default -> saida;
         };
         var primeiro=saida.east().below(2);
@@ -86,6 +136,15 @@ public class SaidaTest {
             por.accept(dentro.below(),Blocks.BEDROCK);
             por.accept(alvo.below(),Blocks.BEDROCK);
             if (caso==Caso.BLOQUEADA) por.accept(antiga,Blocks.BEDROCK);
+            if (caso==Caso.CONECTADA) {
+                for (int i=1;i<=12;i++) {
+                    var pe=saida.east(i).above(i);
+                    por.accept(pe.below(),Blocks.BEDROCK);
+                    for (int h=0;h<3;h++) por.accept(pe.above(h),Blocks.AIR);
+                }
+                t.assertTrue(new Caminho(n,canto,antiga).voltarPossivel(inicio,null),
+                    "A saída superior deve estar alcançável neste cenário.");
+            }
             if (caso==Caso.DEPOSITO) for (int i=1;i<=5;i++) {
                 por.accept(saida.north(i).below(),Blocks.BEDROCK);
                 for (int h=0;h<3;h++) por.accept(saida.north(i).above(h),Blocks.AIR);
@@ -101,7 +160,7 @@ public class SaidaTest {
             // Só resta a coluna do minério nesta passagem.
             var fechadas=new java.util.BitSet(256);
             fechadas.set(0,256);
-            fechadas.clear(10+16);
+            fechadas.clear(x+16);
             salvo.putLongArray("fechadas",fechadas.toLongArray());
             t.assertTrue(Caminho.seguro(n,inicio) && Caminho.seguro(n,saida),"Corredor de teste obstruído.");
         }
