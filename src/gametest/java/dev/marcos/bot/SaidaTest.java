@@ -78,10 +78,18 @@ public class SaidaTest {
             por.accept(segundo.below(),Blocks.BEDROCK);
             if (caso==Caso.DESCIDA) por.accept(segundo.east(),Blocks.GOLD_ORE);
         } else {
+            // O mundo plano do GameTest tem rocha em Y negativo. Escave
+            // primeiro os corredores do cenário, inclusive o espaço da cabeça.
+            for (var p:java.util.List.of(antiga,saida,dentro,alvo,dentro.west(),saida.west().below()))
+                for (int h=0;h<3;h++) por.accept(p.above(h),Blocks.AIR);
             por.accept(antiga.below(),Blocks.BEDROCK);
             por.accept(dentro.below(),Blocks.BEDROCK);
+            por.accept(alvo.below(),Blocks.BEDROCK);
             if (caso==Caso.BLOQUEADA) por.accept(antiga,Blocks.BEDROCK);
-            if (caso==Caso.DEPOSITO) for (int i=1;i<=5;i++) por.accept(saida.north(i).below(),Blocks.BEDROCK);
+            if (caso==Caso.DEPOSITO) for (int i=1;i<=5;i++) {
+                por.accept(saida.north(i).below(),Blocks.BEDROCK);
+                for (int h=0;h<3;h++) por.accept(saida.north(i).above(h),Blocks.AIR);
+            }
             if (caso==Caso.MUDANCA) por.accept(dentro.west().below(),Blocks.BEDROCK);
         }
         por.accept(alvo,Blocks.IRON_ORE);
@@ -89,6 +97,14 @@ public class SaidaTest {
         var salvo=new CompoundTag();
         new Escavar(bolsa,canto,fundo).salvar(salvo);
         salvo.putInt("camada",alvo.getY());
+        if (!escada) {
+            // Só resta a coluna do minério nesta passagem.
+            var fechadas=new java.util.BitSet(256);
+            fechadas.set(0,256);
+            fechadas.clear(10+16);
+            salvo.putLongArray("fechadas",fechadas.toLongArray());
+            t.assertTrue(Caminho.seguro(n,inicio) && Caminho.seguro(n,saida),"Corredor de teste obstruído.");
+        }
         salvo.putLong("saidaPe",(escada || caso==Caso.MUDANCA?saida:antiga).asLong());
         salvo.putInt("escada",escada?0:caso==Caso.MUDANCA?10:15);
         var tarefas=new Escavar[]{Escavar.restaurar(bolsa,salvo)};
@@ -105,6 +121,7 @@ public class SaidaTest {
                 && mob.getHealth()==vida && (escada || mob.getY()<=y+.01),msg);
             if (caso==Caso.MUDANCA && !mudou[0] && n.getBlockState(alvo).isAir()) {
                 por.accept(saida,Blocks.BEDROCK);
+                por.accept(saida.above(),Blocks.BEDROCK);
                 por.accept(saida.west().below(2),Blocks.BEDROCK);
                 mudou[0]=true;
             }

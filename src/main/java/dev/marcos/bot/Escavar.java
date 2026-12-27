@@ -165,7 +165,7 @@ final class Escavar implements Trabalho {
             if (!saidaValida(p)) continue;
             int dy=p.getY()-nivel;
             if (valida && (p.getY()>=antiga.getY() || Math.abs(dy)>=antiga.getY()-nivel)) continue;
-            double valor=p.distSqr(de)+3.0*dy*dy;
+            double valor=p.distSqr(de)+(dy>0?5.0:3.0)*dy*dy;
             if (valor<custo) { melhor=p; custo=valor; }
         }
         return melhor;
@@ -340,7 +340,7 @@ final class Escavar implements Trabalho {
         }
         if (de.equals(t.pes)) {
             if (!Caminho.apoia(corpo,t.bloco) && mirar(t.bloco,corpo.getEyePosition())!=null
-                    && rota.voltarPossivel(de,t.bloco)) {
+                    && retornoAposCorte(de,t.bloco,false)) {
                 alvo=t.bloco;
                 aproximacao=null;
                 ajustes=0;
@@ -357,11 +357,22 @@ final class Escavar implements Trabalho {
         return false;
     }
 
+    // Se o alvo for o próprio apoio que liga à saída antiga, simule a
+    // retirada e procure uma segunda saída antes de desistir da quebra.
+    private boolean retornoAposCorte(BlockPos pes,BlockPos bloco,boolean confirmar) {
+        var mapa=rota.buscar(pes,rota.saida,bloco);
+        if (mapa.containsKey(rota.saida) && saidaValida(rota.saida)) return true;
+        var outra=escolherSaida(mapa);
+        if (outra==null) return false;
+        if (confirmar) adotar(outra);
+        return !degrau(bloco);
+    }
+
     private Estado escolher(List<BlockPos> opcoes,Map<BlockPos,BlockPos> mapa) {
         var de=corpo.blockPosition();
         opcoes.sort(Comparator.comparingDouble(p -> p.distSqr(de)));
         for (var p:opcoes) {
-            if (!Caminho.apoia(corpo,p) && mirar(p,corpo.getEyePosition())!=null && rota.voltarPossivel(de,p)) {
+            if (!Caminho.apoia(corpo,p) && mirar(p,corpo.getEyePosition())!=null && retornoAposCorte(de,p,false)) {
                 alvo=p;
                 return Estado.TRABALHANDO;
             }
@@ -379,7 +390,7 @@ final class Escavar implements Trabalho {
                     if (destino.distSqr(p)>58 || p.equals(destino.below())
                             || olho.distanceToSqr(Vec3.atCenterOf(p))>31) continue;
                     var tentativa=new Tentativa(p,destino,i);
-                    if (falharam.contains(tentativa) || mirar(p,olho)==null || !rota.voltarPossivel(destino,p)) continue;
+                    if (falharam.contains(tentativa) || mirar(p,olho)==null || !retornoAposCorte(destino,p,false)) continue;
                     if (destino.equals(de)) {
                         aproximacao=tentativa;
                         if (ajustar()) return Estado.TRABALHANDO;
@@ -844,7 +855,7 @@ final class Escavar implements Trabalho {
         }
         if (bolsa.pilar.ativo() && !rota.voltarDoPilar(bolsa.pilar,alvo))
             return pausa("A saída do pilar foi bloqueada. Restaure o caminho até a borda.");
-        if (!bolsa.pilar.ativo() && !rota.voltarPossivel(de,alvo)) {
+        if (!bolsa.pilar.ativo() && !retornoAposCorte(de,alvo,true)) {
             cancelar();
             alvo=null;
             passos++;
