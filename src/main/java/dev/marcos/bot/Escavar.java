@@ -73,7 +73,13 @@ final class Escavar implements Trabalho {
         y = mundo.getMaxY();
     }
 
-    public String descricao() { return limites(canto) + " • Y " + Math.max(y,fundo) + " até " + fundo + " • " + quebrados + " blocos" + (pendentes.isEmpty()?"":" • Pendentes "+pendentes.size()) + (abrindoPara==null?"":" • Abrindo margem em "+abrindoPara.toShortString()) + (motivoLiquido==null || motivo!=null?"":" • Área adiada. "+motivoLiquido) + (adiados.isEmpty() || motivo!=null?"":" • Adiado. "+adiados.values().iterator().next())
+    private String alturaAtual() {
+        if (y>=fundo && y<corpo.getBlockY()-ABAIXO_DOS_PES && voltando==null)
+            return " • Descida a partir de Y "+corpo.getBlockY();
+        return " • Y "+Math.max(y,fundo);
+    }
+
+    public String descricao() { return limites(canto) + alturaAtual() + " até " + fundo + " • " + quebrados + " blocos" + (pendentes.isEmpty()?"":" • Pendentes "+pendentes.size()) + (abrindoPara==null?"":" • Abrindo margem em "+abrindoPara.toShortString()) + (motivoLiquido==null || motivo!=null?"":" • Área adiada. "+motivoLiquido) + (adiados.isEmpty() || motivo!=null?"":" • Adiado. "+adiados.values().iterator().next())
         + (rota==null?"":" • Saída "+rota.saida.toShortString())
         + (esperaDegrau>0?" • Degrau em "+degrauNovo.toShortString():"")
         + recuperacao.status()+vedacao.status()+obra.status()+bolsa.pilar.status(); }
@@ -726,9 +732,13 @@ final class Escavar implements Trabalho {
             if (fechadas.get(i)) continue;
             int topo=mundo.getHeight(Heightmap.Types.WORLD_SURFACE,canto.getX()+(i&15),canto.getZ()+(i>>4))-1;
             if (topo<fundo) continue;
-            // Só verifique o apoio imediato sob a posição mais baixa permitida.
-            // Se for rocha matriz, não há motivo para construir outro degrau.
-            if (topo==limite-1 && mundo.getBlockState(canto.offset(i&15,topo,i>>4)).is(Blocks.BEDROCK)) continue;
+            // O ponto mais alto pode ser uma construção suspensa. Para decidir se
+            // ainda precisamos descer, confira apenas o piso sob os pés do último
+            // passo possível. Nunca escolha esse piso como alvo daqui de cima.
+            if (topo>=limite-1) {
+                var piso=mundo.getBlockState(canto.offset(i&15,limite-1,i>>4));
+                if (piso.is(Blocks.BEDROCK) || (fundo==limite-1 && piso.isAir())) continue;
+            }
             resta=true;
         }
         if (!resta) return rota==null ? Estado.TERMINOU : voltar(Estado.TERMINOU);

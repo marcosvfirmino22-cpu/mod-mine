@@ -106,7 +106,8 @@ public class CamadasTest {
             var estado=c.rodar(t);
             t.assertTrue(estado!=Trabalho.Estado.TERMINOU && c.n.getBlockState(planta).is(Blocks.BIG_DRIPLEAF),c.msg());
             if (estado!=Trabalho.Estado.PAUSADO) return;
-            t.assertTrue(c.tarefa.bloqueio().contains("descida segura") && c.tarefa.bloqueio().contains(c.entrada.toShortString())
+            t.assertTrue(c.tarefa.descricao().contains("Descida a partir de Y 78")
+                && c.tarefa.bloqueio().contains("descida segura") && c.tarefa.bloqueio().contains(c.entrada.toShortString())
                 && !c.tarefa.bloqueio().contains(planta.toShortString()),c.msg());
             c.fim(t,"vão até a planta Y 12");
         });
