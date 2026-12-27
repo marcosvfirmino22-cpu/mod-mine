@@ -134,9 +134,19 @@ final class Escavar implements Trabalho {
         return Estado.PAUSADO;
     }
 
-    private boolean degrau(BlockPos p) { return escada.reservado(p); }
+    boolean degrau(BlockPos p) { return escada.reservado(p); }
 
-    private boolean saidaValida(BlockPos p) {
+    boolean naParede(BlockPos p) {
+        int x=p.getX()-canto.getX(), z=p.getZ()-canto.getZ();
+        return x==0 || x==15 || z==0 || z==15;
+    }
+
+    void protegerReparo(BlockPos p,boolean base) {
+        escada.proteger(p,base);
+        pendentes.remove(p);
+    }
+
+    boolean saidaValida(BlockPos p) {
         return escada.indice(p)>=0 && !p.equals(Caminho.evitar(corpo))
             && Caminho.seguro(mundo,p) && !mundo.getBlockState(p.below()).hasBlockEntity();
     }
@@ -182,7 +192,7 @@ final class Escavar implements Trabalho {
             for (var d:Direction.Plane.HORIZONTAL) {
                 var fora=b.relative(d);
                 if (contem(canto,fora)) continue;
-                for (int h=-6;h<=6;h++) {
+                for (int h=-6;h<=24;h++) {
                     var p=fora.above(h);
                     double valor=p.distSqr(de)+3*h*h;
                     if (valor>=custo || !saidaValida(p)) continue;
@@ -492,8 +502,8 @@ final class Escavar implements Trabalho {
         var outra=rota.buscar(rota.saida,null,Caminho.apoioPerigoso(corpo));
         var acao=recuperacao.resolver(this,rota,mapa,outra.keySet(),
             p->contem(canto,p) && p.getY()>=fundo && !isoladas.get(indice(p)) && !contencao(p)
-                && !(degrau(p.below()) && Caminho.piso(mundo,p.below()))
-                && !(degrau(p.below(2)) && Caminho.piso(mundo,p.below(2))),obra);
+                && !(escada.pisavel(p.below()) && Caminho.piso(mundo,p.below()))
+                && !(escada.pisavel(p.below(2)) && Caminho.piso(mundo,p.below(2))),obra);
         if (acao!=Recuperacao.Acao.FALHOU) {
             if (acao==Recuperacao.Acao.ANDANDO) { navegando=45; passos++; }
             novasRotas();

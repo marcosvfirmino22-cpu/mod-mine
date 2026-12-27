@@ -1,6 +1,8 @@
 package dev.marcos.bot;
 
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.TreeMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -8,6 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 /** A altura da saída ativa pode mudar sem deslocar um degrau já reservado. */
 final class EscadaLavra {
     private final BlockPos canto;
+    private final Set<BlockPos> pisos=new HashSet<>(), bases=new HashSet<>();
     // Altura do primeiro degrau de cada lance e posição no perímetro.
     private final TreeMap<Integer,Integer> lances=new TreeMap<>();
 
@@ -50,9 +53,23 @@ final class EscadaLavra {
         return borda(inicio.getValue()+inicio.getKey()-altura,altura);
     }
 
-    boolean reservado(BlockPos p) { return p.equals(piso(p.getY())); }
+    void proteger(BlockPos p,boolean base) {
+        (base?bases:pisos).add(p.immutable());
+    }
+
+    boolean pisavel(BlockPos p) { return pisos.contains(p) || p.equals(piso(p.getY())); }
+    boolean reservado(BlockPos p) { return bases.contains(p) || pisavel(p); }
+
+    private void lerReparos(CompoundTag n,String chave,Set<BlockPos> dados,int minimo,int maximo) {
+        for (long valor:n.getLongArray(chave).orElse(new long[0])) {
+            var p=BlockPos.of(valor);
+            if (p.getY()>=minimo && p.getY()<=maximo && Escavar.contem(canto,p)) dados.add(p);
+        }
+    }
 
     void salvar(CompoundTag n) {
+        n.putLongArray("pisosSaida",pisos.stream().mapToLong(BlockPos::asLong).toArray());
+        n.putLongArray("basesSaida",bases.stream().mapToLong(BlockPos::asLong).toArray());
         if (lances.isEmpty()) return;
         n.putInt("escada",lances.lastEntry().getValue());
         n.putLongArray("lancesEscada",lances.entrySet().stream()
@@ -60,6 +77,8 @@ final class EscadaLavra {
     }
 
     void restaurar(CompoundTag n,BlockPos saida,int minimo,int maximo) {
+        lerReparos(n,"pisosSaida",pisos,minimo,maximo);
+        lerReparos(n,"basesSaida",bases,minimo,maximo);
         for (long v:n.getLongArray("lancesEscada").orElse(new long[0])) {
             var p=BlockPos.of(v);
             if (p.getY()<minimo-2 || p.getY()>maximo) continue;
