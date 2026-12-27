@@ -126,6 +126,15 @@ final class Quebra {
     }
 
     Resultado cortar(BlockPos alvo, Vec3 mira, boolean minerando) {
+        return cortar(alvo,mira,minerando,minerando);
+    }
+
+    // Recupere material de obra sem gastar a carga de um pedido na fabricação de ferramentas.
+    Resultado recolherApoio(BlockPos alvo, Vec3 mira) {
+        return cortar(alvo,mira,false,true);
+    }
+
+    private Resultado cortar(BlockPos alvo, Vec3 mira, boolean usarCarga, boolean materialDeObra) {
         ServerLevel mundo = (ServerLevel) corpo.level();
         BlockState bloco = mundo.getBlockState(alvo);
         float dureza = bloco.getDestroySpeed(mundo, alvo);
@@ -135,7 +144,7 @@ final class Quebra {
         }
         if (!alvo.equals(anterior) || estado != bloco) {
             limpar();
-            if (!Oficina.preparar(mochila, bloco, minerando)) return Resultado.FERRAMENTA;
+            if (!Oficina.preparar(mochila, bloco, usarCarga)) return Resultado.FERRAMENTA;
             anterior = alvo.immutable();
             estado = bloco;
         }
@@ -164,7 +173,7 @@ final class Quebra {
         ultimoTotal = 0;
         for (ItemStack item : itens) {
             ultimoTotal += item.getCount();
-            mochila.guardar(item,minerando);
+            mochila.guardar(item,materialDeObra);
         }
         if (!ferramenta.isEmpty() && dureza > 0) ferramenta.hurtAndBreak(1, corpo, EquipmentSlot.MAINHAND);
         if (velocidade < resistencia) pausa = PAUSA_ENTRE_BLOCOS;

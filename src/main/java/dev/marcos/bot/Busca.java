@@ -96,9 +96,9 @@ final class Busca {
         int dz=Math.clamp(centro.getZ(),z,z+15)-centro.getZ();
         return dx*dx+dz*dz;
     }
-    private boolean dentro(BlockPos p) {
+    boolean dentro(BlockPos p) {
         long dx=p.getX()-origem.getX(),dz=p.getZ()-origem.getZ();
-        return dx*dx+dz*dz<=(long)raio*raio && Math.abs(p.getY()-origem.getY())<=ALTURA;
+        return dx*dx+dz*dz<=(long)bolsa.raio*bolsa.raio && Math.abs(p.getY()-origem.getY())<=ALTURA;
     }
     private void analisar(BlockPos p,Predicate<BlockPos> serve) {
         double d=p.distSqr(inicio);

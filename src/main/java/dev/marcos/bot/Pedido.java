@@ -125,7 +125,7 @@ final class Pedido implements Trabalho {
 
     private boolean seguro(ServerLevel n, BlockPos p) {
         if (bolsa.ponte(p) || !bolsa.podeQuebrar(n,p) || Caminho.apoia(bolsa.corpo,p) || n.getBlockState(p).hasBlockEntity()) return false;
-        for (var jogador:n.players()) if (!jogador.isSpectator() && jogador.blockPosition().below().equals(p)) return false;
+        if (Caminho.pisoDeJogador(n,p)) return false;
         for (var d:Direction.values()) {
             var v=p.relative(d);
             if (!n.isLoaded(v) || n.getBlockState(v).hasBlockEntity()) return false;
@@ -137,10 +137,13 @@ final class Pedido implements Trabalho {
         }
         return n.getFluidState(p).isEmpty();
     }
-    private BlockPos buscar(ServerLevel n, Recurso r) {
-        return busca.avancar(p-> !ignorados.contains(p) && r.blocos.contains(n.getBlockState(p).getBlock())
+    private boolean coletavel(ServerLevel n, Recurso r, BlockPos p) {
+        return !ignorados.contains(p) && r.blocos.contains(n.getBlockState(p).getBlock())
             && (Caminho.livre(n,p.above()) || Caminho.livre(n,p.north()) || Caminho.livre(n,p.south())
-                || Caminho.livre(n,p.east()) || Caminho.livre(n,p.west())) && seguro(n,p));
+                || Caminho.livre(n,p.east()) || Caminho.livre(n,p.west())) && seguro(n,p);
+    }
+    private BlockPos buscar(ServerLevel n, Recurso r) {
+        return busca.avancar(p->coletavel(n,r,p));
     }
 
     public Estado tick() {
@@ -217,6 +220,11 @@ final class Pedido implements Trabalho {
                 alvo=null;
                 ignorados.clear();
                 if (obtido==0) return pausa("A quebra não produziu " + r.nome + ". Confira a ferramenta e Toque Suave.");
+                var seguinte=atual();
+                if (seguinte!=null && seguinte.recurso.madeira==null && bolsa.pilar.ativo()) {
+                    alvo=bolsa.pilar.proximo(p->busca.dentro(p) && coletavel(n,seguinte.recurso,p),
+                        busca::dentro,p->true);
+                }
             }
             default -> {}
         }
