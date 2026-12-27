@@ -78,7 +78,7 @@ final class PassarelaPilar {
                 return "Libere a passarela em "+p.toShortString()+".";
             var mira=Quebra.pontoDeCorte(mundo,mob,p);
             if (mira==null) return "Sem visão para recolher a passarela.";
-            switch (quebra.cortar(p,mira,true)) {
+            switch (quebra.recolherApoio(p,mira)) {
                 case QUEBROU -> { pisos.removeLast(); bolsa.desmarcarPonte(p); }
                 case LOTADO -> { return "Libere espaço para recolher a passarela."; }
                 case FERRAMENTA -> { return "Preciso de ferramenta para recolher a passarela."; }

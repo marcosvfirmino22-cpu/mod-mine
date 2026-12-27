@@ -213,7 +213,7 @@ final class Pilar {
                     return falha("Descida insegura. Confira os blocos e entidades no pilar.");
                 var mira=Quebra.pontoDeCorte(n,mob,piso);
                 if (mira==null) return falha("Sem visão para desmontar o pilar.");
-                switch (quebra.cortar(piso,mira,true)) {
+                switch (quebra.recolherApoio(piso,mira)) {
                     case QUEBROU -> { postos.removeLast(); bolsa.desmarcarPonte(piso); espera=0; }
                     case LOTADO -> { return falha("Libere espaço para recolher o pilar."); }
                     case FERRAMENTA -> { return falha("Preciso de ferramenta para desmontar o pilar."); }
