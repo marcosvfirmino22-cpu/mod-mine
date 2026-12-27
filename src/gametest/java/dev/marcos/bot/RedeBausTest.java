@@ -78,7 +78,17 @@ public class RedeBausTest {
                 && dados.get("limiteBaus").getAsInt()==10,"Falha ao vincular pela mira • "+dados.get("mensagem"));
             String id=baus.get(0).getAsJsonObject().get("id").getAsString();
             Painel.responder(p,"bau");
-            barril(t,b,5,3);
+            var frente=pos.south(2);
+            t.getLevel().setBlockAndUpdate(frente,Blocks.BARREL.defaultBlockState());
+            p.setYRot(0);
+            p.setYHeadRot(0);
+            p.setXRot(30);
+            var mira=p.pick(p.blockInteractionRange(),1,false);
+            t.assertTrue(mira instanceof net.minecraft.world.phys.BlockHitResult ponto && ponto.getBlockPos().equals(frente),
+                "Mira inclinada fora do barril • "+mira.getLocation()+" • "+p.getEyePosition()+" • "+p.getViewVector(1)+" • alvo "+frente);
+            var segundo=JsonParser.parseString(Painel.responder(p,"bau")).getAsJsonObject();
+            t.assertTrue(segundo.getAsJsonArray("baus").size()==2 && b.rede.local(1).equals(frente),
+                "Não cadastrou o barril à frente • "+segundo.get("mensagem"));
             t.assertTrue(b.rede.total()==2 && BotMod.executar(p,"baus").contains(alvo.toShortString()),
                 "Lista incorreta ou destino repetido");
             Painel.responder(p,"desvincular 2 "+id);
