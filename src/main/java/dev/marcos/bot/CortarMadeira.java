@@ -98,7 +98,7 @@ final class CortarMadeira implements Trabalho {
                 if (++desistencias>=16) return Estado.PAUSADO;
             }
         } else {
-            if (Caminho.apoia(corpo,alvo)) {
+            if (Caminho.apoia(corpo,alvo) || Caminho.pisoDeJogador(mundo,alvo)) {
                 quebra.limpar(); ignorados.add(alvo); alvo=null;
                 return Estado.TRABALHANDO;
             }
@@ -110,7 +110,12 @@ final class CortarMadeira implements Trabalho {
                     return Estado.PAUSADO;
                 }
                 case BLOQUEADO, FERRAMENTA -> { ignorados.add(alvo); alvo = null; }
-                case QUEBROU -> { juntados += tipo == Madeira.QUALQUER ? quebra.ultimoTotal : quebra.ultimoDrop(tipo.item()); alvo = null; }
+                case QUEBROU -> {
+                    juntados += tipo == Madeira.QUALQUER ? quebra.ultimoTotal : quebra.ultimoDrop(tipo.item());
+                    alvo = concluido() ? null : mochila.pilar.proximo(p->busca.dentro(p) && !ignorados.contains(p)
+                        && tipo.aceita(mundo.getBlockState(p)) && ehArvore(mundo,p,new HashSet<>()),
+                        busca::dentro,p->true);
+                }
                 default -> {}
             }
         }

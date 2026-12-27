@@ -1,10 +1,10 @@
-# Bot Ajudante 0.17.0
+# Bot Ajudante 0.18.0
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.17.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.18.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -23,6 +23,12 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 ## Abrir caminho (0.10.0)
 
 Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
+
+## Trabalhar em altura (0.18.0)
+
+Depois de quebrar um bloco no topo do pilar, o ajudante procura outros alvos da tarefa que consiga ver e alcançar sem sair do lugar. Na escavação, respeita a chunk, a profundidade, os degraus e a saída. Nos pedidos, respeita a quantidade e pode passar ao próximo minério da lista. Para madeira, continua procurando troncos naturais da espécie solicitada.
+
+Se precisar de mais alcance, ele pode elevar a coluna até o limite de 12 blocos ou construir uma passarela reta de até 4 blocos no topo. Ele usa os materiais disponíveis na mochila, caminha sobre os apoios e volta recolhendo a passarela antes de descer. Se o terreno mudar ou faltar espaço para recuperar os blocos, confira o aviso antes de continuar.
 
 ## Rede de depósitos (0.17.0)
 
@@ -88,7 +94,7 @@ Ele só corta a pedra quando a contenção estiver completa. Depois de vedar as 
 A construção para alcançar um bloco é automática em pedidos, no corte de madeira e na escavação de chunks. Equipe o bot com a ferramenta para o alvo e uma picareta para desmontar suportes de pedra. Deixe blocos na mochila ou aproveite o material já escavado que ele ainda carrega. **Construir ao seguir** só controla o acompanhamento. É possível construir esses apoios com **Abrir caminho (cavar)** desligado.
 
 - Se não houver piso na outra margem, ele pode estender uma ponte ou escada até um ponto de onde consiga ver e quebrar o alvo. O trecho novo tem até 16 colunas e pode subir até 8 níveis. O bot caminha sobre a obra antes de minerar. A estrutura continua no mundo e pode ser usada na volta.
-- Para um bloco alto em área seca, ele pode pular e levantar um pilar de até 12 blocos. Usa materiais sólidos da lista de construção, sem tábuas. Depois da quebra, desmonta o próprio pilar de cima para baixo, descendo um bloco por vez. O material recuperado depende dos drops e da ferramenta usada. Ao retomar um salvamento no pilar, desce antes de recalcular a aproximação.
+- Para um bloco alto em área seca, ele pode pular e levantar um pilar de até 12 blocos. Usa materiais sólidos da lista de construção, sem tábuas. Depois de esgotar os alvos seguros, desmonta o próprio pilar de cima para baixo, descendo um bloco por vez. O material recuperado depende dos drops e da ferramenta usada. Ao retomar um salvamento no pilar, desce antes de recalcular a aproximação.
 - Na escavação, a colocação fica dentro da chunk e respeita o Y final e os degraus da saída. O bot pode retirar os apoios à medida que escava as camadas. Se faltar material, espaço na mochila ou ferramenta, confira o aviso e use **Continuar**. Uma mudança de terreno ou uma entidade no caminho pode exigir intervenção.
 
 ## Pontes e escadas com os blocos da mochila

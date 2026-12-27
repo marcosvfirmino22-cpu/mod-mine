@@ -918,7 +918,9 @@ final class Escavar implements Trabalho {
                 bolsa.barreiras.remove(alvo);
                 novasRotas();
                 quebrados++;
-                alvo=null;
+                // Aproveite a altura sem avançar o cursor da camada ou retirar o piso de volta.
+                alvo=bolsa.pilar.proximo(p->p.getY()<=y && autorizada(p) && !adiados.containsKey(p),
+                    this::autorizada,p->rota.voltarDoPilar(bolsa.pilar,p));
                 passos=0;
             }
             case LOTADO -> { return bolsa.pilar.ativo()?pausa("Libere espaço na mochila para descer do pilar."):voltar(Estado.LOTADO); }
