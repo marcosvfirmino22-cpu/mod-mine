@@ -1,10 +1,10 @@
-# Bot Ajudante 0.18.0
+# Bot Ajudante 0.18.1
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.18.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.18.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -23,6 +23,12 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 ## Abrir caminho (0.10.0)
 
 Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
+
+## Escavação por camadas (0.18.1)
+
+O bot procura os próximos alvos até três camadas abaixo dos próprios pés. Antes de avançar, revisa o que ficou pendente nessa faixa e procura um degrau com caminho de volta. Se faltar uma descida segura, o aviso informa onde o bot está. A profundidade final escolhida continua valendo.
+
+Quando a Dripleaf está ao alcance, o bot pode quebrá-la como planta. Se ela contiver água, mantenha **Conter líquidos** ligado e deixe blocos sólidos disponíveis. O bot tenta vedar a água após o corte. Baús e outros blocos com dados continuam protegidos. A mensagem de bloqueio informa o nome, o identificador e as coordenadas do bloco.
 
 ## Trabalhar em altura (0.18.0)
 

@@ -1,0 +1,133 @@
+package dev.marcos.bot;
+
+import java.util.HashSet;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+
+public class CamadasTest {
+    private static final class Cenario {
+        final Bot b;
+        final ServerLevel n;
+        final BlockPos canto,entrada;
+        final HashSet<BlockPos> obra=new HashSet<>();
+        Escavar tarefa;
+        Cenario(GameTestHelper t,int id,int altura,int fundo) {
+            n=t.getLevel();
+            var mob=t.spawn(EntityTypes.EVOKER,1,1,2);
+            Bot.prepararCorpo(mob);
+            b=new Bot(mob);
+            b.vooHabilitado(false);
+            b.setSeguindo(false);
+            b.bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+            int x=mob.getBlockX()>>4;
+            canto=Escavar.canto(x+Math.floorMod(id-x,8),(mob.getBlockZ()>>4)+10);
+            entrada=canto.offset(-1,altura,4);
+            b.bolsa.regioes.acompanhar(n,entrada);
+            por(entrada.below(),Blocks.BEDROCK.defaultBlockState());
+            mob.snapTo(entrada.getX()+0.5,altura,entrada.getZ()+0.5,0,0);
+            tarefa=new Escavar(b.bolsa,canto,fundo);
+        }
+        void por(BlockPos p,BlockState estado) {
+            n.setBlockAndUpdate(p,estado);
+            obra.add(p);
+        }
+        void planta(BlockPos p,boolean molhada) {
+            por(p.below(),Blocks.CLAY.defaultBlockState());
+            if (molhada) for (var d:Direction.Plane.HORIZONTAL)
+                por(p.relative(d),Blocks.BEDROCK.defaultBlockState());
+            por(p,Blocks.BIG_DRIPLEAF.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED,molhada));
+        }
+        Trabalho.Estado rodar(GameTestHelper t) {
+            var mob=b.corpo();
+            b.bolsa.regioes.acompanhar(n,mob.blockPosition());
+            var r=tarefa.tick();
+            t.assertTrue(!mob.isNoGravity() && !mob.isInWater() && t.getTick()<680,msg());
+            return r;
+        }
+        String msg() { return tarefa.descricao()+" "+tarefa.bloqueio()+" "+b.corpo().position(); }
+        void fim(GameTestHelper t,String nome) {
+            System.out.println("CAMADAS_OK "+nome+" "+msg());
+            b.remover();
+            for (var p:obra) n.removeBlock(p,false);
+            t.succeed();
+        }
+    }
+
+    @GameTest(maxTicks=700) public void superficieComDripleafDistante(GameTestHelper t) { superficie(t,false); }
+    @GameTest(maxTicks=700) public void retomaCamadaAntiga(GameTestHelper t) { superficie(t,true); }
+    private void superficie(GameTestHelper t,boolean antigo) {
+        var c=new Cenario(t,antigo?1:0,78,10);
+        var planta=c.canto.offset(1,12,4);
+        c.planta(planta,true);
+        var alto=c.entrada.east(2).above(10);
+        var perto=c.entrada.east();
+        c.por(alto,Blocks.IRON_ORE.defaultBlockState());
+        c.por(perto,Blocks.GLASS.defaultBlockState());
+        if (antigo) {
+            var salvo=new CompoundTag();
+            salvo.putLong("chunk",c.canto.asLong());
+            salvo.putInt("camada",12);
+            salvo.putInt("fundo",10);
+            salvo.putLongArray("pendentes",new long[]{alto.asLong()});
+            c.tarefa=Escavar.restaurar(c.b.bolsa,salvo);
+            c.tarefa.retomar();
+        }
+        t.onEachTick(()->{
+            var estado=c.rodar(t);
+            t.assertTrue(c.n.getBlockState(planta).is(Blocks.BIG_DRIPLEAF)
+                && !c.tarefa.descricao().contains("• Y 12 até") && estado!=Trabalho.Estado.TERMINOU,c.msg());
+            if (estado!=Trabalho.Estado.PAUSADO) return;
+            t.assertTrue(c.n.getBlockState(perto).isAir() && c.tarefa.bloqueio().contains(alto.toShortString())
+                && !c.tarefa.bloqueio().contains(planta.toShortString()),c.msg());
+            c.fim(t,antigo?"retomada Y 12":"superfície Y 78");
+        });
+    }
+
+    @GameTest(maxTicks=700) public void folhaSeca(GameTestHelper t) { folha(t,2,false,true); }
+    @GameTest(maxTicks=700) public void folhaNaAgua(GameTestHelper t) { folha(t,3,true,true); }
+    @GameTest(maxTicks=700) public void folhaSemContencao(GameTestHelper t) { folha(t,4,true,false); }
+    private void folha(GameTestHelper t,int id,boolean molhada,boolean conter) {
+        var c=new Cenario(t,id,13,12);
+        var p=c.entrada.east(2).below();
+        c.planta(p,molhada);
+        c.b.bolsa.conterLiquidos=conter;
+        c.b.bolsa.setItem(2,new ItemStack(Items.COBBLESTONE,4));
+        boolean[] vedou={false};
+        t.onEachTick(()->{
+            var estado=c.rodar(t);
+            vedou[0]|=c.n.getBlockState(p).is(Blocks.COBBLESTONE);
+            if (estado==Trabalho.Estado.TRABALHANDO) return;
+            if (conter) t.assertTrue(estado==Trabalho.Estado.TERMINOU && c.n.getBlockState(p).isAir()
+                && vedou[0]==molhada && c.n.getBlockState(p.below()).is(Blocks.CLAY),c.msg());
+            else t.assertTrue(estado==Trabalho.Estado.PAUSADO && c.n.getBlockState(p).is(Blocks.BIG_DRIPLEAF)
+                && c.tarefa.bloqueio().contains("big_dripleaf") && !vedou[0],c.msg());
+            c.fim(t,"Dripleaf água="+molhada+" conter="+conter);
+        });
+    }
+
+    @GameTest(maxTicks=700) public void desceAntesDeMinerar(GameTestHelper t) {
+        var c=new Cenario(t,5,78,72);
+        for (int i=1;i<=5;i++) c.por(c.entrada.east(i).below(i+1),Blocks.BEDROCK.defaultBlockState());
+        var alvo=c.entrada.east(5).south().below(6);
+        c.por(alvo,Blocks.IRON_ORE.defaultBlockState());
+        boolean[] desceu={false};
+        t.onEachTick(()->{
+            var estado=c.rodar(t);
+            desceu[0]|=c.b.corpo().getBlockY()<=75;
+            t.assertTrue(estado!=Trabalho.Estado.PAUSADO && (desceu[0] || c.n.getBlockState(alvo).is(Blocks.IRON_ORE)),c.msg());
+            if (estado!=Trabalho.Estado.TERMINOU) return;
+            t.assertTrue(desceu[0] && c.b.bolsa.countItem(Items.RAW_IRON)==1 && c.b.corpo().blockPosition().equals(c.entrada),c.msg());
+            c.fim(t,"descida a pé");
+        });
+    }
+}

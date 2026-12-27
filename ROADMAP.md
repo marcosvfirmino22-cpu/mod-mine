@@ -33,6 +33,7 @@
 | 3.23 | 0.16.1 • Iniciar a escavação de dentro da chunk | ChatGPT | implementado na branch chatgpt/iniciar-dentro-da-chunk |
 | 3.24 | 0.17.0 • Rede de até dez baús e barris com entrega parcial | ChatGPT | implementado na branch chatgpt/rede-de-baus |
 | 3.25 | 0.18.0 • Várias quebras por pilar e passarela temporária no topo | ChatGPT | implementado na branch chatgpt/aproveitar-pilar |
+| 3.26 | 0.18.1 • Escavação próxima ao piso e tratamento de Dripleaf | ChatGPT | implementado na branch chatgpt/camadas-dripleaf |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |
