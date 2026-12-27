@@ -231,7 +231,10 @@ public class AutonomiaTest {
         comandos.performPrefixedCommand(fonte, "bot chunk selecionar");
         t.assertTrue(a.selecao != null && !a.ocupado(), "Seleção já começou a escavar ou falhou");
         comandos.performPrefixedCommand(fonte, "bot chunk iniciar");
-        t.assertTrue(!a.ocupado(), "Escavou com o dono na área");
+        t.assertTrue(a.ocupado() && a.selecao == null && a.status().contains(" até "+p.level().getMinY()+" •"),
+            "O comando sem Y deve iniciar de dentro da chunk até o limite inferior");
+        comandos.performPrefixedCommand(fonte, "bot cancelar");
+        t.assertTrue(!a.ocupado(), "Não cancelou a escavação");
         a.bolsa.setItem(3, new ItemStack(Items.OAK_LOG, 2));
         a.bolsa.setItem(8, new ItemStack(Items.COBBLESTONE, 3));
         comandos.performPrefixedCommand(fonte, "bot fabricar machado pedra");

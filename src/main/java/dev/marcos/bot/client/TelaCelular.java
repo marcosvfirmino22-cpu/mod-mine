@@ -433,10 +433,10 @@ public final class TelaCelular extends Screen {
         opcao(1,69,22,"Z  "+cz,false,()->quantidade("Chunk Z",cz,-1875000,1874999,v->cz=v));
         botao(10,91,200,19,"Selecionar por X e Z",CARTAO,()->enviar("selecionar "+cx+" "+cz));
         botao(10,113,200,19,"Y final  "+fundo,CARTAO,()->quantidade("Y final",fundo,numero("min"),numero("max"),v->fundo=v));
-        paragrafo(dados.has("selecao")?texto("selecao"):"Selecione e saia da área.",12,136,196,3,AZUL);
+        paragrafo(dados.has("selecao")?texto("selecao"):"Selecione uma chunk.",12,136,196,3,AZUL);
         largo(174,"Escavar área selecionada",()->{
             if (!dados.has("selecao")) { informar("Escolha uma chunk antes de escavar."); return; }
-            confirmar(texto("selecao")+" até Y "+fundo+". Isso remove construções. Saia da área. Iniciar?",
+            confirmar(texto("selecao")+" até Y "+fundo+". Isso remove construções. Iniciar?",
                 "iniciar "+numero("x")+" "+numero("z")+" "+fundo);
         });
     }

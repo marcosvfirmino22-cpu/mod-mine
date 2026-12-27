@@ -1,10 +1,10 @@
-# Bot Ajudante 0.16.0
+# Bot Ajudante 0.16.1
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.16.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.16.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -158,13 +158,13 @@ Se um único degrau ausente puder reconectar a escada à saída, ele tenta repô
 **A operação remove também blocos de construções. Não há comando para desfazer.** Prefira testar em uma cópia do mundo. Deixe o depósito fora da área.
 
 1. Entre na chunk e use `/bot chunk selecionar`, ou use `/bot chunk selecionar -2 3` com as coordenadas **da chunk** X e Z. Uma chunk mede 16 × 16 blocos. Nesse exemplo, o intervalo é de X −32 a −17 e de Z 48 a 63.
-2. Confira os limites na mensagem e saia da área antes de iniciar. Só selecionar não altera blocos.
+2. Confira os limites na mensagem. Você pode iniciar de dentro da própria chunk pelo chat ou pelo celular do jogo. Só selecionar não altera blocos.
 3. Use `/bot chunk iniciar 60` para escavar da superfície até Y 60, inclusive. **Sem o número, `/bot chunk iniciar` vai até o limite inferior do mundo.** A escavação de cada coluna termina no primeiro bloco inquebrável, como a rocha matriz.
 4. Confira `/bot status`. O bot mantém a região ativa enquanto trabalha. Ele trabalha uma camada por vez, respeita o alcance de 4,5 blocos e a durabilidade. Na aba **Mineração**, também é possível selecionar a área, limitar o Y e confirmar os limites antes de iniciar.
 
 O bot só minera com os pés apoiados e o bloco visível. Procura uma entrada na borda, verifica se consegue voltar após a quebra e mantém uma escada ao longo do perímetro interno, aproveitando o terreno e preenchendo lacunas quando possível. Esses blocos permanecem na escavação. Não retire a escada durante a tarefa. Em copas altas, cavernas, desníveis ou bordas sem apoio pode ser preciso abrir passagem ou preparar uma rampa manualmente. A volta para o baú também depende de um caminho transitável e visão do destino.
 
-O bot interrompe a escavação se encontrar líquidos que não possa conter, recipientes ou outros blocos com dados próprios, bloqueios de acesso, falta de ferramenta obrigatória ou de saída segura. Resolva a causa indicada antes de usar `/bot continuar`. Mantenha jogadores e animais longe da área.
+O bot interrompe a escavação se encontrar líquidos que não possa conter, recipientes ou outros blocos com dados próprios, bloqueios de acesso, falta de ferramenta obrigatória ou de saída segura. Resolva a causa indicada antes de usar `/bot continuar`. O bot adia a quebra do piso ocupado por um jogador. Se ele avisar que o piso está ocupado, vá para outro bloco seguro na mesma chunk e use `/bot continuar` caso tenha pausado. Cuidado com os buracos que podem se abrir ao redor.
 
 ## Controlar o ajudante
 

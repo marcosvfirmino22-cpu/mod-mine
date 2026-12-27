@@ -139,9 +139,7 @@ final class Abertura {
         }
         // Não solte areia ou cascalho sobre a própria cabeça.
         if (mundo.getBlockState(p.above()).getBlock() instanceof FallingBlock) return false;
-        for (var jogador:mundo.players())
-            if (!jogador.isSpectator() && jogador.blockPosition().below().equals(p)) return false;
-        return true;
+        return !Caminho.pisoDeJogador(mundo,p);
     }
 
     private boolean colocavel(BlockPos p) {

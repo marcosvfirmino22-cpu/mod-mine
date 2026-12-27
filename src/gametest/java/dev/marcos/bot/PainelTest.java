@@ -36,6 +36,44 @@ public class PainelTest {
     }
 
     @GameTest
+    public void iniciarDentroDaChunk(GameTestHelper t) {
+        var p=(ServerPlayer)t.makeMockServerPlayer(GameType.SURVIVAL);
+        var pos=t.absolutePos(new BlockPos(2,1,2));
+        p.snapTo(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
+        BotMod.executar(p,"chamar");
+        var bot=BotMod.atual(p);
+        int x=pos.getX()>>4, z=pos.getZ()>>4, y=pos.getY()-1;
+        try {
+            Painel.responder(p,"aqui");
+            t.assertTrue(bot.selecao!=null && Escavar.contem(bot.selecao,pos) && !bot.ocupado(),
+                "Selecionar onde estou deve aguardar confirmação");
+            Painel.responder(p,"iniciar "+(x+1)+" "+z+" "+y);
+            t.assertTrue(!bot.ocupado(),"Aceitou a confirmação de outra chunk");
+            Painel.responder(p,"iniciar "+x+" "+z+" "+(p.level().getMinY()-1));
+            t.assertTrue(!bot.ocupado() && bot.selecao!=null,"Aceitou profundidade inválida");
+            Painel.responder(p,"iniciar "+x+" "+z+" "+y);
+            t.assertTrue(bot.ocupado() && bot.selecao==null && bot.status().contains(" até "+y+" •"),
+                "O celular não iniciou na própria chunk com o Y solicitado");
+        } finally {
+            BotMod.executar(p,"remover");
+        }
+        t.succeed();
+    }
+
+    @GameTest
+    public void pisoEntreDoisBlocos(GameTestHelper t) {
+        var p=(ServerPlayer)t.makeMockServerPlayer(GameType.SURVIVAL);
+        var piso=t.absolutePos(new BlockPos(2,0,2));
+        p.snapTo(piso.getX()+0.95,piso.getY()+1,piso.getZ()+0.5,0,0);
+        t.assertTrue(Caminho.apoia(p,piso) && Caminho.apoia(p,piso.east())
+            && !Caminho.apoia(p,piso.west()),"Proteja os dois blocos sob os pés na divisa");
+        p.snapTo(piso.getX()+1.5,piso.getY()+1,piso.getZ()+0.5,0,0);
+        t.assertTrue(!Caminho.apoia(p,piso) && Caminho.apoia(p,piso.east()),
+            "Mover um bloco deve liberar o piso anterior");
+        t.succeed();
+    }
+
+    @GameTest
     public void painelDoDono(GameTestHelper t) {
         var p=(ServerPlayer)t.makeMockServerPlayer(GameType.SURVIVAL);
         // O jogador simulado não recebe um ouvinte de rede por padrão.
@@ -59,7 +97,7 @@ public class PainelTest {
         p.closeContainer();
         Painel.responder(p,"aqui");
         t.assertTrue(a.selecao!=null && !a.ocupado(),"Selecionar iniciou escavação");
-        Painel.responder(p,"iniciar 0 0 3");
+        Painel.responder(p,"iniciar "+((pos.getX()>>4)+1)+" "+(pos.getZ()>>4)+" 3");
         t.assertTrue(!a.ocupado(),"Confirmação indevida");
         Painel.responder(p,"lista TERRA:4,FERRO:6");
         for (var tipo:Aparencia.values()) {
