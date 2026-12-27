@@ -22,6 +22,11 @@ final class Deposito {
             && Escavar.contem(canto, pos.relative(ChestBlock.getConnectedDirection(estado)));
     }
 
+    static boolean existe(ServerLevel mundo, BlockPos pos) {
+        return mundo.getBlockState(pos).getBlock() instanceof ChestBlock
+            || mundo.getBlockEntity(pos) instanceof BarrelBlockEntity;
+    }
+
     static Container abrir(Mochila bolsa, BlockPos pos) {
         ServerLevel mundo = (ServerLevel) bolsa.corpo.level();
         if (!acessivel(bolsa, mundo, pos)) return null;

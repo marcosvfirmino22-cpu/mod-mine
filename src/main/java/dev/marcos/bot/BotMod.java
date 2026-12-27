@@ -92,7 +92,11 @@ public class BotMod implements ModInitializer {
                 .then(Commands.literal("madeira").then(quantidade))
                 .then(Commands.literal("machado").executes(c -> acao(c, "machado")))
                 .then(Commands.literal("bau").executes(c -> acao(c, "bau"))
-                    .then(Commands.literal("remover").executes(c -> acao(c, "desvincular"))))
+                    .then(Commands.literal("listar").executes(c -> acao(c,"baus")))
+                    .then(Commands.literal("limpar").executes(c -> acao(c,"limpar_baus")))
+                    .then(Commands.literal("remover").executes(c -> acao(c, "desvincular"))
+                        .then(Commands.argument("numero",IntegerArgument.integer(1,RedeBaus.LIMITE))
+                            .executes(c -> acao(c,"desvincular "+IntegerArgument.getInteger(c,"numero"))))))
                 .then(oficina)
                 .then(Commands.literal("chunk")
                     .then(Commands.literal("selecionar").executes(c -> selecionar(c, true))
@@ -215,6 +219,11 @@ public class BotMod implements ModInitializer {
         try {
             if (a.length==1) return switch (texto) {
                 case "remover" -> remover(bot,p);
+                case "baus" -> bot.rede.lista();
+                case "limpar_baus" -> {
+                    bot.marcarBau(null);
+                    yield "Rede removida. Entrega ao dono.";
+                }
                 case "seguir","parar","inventario","status","pausar","continuar","desvincular","bau","machado" -> acao(bot,p,texto);
                 case "aqui" -> selecionar(bot,p,p.getBlockX()>>4,p.getBlockZ()>>4);
                 case "iniciar" -> escavar(bot,p,p.level().getMinY());
@@ -222,6 +231,7 @@ public class BotMod implements ModInitializer {
             };
             if (a.length==2) return switch (a[0]) {
                 case "iniciar" -> escavar(bot,p,Integer.parseInt(a[1]));
+                case "desvincular" -> bot.removerBau(numero(a[1],1,RedeBaus.LIMITE),null);
                 case "obras" -> {
                     if (!a[1].equals("sim") && !a[1].equals("nao")) yield "Escolha sim ou nao.";
                     bot.obrasAoSeguir(a[1].equals("sim"));
@@ -264,6 +274,8 @@ public class BotMod implements ModInitializer {
                 default -> "Ação desconhecida.";
             };
             if (a.length==3) return switch (a[0]) {
+                // O celular confirma também a posição para não excluir outra linha após uma alteração.
+                case "desvincular" -> bot.removerBau(numero(a[1],1,RedeBaus.LIMITE),Long.parseLong(a[2]));
                 case "madeira" -> madeira(bot,Madeira.valueOf(a[1]),numero(a[2],1,4096));
                 case "fabricar" -> fabricar(bot,Oficina.Tipo.valueOf(a[1]),Oficina.Material.valueOf(a[2]));
                 case "selecionar" -> selecionar(bot,p,numero(a[1],-1875000,1874999),numero(a[2],-1875000,1874999));
@@ -314,7 +326,7 @@ public class BotMod implements ModInitializer {
     private static String selecionar(Bot bot, ServerPlayer p, int x, int z) {
         bot.selecao = null;
         var canto = Escavar.canto(x,z);
-        if (!valida(bot, canto)) return "Escolha uma chunk carregada, dentro da borda, sem o baú vinculado.";
+        if (!valida(bot, canto)) return "Escolha uma chunk carregada, dentro da borda, sem depósitos vinculados.";
         bot.selecao = canto;
         return Escavar.limites(canto) + ". ATENÇÃO! A escavação destrói construções. Cuidado com os buracos."
             + " /bot chunk iniciar vai até Y " + p.level().getMinY() + ". Para limitar use /bot chunk iniciar <Y>.";
@@ -353,17 +365,22 @@ public class BotMod implements ModInitializer {
                 bot.pausar("Pausa manual.", s -> {});
             }
             case "continuar" -> {
-                if (bot.depositoEmRisco()) return "Confira se as duas metades do baú estão fora da escavação ou use /bot bau remover.";
+                if (bot.depositoEmRisco()) return "Há um depósito na área de escavação. Confira as duas metades e use /bot bau listar.";
                 if (!bot.continuar()) return "Nenhuma tarefa pausada nesta dimensão.";
             }
-            case "desvincular" -> bot.marcarBau(null);
+            case "desvincular" -> {
+                if (bot.rede.total()>1) return "Use /bot bau listar e /bot bau remover <número> ou /bot bau limpar.";
+                if (bot.rede.total()==0) return "Sem depósitos. Entrega ao dono.";
+                return bot.removerBau(1,null);
+            }
             case "bau" -> {
                 var hit = p.pick(p.blockInteractionRange(), 1, false);
                 if (!(hit instanceof BlockHitResult bloco) || hit.getType() != HitResult.Type.BLOCK
                         || Deposito.abrir(bot.bolsa, bloco.getBlockPos()) == null)
                     return "Olhe para um baú ou barril acessível e use /bot bau.";
-                if (!bot.marcarBau(bloco.getBlockPos()))
-                    return "Escolha um baú totalmente fora da chunk de escavação.";
+                String erro=bot.adicionarBau(bloco.getBlockPos());
+                if (erro!=null) return erro;
+                return "Depósito "+bot.rede.total()+"/"+RedeBaus.LIMITE+" adicionado • "+bloco.getBlockPos().toShortString();
             }
             case "machado" -> {
                 var mao = p.getMainHandItem().is(Celular.ITEM) ? p.getOffhandItem() : p.getMainHandItem();

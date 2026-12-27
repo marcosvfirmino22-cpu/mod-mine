@@ -130,6 +130,19 @@ final class Painel {
         dados.addProperty("ativo",ativo);
         dados.addProperty("status",status);
         if (ativo) {
+            var baus=new JsonArray();
+            for (int i=0;i<bot.rede.total();i++) {
+                var local=bot.rede.local(i);
+                var destino=new JsonObject();
+                destino.addProperty("pos",local.toShortString());
+                // O navegador não representa todas as coordenadas empacotadas com precisão numérica.
+                destino.addProperty("id",Long.toString(local.asLong()));
+                baus.add(destino);
+            }
+            dados.add("baus",baus);
+            dados.addProperty("limiteBaus",RedeBaus.LIMITE);
+            dados.addProperty("bauAtual",bot.rede.numero());
+            dados.addProperty("base",bot.rede.dimensao());
             dados.addProperty("raio",bot.bolsa.raio);
             dados.addProperty("blocosObra",Ponte.blocos(bot.bolsa));
             dados.addProperty("obras",bot.bolsa.construirAoSeguir);

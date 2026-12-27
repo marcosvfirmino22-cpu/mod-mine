@@ -68,7 +68,9 @@ public class RevisaoTest {
         var estado = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH);
         mundo.setBlock(fora, estado.setValue(ChestBlock.TYPE, ChestType.LEFT), 2);
         mundo.setBlock(dentro, estado.setValue(ChestBlock.TYPE, ChestType.RIGHT), 2);
+        a.marcarBau(fora.west(3));
         a.marcarBau(fora);
+        t.assertTrue(!a.marcarBau(dentro) && a.rede.total()==2,"Cadastrou duas vezes o mesmo baú duplo");
         var c = Deposito.abrir(a.bolsa, fora);
         boolean duplo = c != null && c.getContainerSize() == 54;
         boolean protegida = a.bauNaArea(canto);

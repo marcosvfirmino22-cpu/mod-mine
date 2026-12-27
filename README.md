@@ -1,10 +1,10 @@
-# Bot Ajudante 0.16.1
+# Bot Ajudante 0.17.0
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.16.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.17.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -15,7 +15,7 @@ A tela inicial mostra hora, posição e vida. Use as setas abaixo dos nove aplic
 3. Abra **Alcance** antes de iniciar o trabalho. O padrão é 96 blocos. Escolha 32, 64, 96 ou 128. A preferência fica salva com o bot. No chat existe também `/bot raio 96`.
 4. Em **Pedidos**, toque em **+ Item**, digite o nome com ou sem acentos, selecione o recurso, informe a quantidade no teclado da tela e confirme. Toque na quantidade para editar ou no × para excluir. Depois de enviar, confira **Progresso**. Em **Madeira**, escolha uma espécie ou a árvore mais próxima.
 5. Use **Mochila** para conferir os 41 espaços a distância. A até oito blocos, toque em **Abrir inventário** para transferir itens. Em **Oficina**, escolha ferramenta e material. Para dar um machado diretamente, segure-o na outra mão.
-6. Mire em um baú ou barril ao abrir o celular e escolha **Armazém** e **Vincular baú**. Em **Mineração**, escolha as coordenadas e o Y final. Confira os limites antes de confirmar. Em **Aparência**, escolha um visual. Em **Alcance**, ligue ou desligue o voo automático. Em **Comandos**, pause, continue, chame ou pare o ajudante.
+6. Mire em um baú ou barril ao abrir o celular e escolha **Armazém** e **Adicionar baú na mira**. Em **Mineração**, escolha as coordenadas e o Y final. Confira os limites antes de confirmar. Em **Aparência**, escolha um visual. Em **Alcance**, ligue ou desligue o voo automático. Em **Comandos**, pause, continue, chame ou pare o ajudante.
 7. A barra inferior mostra o andamento. Clique nela para ler a mensagem inteira. Use a seta para voltar ou o × para fechar.
 
 O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta externa, porta HTTP ou celular físico. O painel antigo continua desligado por padrão.
@@ -23,6 +23,22 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 ## Abrir caminho (0.10.0)
 
 Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
+
+## Rede de depósitos (0.17.0)
+
+O baú que você já usava vira o primeiro destino. A rede aceita até **10 baús simples, baús duplos ou barris** na mesma dimensão. As duas metades de um baú duplo contam como um destino. Mantenha todas as caixas e suas duas metades fora da escavação.
+
+1. Mire no primeiro depósito, abra o celular e toque em **Armazém** e **Adicionar baú na mira**. Feche o celular e repita para cada destino, na ordem de uso.
+2. Confira as coordenadas na lista. Use as setas para mudar de página. O destino atual aparece em verde. Toque no **×** para desvincular uma caixa ou em **Desvincular todos** para voltar a receber a coleta pessoalmente. Os itens depositados ficam nas caixas.
+3. A cada viagem o ajudante começa pelo primeiro destino. Se só couber parte da carga, leva o restante ao próximo. Ele também tenta o próximo se um depósito sumir ou estiver bloqueado. Se a rede não puder receber tudo, ele pausa com a sobra na mochila. Libere espaço ou adicione outro destino e use `/bot continuar`. Riscos no trajeto ainda podem causar uma pausa de segurança.
+
+| Comando | Ação |
+|---|---|
+| `/bot bau` | Adiciona a caixa na mira. |
+| `/bot bau listar` | Mostra a dimensão, os números e as coordenadas. |
+| `/bot bau remover 2` | Desvincula o segundo destino. Os seguintes mudam de número. |
+| `/bot bau remover` | Desvincula o único destino, se houver apenas um. |
+| `/bot bau limpar` | Desvincula a rede inteira e volta a entregar ao dono. |
 
 ## Reconstrução da saída (0.16.0)
 
@@ -129,7 +145,7 @@ A lista aceita os nove tipos de troncos e quinze recursos de solo ou minério. P
 
 1. Use `/bot chamar`. Clique com o botão direito no ajudante ou use `/bot inventario` a até oito blocos.
 2. Deixe seu machado em qualquer um dos 36 espaços das quatro primeiras linhas. O primeiro espaço da quarta linha é a mão principal. Na última linha ficam capacete, peitoral, calça, botas e mão secundária. Os quatro espaços finais são bloqueados. Há transferência com Shift e clique.
-3. Aponte para um baú simples, duplo ou barril e use `/bot bau`. O destino fica associado ao dono. Para voltar a receber os itens em mãos, use `/bot bau remover`.
+3. Aponte para um baú simples, duplo ou barril e use `/bot bau`. Repita para até 10 destinos. Para voltar a receber os itens em mãos, use `/bot bau limpar`.
 4. Use `/bot madeira 32 carvalho` para pedir 32 troncos de carvalho. Com `/bot madeira 32`, o bot procura primeiro a árvore mais próxima, de qualquer espécie.
 5. O ajudante usa a melhor ferramenta adequada disponível. Ao terminar, caminha até o destino, guarda a coleta e espera perto do baú. Sem um depósito, ele entrega os itens a você e volta a seguir.
 
@@ -179,9 +195,9 @@ O bot interrompe a escavação se encontrar líquidos que não possa conter, rec
 | `/bot parar` ou `/bot cancelar` | Cancela a tarefa e conserva os itens na mochila. |
 | `/bot seguir` | Cancela o trabalho e volta a acompanhar você. |
 | `/bot chamar` | Traz o ajudante para perto e restaura a mochila e o destino. Confira o estado da tarefa e use `/bot continuar` na dimensão de origem. |
-| `/bot remover` | Devolve a mochila inteira, desvincula o baú e remove o bot. O que não couber no seu inventário cai aos seus pés. |
+| `/bot remover` | Devolve a mochila inteira, desvincula todos os depósitos e remove o bot. O que não couber no seu inventário cai aos seus pés. |
 
-Quando a mochila enche, o bot leva a coleta ao destino e retoma o trabalho. Ferramentas e provisões restantes ficam com ele. Se o baú encher, o restante da carga é preservado. Libere espaço ou vincule outro baú e use `/bot continuar`. O progresso fica salvo com o jogador. Após sair e entrar, use `/bot chamar`. Na morte do ajudante os itens caem no local, conforme as regras do mundo.
+Quando a mochila enche, o bot leva a coleta ao destino e retoma o trabalho. Ferramentas e provisões restantes ficam com ele. Se todos os depósitos encherem, o restante da carga é preservado. Libere espaço ou vincule outro baú e use `/bot continuar`. O progresso fica salvo com o jogador. Após sair e entrar, use `/bot chamar`. Na morte do ajudante os itens caem no local, conforme as regras do mundo.
 
 ## Conferência antes de usar no mundo principal
 
