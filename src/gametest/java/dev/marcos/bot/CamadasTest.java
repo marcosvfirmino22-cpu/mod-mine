@@ -96,22 +96,41 @@ public class CamadasTest {
     @GameTest(maxTicks=700) public void folhaSeca(GameTestHelper t) { folha(t,2,false,true); }
     @GameTest(maxTicks=700) public void folhaNaAgua(GameTestHelper t) { folha(t,3,true,true); }
     @GameTest(maxTicks=700) public void folhaSemContencao(GameTestHelper t) { folha(t,4,true,false); }
+    @GameTest(maxTicks=700) public void folhaAntesDaParede(GameTestHelper t) { folha(t,6,true,true); }
+
+    @GameTest(maxTicks=700) public void vaoNaoAtivaAlertaDistante(GameTestHelper t) {
+        var c=new Cenario(t,7,78,10);
+        var planta=c.canto.offset(1,12,4);
+        c.planta(planta,true);
+        t.onEachTick(()->{
+            var estado=c.rodar(t);
+            t.assertTrue(estado!=Trabalho.Estado.TERMINOU && c.n.getBlockState(planta).is(Blocks.BIG_DRIPLEAF),c.msg());
+            if (estado!=Trabalho.Estado.PAUSADO) return;
+            t.assertTrue(c.tarefa.bloqueio().contains("descida segura") && c.tarefa.bloqueio().contains(c.entrada.toShortString())
+                && !c.tarefa.bloqueio().contains(planta.toShortString()),c.msg());
+            c.fim(t,"vão até a planta Y 12");
+        });
+    }
+
     private void folha(GameTestHelper t,int id,boolean molhada,boolean conter) {
         var c=new Cenario(t,id,13,12);
         var p=c.entrada.east(2).below();
         c.planta(p,molhada);
+        if (id==6) c.por(p.west(),Blocks.STONE.defaultBlockState());
         c.b.bolsa.conterLiquidos=conter;
         c.b.bolsa.setItem(2,new ItemStack(Items.COBBLESTONE,4));
         boolean[] vedou={false};
         t.onEachTick(()->{
             var estado=c.rodar(t);
             vedou[0]|=c.n.getBlockState(p).is(Blocks.COBBLESTONE);
+            if (id==6 && !vedou[0]) t.assertTrue(c.n.getBlockState(p.west()).is(Blocks.STONE),c.msg());
             if (estado==Trabalho.Estado.TRABALHANDO) return;
             if (conter) t.assertTrue(estado==Trabalho.Estado.TERMINOU && c.n.getBlockState(p).isAir()
                 && vedou[0]==molhada && c.n.getBlockState(p.below()).is(Blocks.CLAY),c.msg());
             else t.assertTrue(estado==Trabalho.Estado.PAUSADO && c.n.getBlockState(p).is(Blocks.BIG_DRIPLEAF)
                 && c.tarefa.bloqueio().contains("big_dripleaf") && !vedou[0],c.msg());
-            c.fim(t,"Dripleaf água="+molhada+" conter="+conter);
+            if (id==6) t.assertTrue(c.n.getBlockState(p.west()).isAir(),c.msg());
+            c.fim(t,"Dripleaf água="+molhada+" conter="+conter+" lateral="+(id==6));
         });
     }
 

@@ -73,7 +73,7 @@ final class Escavar implements Trabalho {
         y = mundo.getMaxY();
     }
 
-    public String descricao() { return limites(canto) + " • Y " + y + " até " + fundo + " • " + quebrados + " blocos" + (pendentes.isEmpty()?"":" • Pendentes "+pendentes.size()) + (abrindoPara==null?"":" • Abrindo margem em "+abrindoPara.toShortString()) + (motivoLiquido==null || motivo!=null?"":" • Área adiada. "+motivoLiquido) + (adiados.isEmpty() || motivo!=null?"":" • Adiado. "+adiados.values().iterator().next())
+    public String descricao() { return limites(canto) + " • Y " + Math.max(y,fundo) + " até " + fundo + " • " + quebrados + " blocos" + (pendentes.isEmpty()?"":" • Pendentes "+pendentes.size()) + (abrindoPara==null?"":" • Abrindo margem em "+abrindoPara.toShortString()) + (motivoLiquido==null || motivo!=null?"":" • Área adiada. "+motivoLiquido) + (adiados.isEmpty() || motivo!=null?"":" • Adiado. "+adiados.values().iterator().next())
         + (rota==null?"":" • Saída "+rota.saida.toShortString())
         + (esperaDegrau>0?" • Degrau em "+degrauNovo.toShortString():"")
         + recuperacao.status()+vedacao.status()+obra.status()+bolsa.pilar.status(); }
@@ -487,7 +487,6 @@ final class Escavar implements Trabalho {
             .max(Comparator.comparingInt(BlockPos::getY)).orElse(null);
         if (primeiro==null && isoladas.isEmpty()) {
             revisando=false;
-            if (!pendentes.isEmpty()) y=pendentes.stream().mapToInt(BlockPos::getY).max().orElseThrow();
             return Estado.TRABALHANDO;
         }
         if (primeiro!=null) y=primeiro.getY();
@@ -710,7 +709,7 @@ final class Escavar implements Trabalho {
 
     private String protegido(BlockPos p,BlockState b) {
         String qual=b.getBlock().getName().getString()+" ("+BuiltInRegistries.BLOCK.getKey(b.getBlock())+") em "+p.toShortString()+".";
-        if (b.hasBlockEntity()) return "Bloco protegido • "+qual;
+        if (b.hasBlockEntity() || b.getFluidState().isEmpty()) return "Bloco protegido • "+qual;
         if (!bolsa.conterLiquidos) return "Contenção desligada • "+qual+" Ative Conter líquidos.";
         return "Líquido ou bloco encharcado protegido • "+qual;
     }
@@ -726,7 +725,11 @@ final class Escavar implements Trabalho {
         for (int i=0;i<256 && !resta;i++) {
             if (fechadas.get(i)) continue;
             int topo=mundo.getHeight(Heightmap.Types.WORLD_SURFACE,canto.getX()+(i&15),canto.getZ()+(i>>4))-1;
-            if (topo>=fundo) resta=true;
+            if (topo<fundo) continue;
+            // Só verifique o apoio imediato sob a posição mais baixa permitida.
+            // Se for rocha matriz, não há motivo para construir outro degrau.
+            if (topo==limite-1 && mundo.getBlockState(canto.offset(i&15,topo,i>>4)).is(Blocks.BEDROCK)) continue;
+            resta=true;
         }
         if (!resta) return rota==null ? Estado.TERMINOU : voltar(Estado.TERMINOU);
         var rede=rota!=null ? rota : new Caminho(mundo,canto,null);
@@ -965,8 +968,13 @@ final class Escavar implements Trabalho {
             if (lado.equals(abrindoPara) && margem.fechado(alvo,lado)) continue;
             // Líquido abaixo não sobe. A próxima camada será contida antes de pisar nela.
             if (!barreira && dir==Direction.DOWN && bolsa.conterLiquidos && lado.getY()>=fundo) continue;
+            if (contem(canto,lado) && lado.getY()>=fundo && planta(mundo.getBlockState(lado))) {
+                // Uma folha encharcada deve ser cortada antes da parede que segura a água.
+                if (encharcada && bolsa.conterLiquidos) continue;
+                return adiar("Dripleaf com água em "+lado.toShortString()+". Confira a contenção antes de abrir a lateral.");
+            }
             if (!contem(canto,lado) || lado.getY()<fundo || !Vedacao.tapavel(bolsa,mundo,lado))
-                return pausa("Há líquido protegido junto de " + alvo.toShortString() + ". Drene ou isole a área.");
+                return pausa("Há líquido protegido junto de " + alvo.toShortString() + " • "+protegido(lado,mundo.getBlockState(lado)));
             riscos.add(lado);
         }
         if (!riscos.isEmpty()) return conter(riscos);
