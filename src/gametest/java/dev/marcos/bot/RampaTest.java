@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 public class RampaTest {
-    private enum Caso { SUBIDA, OUTRA, CURVA, ESTOQUE, SALVAR, VOO }
+    private enum Caso { SUBIDA, OUTRA, CURVA, ESTOQUE, SALVAR, VOO, OBSTACULO }
 
     @GameTest(maxTicks=1200) public void refazQuatroDegraus(GameTestHelper t) { testar(t,Caso.SUBIDA); }
     @GameTest(maxTicks=1200) public void escadaNaParedeNorte(GameTestHelper t) { testar(t,Caso.OUTRA); }
@@ -20,6 +20,8 @@ public class RampaTest {
     @GameTest(maxTicks=1200) public void semEstoqueNaoComeca(GameTestHelper t) { testar(t,Caso.ESTOQUE); }
     @GameTest(maxTicks=1200) public void retomaEscadaPelaMetade(GameTestHelper t) { testar(t,Caso.SALVAR); }
     @GameTest(maxTicks=1200) public void voaSomenteSemReparo(GameTestHelper t) { testar(t,Caso.VOO); }
+
+    @GameTest(maxTicks=1200) public void protegeBauQueSurgeNaObra(GameTestHelper t) { testar(t,Caso.OBSTACULO); }
 
     private void testar(GameTestHelper t,Caso caso) {
         var n=t.getLevel();
@@ -66,7 +68,7 @@ public class RampaTest {
         var trabalhos=new Escavar[]{Escavar.restaurar(bolsa,salvo)};
         if (voo) bot.iniciar(trabalhos[0]);
         float vida=mob.getHealth();
-        boolean[] retomou={false},voou={false};
+        boolean[] retomou={false},voou={false},bloqueou={false};
         t.onEachTick(()->{
             if (t.getTick()<8) return;
             bolsa.regioes.acompanhar(n,mob.blockPosition());
@@ -91,7 +93,22 @@ public class RampaTest {
                 } else t.assertTrue(estado==Trabalho.Estado.TRABALHANDO,msg);
                 return;
             }
-            if (caso==Caso.SALVAR && !retomou[0] && Ponte.blocos(bolsa)==4) {
+            if (caso==Caso.OBSTACULO && !retomou[0]) {
+                var futuro=canto.offset(1,y+2,0);
+                if (!bloqueou[0] && Ponte.blocos(bolsa)==6) {
+                    por.accept(futuro,Blocks.CHEST);
+                    bloqueou[0]=true;
+                }
+                if (bloqueou[0]) t.assertTrue(n.getBlockState(futuro).is(Blocks.CHEST),msg);
+                if (estado==Trabalho.Estado.PAUSADO) {
+                    t.assertTrue(bloqueou[0] && Ponte.blocos(bolsa)==6,msg);
+                    n.removeBlock(futuro,false);
+                    tarefa.retomar();
+                    retomou[0]=true;
+                } else t.assertTrue(estado==Trabalho.Estado.TRABALHANDO,msg);
+                return;
+            }
+            if (caso==Caso.SALVAR && !retomou[0] && Ponte.blocos(bolsa)==5) {
                 tarefa.salvar(salvo);
                 tarefa.cancelar();
                 trabalhos[0]=Escavar.restaurar(bolsa,salvo);

@@ -135,7 +135,7 @@ final class Recuperacao {
                 return Acao.OCUPADO;
             }
         }
-        if (!ligadas && !mapa.isEmpty() && (rampa.ativa() || Ponte.blocos(bolsa,false)>0)) {
+        if (!ligadas && !mapa.isEmpty() && (rampa.ativa() || motivo==null || Ponte.blocos(bolsa,false)>0)) {
             var acao=rampa.executar(esc,mapa,volta,autorizado,obra);
             if (acao!=Acao.FALHOU) return acao;
             if (rampa.motivo()!=null) motivo=rampa.motivo();

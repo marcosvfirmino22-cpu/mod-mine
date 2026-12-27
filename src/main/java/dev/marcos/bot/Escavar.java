@@ -275,6 +275,7 @@ final class Escavar implements Trabalho {
         var saida=escolherSaida(mapa);
         if (saida==null) return semRetorno(mapa);
         adotar(saida);
+        recuperacao.limpar();
         if (de.equals(rota.saida) && corpo.onGround()) {
             cancelar();
             return estado;
