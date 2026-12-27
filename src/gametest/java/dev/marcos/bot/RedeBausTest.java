@@ -59,16 +59,23 @@ public class RedeBausTest {
     public void armazemDoCelular(GameTestHelper t) {
         var p=(ServerPlayer)t.makeMockServerPlayer(GameType.SURVIVAL);
         var pos=t.absolutePos(new BlockPos(2,1,2));
-        p.snapTo(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,30);
+        p.snapTo(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,90);
+        p.setXRot(90);
         BotMod.executar(p,"chamar");
         var b=BotMod.atual(p);
         try {
-            var alvo=pos.south(2);
+            var alvo=pos.below();
             t.getLevel().setBlockAndUpdate(alvo,Blocks.BARREL.defaultBlockState());
+            var hit=p.pick(p.blockInteractionRange(),1,false);
+            t.assertTrue(hit instanceof net.minecraft.world.phys.BlockHitResult bloco && bloco.getBlockPos().equals(alvo),
+                "Mira fora do barril • "+hit.getLocation()+" • "+p.getViewVector(1)+" • alvo "+alvo);
+            t.assertTrue(Deposito.abrir(b.bolsa,alvo)!=null,
+                "Barril indisponível • permissão "+b.bolsa.podeQuebrar(t.getLevel(),alvo)
+                +" • "+t.getLevel().getBlockState(alvo)+" • "+t.getLevel().getBlockEntity(alvo));
             var dados=JsonParser.parseString(Painel.responder(p,"bau")).getAsJsonObject();
             var baus=dados.getAsJsonArray("baus");
             t.assertTrue(baus.size()==1 && b.rede.atual().equals(alvo)
-                && dados.get("limiteBaus").getAsInt()==10,"Falha ao vincular pela mira");
+                && dados.get("limiteBaus").getAsInt()==10,"Falha ao vincular pela mira • "+dados.get("mensagem"));
             String id=baus.get(0).getAsJsonObject().get("id").getAsString();
             Painel.responder(p,"bau");
             barril(t,b,5,3);
