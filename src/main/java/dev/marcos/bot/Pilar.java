@@ -38,8 +38,10 @@ final class Pilar {
     boolean ativo() { return base!=null; }
     BlockPos base() { return base; }
     boolean ocupa(BlockPos p) {
-        return ativo() && (passarela.ocupa(topo(),p) || (p.getX()==base.getX() && p.getZ()==base.getZ()
-            && p.getY()>=base.getY() && p.getY()<base.getY()+postos.size()));
+        if (!ativo()) return false;
+        if (p.getX()==base.getX() && p.getZ()==base.getZ())
+            return p.getY()>=base.getY() && p.getY()<base.getY()+postos.size();
+        return passarela.ocupa(topo(),p);
     }
     boolean integro() {
         var n=(ServerLevel)mob.level();
@@ -76,8 +78,8 @@ final class Pilar {
             var b=n.getBlockState(v);
             if (b.isAir() || b.hasBlockEntity() || !b.getFluidState().isEmpty() || b.getDestroySpeed(n,v)<0) continue;
             var p=v.immutable();
-            if (!bolsa.podeQuebrar(n,p) || bolsa.ponte(p) || !serve.test(p) || Caminho.pisoDeJogador(n,p)
-                    || !Vedacao.vizinhos(n,p).isEmpty() || !n.isLoaded(p.above())
+            if (!bolsa.podeQuebrar(n,p) || bolsa.ponte(p) || !Vedacao.vizinhos(n,p).isEmpty()
+                    || !serve.test(p) || Caminho.pisoDeJogador(n,p) || !n.isLoaded(p.above())
                     || n.getBlockState(p.above()).getBlock() instanceof net.minecraft.world.level.block.FallingBlock) continue;
             opcoes.add(p);
         }
@@ -165,6 +167,14 @@ final class Pilar {
         if (quebra.esperar()) return Trabalho.Estado.TRABALHANDO;
         if (++espera>160) return falha("Pilar bloqueado. Confira a base em "+base.toShortString()+".");
         var pes=topo();
+        // Um resgate pode levar o ajudante a outro chão. Nunca remova blocos de longe.
+        if (descendo && mob.onGround() && !mob.blockPosition().equals(pes)
+                && Caminho.seguro(n,mob.blockPosition()) && !ocupa(mob.blockPosition().below())) {
+            passarela.limpar();
+            postos.clear();
+            interromper();
+            return null;
+        }
         if (passarela.ativa() && postos.size()==altura) {
             if (!integro() || mob.isNoGravity() || mob.isInWater() || mob.isInLava())
                 return falha("Confira o pilar e a passarela antes de continuar.");
@@ -177,13 +187,6 @@ final class Pilar {
                 return Trabalho.Estado.TRABALHANDO;
             }
             pes=passarela.ponta(pes);
-        }
-        // Um resgate pode levar o ajudante a outro chão. Nunca remova blocos de longe.
-        if (descendo && mob.onGround() && !mob.blockPosition().equals(pes)
-                && Caminho.seguro(n,mob.blockPosition()) && !ocupa(mob.blockPosition().below())) {
-            postos.clear();
-            interromper();
-            return null;
         }
         var piso=pes.below();
         if (!Caminho.piso(n,piso) || !Caminho.piso(n,base.below())
