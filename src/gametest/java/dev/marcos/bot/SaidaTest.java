@@ -173,6 +173,13 @@ public class SaidaTest {
         t.onEachTick(()->{
             if (t.getTick()<8) return;
             bolsa.regioes.acompanhar(n,mob.blockPosition());
+            // A checagem de saidaPe deve ocorrer na primeira decisão, não
+            // durante a espera assíncrona pelas bordas ou pela física.
+            if (caso==Caso.RETOMAR && !salvou[0]) {
+                t.assertTrue(t.getTick()<400 && mob.blockPosition().equals(inicio),"Não assentou na borda inferior.");
+                if (!mob.onGround() || !bolsa.regioes.consultar(n,new net.minecraft.world.level.ChunkPos(
+                        canto.getX()>>4,canto.getZ()>>4))) return;
+            }
             var tarefa=tarefas[0];
             var estado=tarefa.tick();
             String msg=caso+" "+tarefa.descricao()+" "+tarefa.bloqueio()+" "+mob.position()+" tick "+t.getTick();

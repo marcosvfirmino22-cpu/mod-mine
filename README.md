@@ -1,10 +1,10 @@
-# Bot Ajudante 0.15.0
+# Bot Ajudante 0.16.0
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.15.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.16.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -23,6 +23,15 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 ## Abrir caminho (0.10.0)
 
 Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
+
+## Reconstrução da saída (0.16.0)
+
+Se uma caverna cortar vários degraus, o bot verifica primeiro se consegue sair andando ou com um reparo direto. Quando isso falha, procura uma ligação até o trecho de escada ainda acessível ou uma saída seca em outra parede da chunk. Pode combinar degraus e pontes com curvas. Só retoma a mineração depois de confirmar a volta a pé.
+
+- Deixe pedregulho ou terra na mochila. O bot também usa sobras da escavação. Uma subida sobre o vazio pode consumir dois blocos por degrau, um de base e um de piso. Antes de iniciar o novo trajeto, ele confere se pode pagar a obra inteira sem gastar a carga reservada para entrega.
+- Acompanhe **Reconstruindo saída** em `/bot status`. O bot constrói com os pés apoiados e confere o terreno a cada peça. As bases e os pisos dessa reconstrução ficam protegidos na tarefa salva. Ao voltar com `/bot continuar`, ele calcula o trecho restante com o terreno atual.
+- A busca considera trajetos de até 40 passos por reparo, em lotes de até 160 posições por tick e com limite de 8.192 posições avaliadas. Não derruba paredes para abrir uma nova saída. Precisa de espaço para passar e de uma borda seca alcançável.
+- Se não conseguir reconstruir, pode virar papagaio para alcançar um pouso seguro com **Voo automático** ligado. Não minera nem monta a escada no ar. Sem alternativa, ele pausa. Confira o estoque, o espaço acima da escada e a existência de um piso na borda.
 
 ## Saída dinâmica e escada progressiva (0.15.0)
 

@@ -29,6 +29,7 @@
 | 3.19 | 0.13.0 • Barreiras preventivas e retomada de áreas com líquido | ChatGPT | implementado na branch chatgpt/barreiras-automaticas |
 | 3.20 | 0.14.0 • Recuperação automática durante a escavação | ChatGPT | implementado na branch chatgpt/recuperacao-escavacao |
 | 3.21 | 0.15.0 • Saída dinâmica e construção progressiva da escada | ChatGPT | implementado na branch chatgpt/saida-dinamica |
+| 3.22 | 0.16.0 • Reconstrução automática da saída, escadas e pontes com curvas | ChatGPT | implementado na branch chatgpt/reconstrucao-saida |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |

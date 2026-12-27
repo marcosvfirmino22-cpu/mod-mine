@@ -11,6 +11,7 @@ import net.minecraft.world.phys.AABB;
  * trajeto completo. O próximo passo depende da leitura do terreno alterado. */
 final class Recuperacao {
     private final Mochila bolsa;
+    private final Rampa rampa;
     private final ServerLevel mundo;
     private final Set<BlockPos> falhas=new HashSet<>();
     private int colocados, viagens, voos, espera;
@@ -18,18 +19,22 @@ final class Recuperacao {
 
     Recuperacao(Mochila bolsa) {
         this.bolsa=bolsa;
+        rampa=new Rampa(bolsa);
         mundo=(ServerLevel)bolsa.corpo.level();
     }
 
-    String status() { return status; }
+    String status() { return rampa.ativa()?rampa.status():status; }
     String motivo() { return motivo; }
+    boolean reconstruindo() { return rampa.ativa(); }
     boolean esperar() {
+        if (rampa.esperar()) return true;
         if (espera<=0) return false;
         espera--;
         return true;
     }
     void limpar() {
         falhas.clear();
+        rampa.limpar();
         colocados=viagens=voos=espera=0;
         status="";
         motivo=null;
@@ -105,7 +110,7 @@ final class Recuperacao {
         // A navegação pode recusar um passo apesar de existir piso entre
         // os lados. Nesse caso construir no entorno não corrige a falha.
         boolean ligadas=!Collections.disjoint(mapa.keySet(),volta);
-        if (!ligadas && !volta.isEmpty() && colocados<12 && viagens<24 && falhas.size()<8) {
+        if (!rampa.ativa() && !ligadas && !volta.isEmpty() && colocados<12 && viagens<24 && falhas.size()<8) {
             var plano=planejar(mapa.keySet(),volta,autorizado);
             if (plano!=null) {
                 status=" • "+switch (plano.tipo) {
@@ -130,6 +135,11 @@ final class Recuperacao {
                 motivo="Sem apoio ou face visível em "+plano.piso.toShortString()+".";
                 return Acao.OCUPADO;
             }
+        }
+        if (!ligadas && !mapa.isEmpty() && (rampa.ativa() || motivo==null || Ponte.blocos(bolsa,false)>0)) {
+            var acao=rampa.executar(esc,mapa,volta,autorizado,obra);
+            if (acao!=Acao.FALHOU) return acao;
+            if (rampa.motivo()!=null) motivo=rampa.motivo();
         }
         if (voos<2 && bolsa.bot!=null && bolsa.bot.podeRecuperar(esc)) {
             if (bolsa.bot.aguardandoVoo()) {
