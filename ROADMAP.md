@@ -37,6 +37,7 @@
 | 3.27 | 0.18.2 • Recuperar a mira e continuar a descida por degraus | ChatGPT | implementado na branch chatgpt/recuperar-mira-descida |
 | 3.28 | 0.18.3 • Reconhecer terra transformada em apoios e barreiras | ChatGPT | implementado na branch chatgpt/apoios-transformados |
 | 3.29 | 0.18.4 • Usar a escada antes de abrir pontes sobre a lavra | ChatGPT | implementado na branch chatgpt/priorizar-escada |
+| 3.30 | 0.19.0 • Entrada principal, memória de rota e reparo da escada | ChatGPT | implementado na branch chatgpt/memoria-rota-lavra |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |

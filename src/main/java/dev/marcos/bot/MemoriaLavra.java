@@ -1,0 +1,134 @@
+package dev.marcos.bot;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Mob;
+
+/** A entrada pertence à tarefa. A saída usada num desvio pode ser outra. */
+final class MemoriaLavra {
+    private static final int MAXIMO=1536;
+    private final BlockPos canto;
+    private final EscadaLavra escada;
+    private BlockPos principal;
+    // Posições dos pés em ordem da borda até o local onde a mochila encheu.
+    private final List<BlockPos> trilha=new ArrayList<>();
+    private boolean retornando;
+    private int tentativas;
+    private BlockPos ultimo;
+
+    MemoriaLavra(BlockPos canto,EscadaLavra escada) {
+        this.canto=canto;
+        this.escada=escada;
+    }
+
+    BlockPos entrada() { return principal; }
+    boolean retornando() { return retornando; }
+    void fixar(BlockPos p) {
+        if (principal==null && escada.indice(p)>=0) principal=p.immutable();
+    }
+
+    void depoisDaEntrega() {
+        retornando=principal!=null;
+        ultimo=null;
+        tentativas=0;
+    }
+
+    void concluirVolta() {
+        retornando=false;
+        trilha.clear();
+    }
+
+    String status() {
+        if (principal==null) return "";
+        return " • Entrada principal "+principal.toShortString()+(retornando?" • Retomando pela escada":"");
+    }
+
+    private static boolean vizinhos(BlockPos a,BlockPos b) {
+        return Math.abs((long)a.getX()-b.getX())+Math.abs((long)a.getZ()-b.getZ())==1
+            && Math.abs((long)a.getY()-b.getY())<=1;
+    }
+
+    private static boolean seguro(ServerLevel n,BlockPos a,BlockPos b,BlockPos risco) {
+        return vizinhos(a,b) && !b.equals(risco) && Caminho.seguro(n,b)
+            && (a.getY()==b.getY() || Caminho.livre(n,(a.getY()<b.getY()?a:b).above(2)));
+    }
+
+    // Planeje uma vez a ida até a saída e conserve o trajeto inverso para depois
+    // da descarga. Se o mundo mudou, substitua só o trecho ainda não percorrido.
+    void guardarSaida(BlockPos de,BlockPos saida,Map<BlockPos,BlockPos> mapa) {
+        if (retornando || !mapa.containsKey(saida)) return;
+        int i=trilha.indexOf(de);
+        var nova=new ArrayList<BlockPos>();
+        for (var p=saida; ;p=mapa.get(p)) {
+            nova.add(p);
+            if (p.equals(de)) break;
+        }
+        if (i>=0) {
+            var vistos=new HashSet<>(nova);
+            for (int k=i+1;k<trilha.size() && nova.size()<MAXIMO;k++) {
+                var p=trilha.get(k);
+                if (!vistos.add(p)) break;
+                nova.add(p);
+            }
+        }
+        trilha.clear();
+        trilha.addAll(nova);
+    }
+
+    // Revalide cada trecho. Não basta verificar se os dois extremos continuam
+    // conectados por algum desvio no restante da chunk.
+    boolean refazer(Mob mob) {
+        if (!retornando || trilha.isEmpty() || !trilha.getFirst().equals(principal)) return false;
+        var de=mob.blockPosition();
+        int inicio=trilha.indexOf(de);
+        if (inicio<0 || inicio+1>=trilha.size()) return false;
+        var n=(ServerLevel)mob.level();
+        var mapa=new HashMap<BlockPos,BlockPos>();
+        mapa.put(de,de);
+        var p=de;
+        for (int i=inicio+1;i<trilha.size() && i<=inicio+8;i++) {
+            var proximo=trilha.get(i);
+            if (!seguro(n,p,proximo,Caminho.evitar(mob))) break;
+            mapa.put(proximo,p);
+            p=proximo;
+        }
+        return !p.equals(de) && Caminho.andar(mob,mapa,p);
+    }
+
+    boolean naTrilha(BlockPos p) { return trilha.contains(p); }
+
+    boolean insistir(BlockPos de) {
+        if (!de.equals(ultimo)) { ultimo=de; tentativas=0; }
+        return ++tentativas<=3;
+    }
+
+    void salvar(CompoundTag n) {
+        if (principal==null) return;
+        n.putLong("entradaPrincipal",principal.asLong());
+        n.putBoolean("retornoLavra",retornando);
+        n.putLongArray("trilhaLavra",trilha.stream().mapToLong(BlockPos::asLong).toArray());
+    }
+
+    void restaurar(CompoundTag n,int min,int max) {
+        if (!n.contains("entradaPrincipal")) return;
+        var p=BlockPos.of(n.getLongOr("entradaPrincipal",0));
+        if (escada.indice(p)<0 || p.getY()<min || p.getY()>max) return;
+        fixar(p);
+        retornando=n.getBooleanOr("retornoLavra",false);
+        var dados=n.getLongArray("trilhaLavra").orElse(new long[0]);
+        if (dados.length>MAXIMO) return;
+        var vistos=new HashSet<BlockPos>();
+        for (long valor:dados) {
+            var v=BlockPos.of(valor);
+            if (v.getY()<min || v.getY()>max || Math.abs(v.getX()-canto.getX()-7.5)>8.5
+                    || Math.abs(v.getZ()-canto.getZ()-7.5)>8.5 || !vistos.add(v)
+                    || (trilha.isEmpty()?escada.indice(v)<0:!vizinhos(trilha.getLast(),v))) {
+                trilha.clear();
+                return;
+            }
+            trilha.add(v);
+        }
+    }
+}

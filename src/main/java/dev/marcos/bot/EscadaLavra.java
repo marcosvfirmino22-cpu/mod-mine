@@ -53,6 +53,15 @@ final class EscadaLavra {
         return borda(inicio.getValue()+inicio.getKey()-altura,altura);
     }
 
+    // O primeiro lance continua identificando o acesso original mesmo se
+    // uma versão anterior trocou saidaPe ao alcançar uma borda mais baixa.
+    BlockPos inicioOriginal() {
+        if (lances.isEmpty()) return null;
+        return piso(lances.lastKey());
+    }
+
+    Set<BlockPos> confirmados() { return java.util.Collections.unmodifiableSet(pisos); }
+
     void proteger(BlockPos p,boolean base) {
         (base?bases:pisos).add(p.immutable());
     }

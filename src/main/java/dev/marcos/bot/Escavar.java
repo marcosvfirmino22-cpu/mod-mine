@@ -23,6 +23,9 @@ final class Escavar implements Trabalho {
     private final Quebra quebra;
     private int y, quebrados, passos;
     private final EscadaLavra escada;
+    private final MemoriaLavra memoria;
+    private boolean migrarEntrada;
+    private final Set<BlockPos> tentativasReparo=new HashSet<>();
     private int esperaDegrau;
     private BlockPos degrauNovo, aproximandoDegrau, rumoEscada;
     private BlockPos alvo, tetoPonte;
@@ -62,6 +65,7 @@ final class Escavar implements Trabalho {
         this.bolsa = bolsa;
         this.canto = canto;
         escada = new EscadaLavra(canto);
+        memoria = new MemoriaLavra(canto,escada);
         this.fundo = fundo;
         corpo = bolsa.corpo;
         mundo = (ServerLevel) corpo.level();
@@ -80,7 +84,7 @@ final class Escavar implements Trabalho {
     }
 
     public String descricao() { return limites(canto) + alturaAtual() + " até " + fundo + " • " + quebrados + " blocos" + (pendentes.isEmpty()?"":" • Pendentes "+pendentes.size()) + (abrindoPara==null?"":" • Abrindo margem em "+abrindoPara.toShortString()) + (motivoLiquido==null || motivo!=null?"":" • Área adiada. "+motivoLiquido) + (adiados.isEmpty() || motivo!=null?"":" • Adiado. "+adiados.values().iterator().next())
-        + (rota==null?"":" • Saída "+rota.saida.toShortString())
+        + memoria.status()+(rota==null?"":" • Saída "+rota.saida.toShortString())
         + (rumoEscada!=null?" • Indo à escada em "+rumoEscada.toShortString():"")
         + (esperaDegrau>0?" • Degrau em "+degrauNovo.toShortString():"")
         + recuperacao.status()+vedacao.status()+obra.status()+bolsa.pilar.status(); }
@@ -96,6 +100,7 @@ final class Escavar implements Trabalho {
         if (rota != null) {
             n.putLong("saidaPe", rota.saida.asLong());
             escada.salvar(n);
+            memoria.salvar(n);
         }
     }
 
@@ -117,6 +122,8 @@ final class Escavar implements Trabalho {
         if (n.contains("saidaPe")) {
             t.rota = new Caminho(t.mundo, t.canto, BlockPos.of(n.getLongOr("saidaPe", 0)));
             t.escada.restaurar(n,t.rota.saida,t.mundo.getMinY(),t.mundo.getMaxY());
+            t.memoria.restaurar(n,t.mundo.getMinY(),t.mundo.getMaxY());
+            t.migrarEntrada=t.memoria.entrada()==null && n.contains("lancesEscada");
         }
         return t;
     }
@@ -129,6 +136,10 @@ final class Escavar implements Trabalho {
         corpo.getNavigation().stop();
         navegando = 0;
     }
+    void depoisDaEntrega() {
+        memoria.depoisDaEntrega();
+    }
+
     public void retomar() {
         cancelar();
         reabrirIsoladas();
@@ -145,6 +156,9 @@ final class Escavar implements Trabalho {
         voltando = null;
         entrou = false;
         aproximandoDegrau=rumoEscada=null;
+        tentativasReparo.clear();
+        if (memoria.retornando() || (memoria.entrada()!=null && !contem(canto,corpo.blockPosition())))
+            memoria.depoisDaEntrega();
         melhorAltura=Integer.MAX_VALUE;
     }
     private Estado pausa(String texto) {
@@ -171,9 +185,16 @@ final class Escavar implements Trabalho {
     }
 
     private void adotar(BlockPos p) {
+        if (memoria.entrada()==null) {
+            memoria.fixar(p);
+            escada.iniciar(p,y);
+        }
+        usarSaida(p);
+    }
+
+    private void usarSaida(BlockPos p) {
         if (rota!=null && p.equals(rota.saida)) return;
         rota=new Caminho(mundo,canto,p);
-        if (!revisando && voltando==null) escada.iniciar(p,y);
         novasRotas();
         margensVistas.clear();
         pontesTentadas.clear();
@@ -185,6 +206,8 @@ final class Escavar implements Trabalho {
     private BlockPos escolherSaida(Map<BlockPos,BlockPos> mapa) {
         var de=corpo.blockPosition();
         int nivel=de.getY();
+        var principal=memoria.entrada();
+        if (principal!=null && mapa.containsKey(principal) && saidaValida(principal)) return principal;
         var antiga=rota==null?null:rota.saida;
         boolean valida=antiga!=null && mapa.containsKey(antiga) && saidaValida(antiga);
         if (valida && Math.abs(antiga.getY()-nivel)<=1) return antiga;
@@ -221,7 +244,9 @@ final class Escavar implements Trabalho {
             }
         }
         if (destino==null) return false;
-        adotar(destino);
+        // A reserva é só um destino para a obra. Ainda não há acesso comprovado.
+        usarSaida(destino);
+        if (memoria.entrada()==null) escada.iniciar(destino,y);
         return true;
     }
 
@@ -250,6 +275,105 @@ final class Escavar implements Trabalho {
         return Estado.TRABALHANDO;
     }
 
+    private void localizarEntradaAntiga() {
+        migrarEntrada=false;
+        var inicio=escada.inicioOriginal();
+        if (inicio==null || inicio.getY()<fundo || !Caminho.seguro(mundo,inicio.above())
+                || !Caminho.livre(mundo,inicio.above(3))) return;
+        // Numa quina há duas faces externas. Prefira a que consta no salvamento.
+        for (var d:Direction.Plane.HORIZONTAL) {
+            var p=inicio.above(2).relative(d);
+            if (p.equals(rota.saida) && saidaValida(p)) memoria.fixar(p);
+        }
+        for (var d:Direction.Plane.HORIZONTAL) {
+            var p=inicio.above(2).relative(d);
+            if (saidaValida(p)) memoria.fixar(p);
+        }
+        if (memoria.entrada()!=null) {
+            protegerReparo(inicio,false);
+            if (!contem(canto,corpo.blockPosition())) memoria.depoisDaEntrega();
+        }
+    }
+
+    private void confirmarEscada(Map<BlockPos,BlockPos> mapa,BlockPos de) {
+        // Não confunda uma reserva da espiral no subsolo com um degrau já usado.
+        for (int h=de.getY()-1;h>=Math.max(fundo,de.getY()-ABAIXO_DOS_PES);h--) {
+            var p=escada.piso(h);
+            if (p!=null && mapa.containsKey(p.above()) && !mundo.getBlockState(p).hasBlockEntity())
+                protegerReparo(p,false);
+        }
+    }
+
+    private Estado manterRota(BlockPos de) {
+        var principal=memoria.entrada();
+        if (memoria.retornando() && !de.equals(principal) && !memoria.naTrilha(de)) {
+            if (saidaValida(principal) && memoria.insistir(de) && Caminho.viajar(corpo,principal,0)) {
+                navegando=45;
+                passos++;
+                return Estado.TRABALHANDO;
+            }
+            // Entrada ocupada ou sem ligação com o baú. Mantenha o endereço
+            // para a próxima tentativa e permita a busca de outra borda agora.
+            memoria.concluirVolta();
+        }
+        if (de.equals(principal)) {
+            entrou=true;
+            if (saidaValida(principal)) usarSaida(principal);
+        }
+        if (contem(canto,de) || escada.indice(de)>=0) {
+            var reparo=repararEscada(de);
+            if (reparo!=null) return reparo;
+        }
+        if (memoria.retornando()) {
+            if (memoria.insistir(de) && memoria.refazer(corpo)) {
+                navegando=45;
+                passos++;
+                return Estado.TRABALHANDO;
+            }
+            memoria.concluirVolta();
+        }
+        return null;
+    }
+
+    // Tente restaurar o apoio na própria posição antes de projetar uma
+    // passagem nova. A simulação não autoriza colocar um bloco de longe.
+    private Estado repararEscada(BlockPos de) {
+        if (escada.confirmados().isEmpty() || Ponte.blocos(bolsa,false)==0) return null;
+        Map<BlockPos,BlockPos> mapa=null;
+        for (var p:escada.confirmados()) {
+            if (p.getY()<fundo || p.getY()<de.getY()-ABAIXO_DOS_PES || p.getY()>de.getY()+2
+                    || !mundo.isLoaded(p) || !mundo.getBlockState(p).isAir()
+                    || isoladas.get(indice(p)) || contencao(p) || !obra.degrauLivre(p)
+                    || !Caminho.livre(mundo,p.above(3)) || !Vedacao.vizinhos(mundo,p).isEmpty()
+                    || !mundo.getEntities(corpo,new net.minecraft.world.phys.AABB(p).expandTowards(0,2,0)).isEmpty()) continue;
+            if (mapa==null) mapa=rota.buscar(de,null,Caminho.apoioPerigoso(corpo));
+            if (mapa.containsKey(p.below())) continue;
+            // O reparo não pode fechar uma ligação existente, inclusive um
+            // corredor por baixo da escada ou o espaço para saltar na volta.
+            if (mapa.containsKey(rota.saida)
+                    && !rota.retornoComDique(Caminho.apoioPerigoso(corpo),Set.of(p)).contains(de)) continue;
+            if (obra.descerDegrau(p)) {
+                tentativasReparo.remove(p);
+                degrauNovo=p;
+                esperaDegrau=6;
+                novasRotas();
+                recuperacao.limpar();
+                return Estado.TRABALHANDO;
+            }
+            if (tentativasReparo.contains(p)) continue;
+            for (var apoio:mapa.keySet()) {
+                if (apoio.equals(de) || apoio.distSqr(p)>25 || apoio.equals(Caminho.evitar(corpo))) continue;
+                var olho=Vec3.atBottomCenterOf(apoio).add(0,corpo.getEyeHeight(),0);
+                if (Vedacao.mirar(bolsa,p,olho)==null || !Caminho.andar(corpo,mapa,apoio)) continue;
+                tentativasReparo.add(p);
+                navegando=45;
+                passos++;
+                return Estado.TRABALHANDO;
+            }
+        }
+        return null;
+    }
+
     private boolean completarDegrau(int h,Map<BlockPos,BlockPos> mapa) {
         if (h<=fundo || revisando || voltando!=null || corpo.getBlockY()<h+1) return false;
         var p=escada.piso(h);
@@ -274,6 +398,7 @@ final class Escavar implements Trabalho {
                 passos++;
                 return true;
             }
+            protegerReparo(p,false);
             degrauNovo=p;
             esperaDegrau=6;
             novasRotas();
@@ -290,11 +415,12 @@ final class Escavar implements Trabalho {
             passos=0;
         }
         var de = corpo.blockPosition();
-        var mapa=rota.buscar(de,null,null);
+        var mapa=rota.buscar(de,null,Caminho.apoioPerigoso(corpo));
         var saida=escolherSaida(mapa);
         if (saida==null) return semRetorno(mapa);
         adotar(saida);
         recuperacao.limpar();
+        if (estado==Estado.LOTADO) memoria.guardarSaida(de,saida,mapa);
         if (de.equals(rota.saida) && corpo.onGround()) {
             cancelar();
             return estado;
@@ -522,7 +648,7 @@ final class Escavar implements Trabalho {
         }
         // Não troque o destino da obra a cada degrau quando já existe um
         // plano válido. Uma alteração real da saída ainda exige nova leitura.
-        if ((!saidaValida(rota.saida) || (!recuperacao.reconstruindo()
+        if ((!saidaValida(rota.saida) || (!rota.saida.equals(memoria.entrada()) && !recuperacao.reconstruindo()
                 && Math.abs(rota.saida.getY()-corpo.getBlockY())>6))
                 && !reserva() && !saidaValida(rota.saida))
             return pausa("Entrada obstruída. Prepare uma saída seca na borda da chunk.");
@@ -648,7 +774,7 @@ final class Escavar implements Trabalho {
                 if (pontesTentadas.contains(p)) continue;
                 if (++lote>3) return Estado.TRABALHANDO;
                 pontesTentadas.add(p);
-                if (obra.paraConter(p,rota,this::autorizada)) {
+                if (obra.paraConter(p,rota,v->autorizada(v) && !espacoDaEscada(v))) {
                     passarelaPara=p;
                     return Estado.TRABALHANDO;
                 }
@@ -752,6 +878,7 @@ final class Escavar implements Trabalho {
         }
         adotar(saida);
         entrou=true;
+        confirmarEscada(mapa,de);
         var descida=descerUmNivel(de,mapa,true);
         if (descida!=null) return descida;
         return pausa("Sem descida segura a partir de "+de.toShortString()+". Preciso de uma face de apoio seca e espaço para voltar.");
@@ -945,6 +1072,11 @@ final class Escavar implements Trabalho {
             return Estado.TRABALHANDO;
         }
         semApoio=0;
+        if (migrarEntrada) localizarEntradaAntiga();
+        if (alvo==null && corpo.onGround() && memoria.entrada()!=null && rumoEscada==null) {
+            var acao=manterRota(de);
+            if (acao!=null) return acao;
+        }
         if (rumoEscada!=null) {
             var destino=rumoEscada;
             rumoEscada=null;
@@ -993,12 +1125,13 @@ final class Escavar implements Trabalho {
             if (!corpo.onGround()) { passos++; return Estado.TRABALHANDO; }
             if (!entrou && !contem(canto,de) && escada.indice(de)<0) return aproximarEntrada(de);
             var rede=rota!=null?rota:new Caminho(mundo,canto,null);
-            var mapa=rede.buscar(de,null,null);
+            var mapa=rede.buscar(de,null,Caminho.apoioPerigoso(corpo));
             var melhor=escolherSaida(mapa);
             if (melhor!=null) adotar(melhor);
             else if (rota==null && !reserva()) return pausa("Sem caminho seguro. Prepare um piso firme na borda da chunk.");
             entrou=true;
             if (!mapa.containsKey(rota.saida) || !saidaValida(rota.saida)) return semRetorno(mapa);
+            confirmarEscada(mapa,de);
             opcoes.removeIf(this::degrau);
             recuperacao.limpar();
             if (!liquidos.isEmpty()) return conter(liquidos);
@@ -1150,7 +1283,7 @@ final class Escavar implements Trabalho {
                 quebrados++;
                 // Aproveite a altura sem avançar o cursor da camada ou retirar o piso de volta.
                 alvo=bolsa.pilar.proximo(p->p.getY()<=y && autorizada(p) && !adiados.containsKey(p),
-                    this::autorizada,p->rota.voltarDoPilar(bolsa.pilar,p));
+                    v->autorizada(v) && !espacoDaEscada(v),p->rota.voltarDoPilar(bolsa.pilar,p));
                 passos=0;
             }
             case LOTADO -> { return bolsa.pilar.ativo()?pausa("Libere espaço na mochila para descer do pilar."):voltar(Estado.LOTADO); }
