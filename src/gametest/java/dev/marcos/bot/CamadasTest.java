@@ -264,10 +264,11 @@ public class CamadasTest {
     @GameTest(maxTicks=700) public void drenaDuasAlturas(GameTestHelper t) { drenar(t,0); }
     @GameTest(maxTicks=700) public void reutilizaOInicioDoCanal(GameTestHelper t) { drenar(t,1); }
     @GameTest(maxTicks=700) public void retomaDebaixoDasTampas(GameTestHelper t) { drenar(t,2); }
+    @GameTest(maxTicks=700) public void canaisEntreTerraEGrama(GameTestHelper t) { drenar(t,3); }
 
     private void drenar(GameTestHelper t,int caso) {
-        boolean curto=caso==1, salvo=caso==2;
-        int topo=curto?60:61, comprimento=curto?5:3, largura=curto?1:2, estoque=curto?2:16;
+        boolean curto=caso==1, salvo=caso==2, canais=caso==3;
+        int topo=curto?60:61, comprimento=curto?5:3, largura=curto?1:canais?3:2, estoque=curto?2:16;
         var c=new Cenario(t,caso,topo+1,59,37,6);
         var bolsa=c.b.bolsa;
         bolsa.setItem(1,new ItemStack(Items.COBBLESTONE,estoque));
@@ -281,18 +282,19 @@ public class CamadasTest {
                 var v=p.above(h);
                 if (x<0 || x==comprimento || z<0 || z==largura)
                     c.por(v,Blocks.BEDROCK.defaultBlockState());
-                else if (salvo && h==1) tampas.add(v);
+                else if (h==1 && (salvo || (canais && z!=1))) tampas.add(v);
                 else fontes.add(v);
             }
         }
         c.por(inicio.below(),Blocks.IRON_ORE.defaultBlockState());
         for (var p:fontes) c.por(p,Blocks.WATER.defaultBlockState());
+        if (salvo) tampas.add(inicio.north().above(2));
+        for (var p:tampas) {
+            var bloco=canais?Blocks.DIRT:Blocks.COBBLESTONE;
+            c.por(p,canais && p.getX()%2==0?Blocks.GRASS_BLOCK.defaultBlockState():bloco.defaultBlockState());
+            bolsa.barreiras.put(p,bloco);
+        }
         if (salvo) {
-            tampas.add(inicio.north().above(2));
-            for (var p:tampas) {
-                c.por(p,Blocks.COBBLESTONE.defaultBlockState());
-                bolsa.barreiras.put(p,Blocks.COBBLESTONE);
-            }
             var dados=new CompoundTag();
             c.tarefa.salvar(dados);
             dados.putInt("camada",60);
@@ -304,7 +306,7 @@ public class CamadasTest {
         float vida=mob.getHealth();
         t.onEachTick(()->{
             var r=c.rodar(t);
-            for (var p:fontes) if (c.n.getBlockState(p).is(Blocks.COBBLESTONE)) vedadas.add(p);
+            for (var p:fontes) if (bolsa.barreiras.containsKey(p) && Caminho.piso(c.n,p)) vedadas.add(p);
             var msg="Drenagem "+caso+" "+c.msg()+" vedadas="+vedadas.size()+" saldo="+Ponte.blocos(bolsa)+" tick="+t.getTick();
             t.assertTrue(r!=Trabalho.Estado.PAUSADO && r!=Trabalho.Estado.LOTADO && mob.getHealth()==vida,msg);
             if (r!=Trabalho.Estado.TERMINOU) return;

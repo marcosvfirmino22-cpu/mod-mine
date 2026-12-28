@@ -728,7 +728,7 @@ final class Escavar implements Trabalho {
         }
     }
 
-    private void registrouVedacao(BlockPos p) {
+    private void registrarVedacao(BlockPos p) {
         // A malha de apoios e as faces visíveis podem ter mudado.
         passos=0;
         avancou=true;
@@ -756,7 +756,12 @@ final class Escavar implements Trabalho {
                 if (!vedacao.erguer(p)) continue;
                 tentativasDique=0;
                 faltaDique=null;
-                registrouVedacao(p);
+                // O dique ainda está em construção. Só a vedação da fonte
+                // conta como avanço para a revisão das áreas adiadas.
+                passos=0;
+                margensVistas.clear();
+                pontesTentadas.clear();
+                novasRotas();
                 return true;
             }
             if (tentativasDique>=12) continue;
@@ -882,7 +887,7 @@ final class Escavar implements Trabalho {
             if (aproximarPorVoo(liquidos,mapa,true)) return Estado.TRABALHANDO;
             return isolar(liquidos,vedacao.erro());
         }
-        if (vedacao.vedado()!=null) registrouVedacao(vedacao.vedado());
+        if (vedacao.vedado()!=null) registrarVedacao(vedacao.vedado());
         if (focoMargem!=null && mundo.getFluidState(focoMargem).isEmpty()) focoMargem=null;
         return Estado.TRABALHANDO;
     }
@@ -1353,10 +1358,10 @@ final class Escavar implements Trabalho {
                     margensVistas.clear();
                     // Agora a face pode estar visível. A colocação ainda exige
                     // alcance real, apoio, permissão, espaço e bloco na mochila.
-                    if (Vedacao.tapar(bolsa,abrindoPara)) registrouVedacao(abrindoPara);
+                    if (Vedacao.tapar(bolsa,abrindoPara)) registrarVedacao(abrindoPara);
                     abrindoPara=null;
                 } else if (fonteAbaixo!=null && fonteAbaixo.getY()>=limite && Vedacao.tapar(bolsa,fonteAbaixo)) {
-                    registrouVedacao(fonteAbaixo);
+                    registrarVedacao(fonteAbaixo);
                 }
                 voosTentados.remove(alvo);
                 pendentes.remove(alvo);
@@ -1365,7 +1370,7 @@ final class Escavar implements Trabalho {
                 bolsa.barreiras.remove(alvo);
                 // A planta é quebrada normalmente. Só vede a água que realmente ficou.
                 if (encharcada && mundo.getBlockState(alvo).is(Blocks.WATER) && Vedacao.tapar(bolsa,alvo))
-                    registrouVedacao(alvo);
+                    registrarVedacao(alvo);
                 novasRotas();
                 quebrados++;
                 // Aproveite a altura sem avançar o cursor da camada ou retirar o piso de volta.

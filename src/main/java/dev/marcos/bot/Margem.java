@@ -46,7 +46,11 @@ final class Margem {
         // A mochila também chama as vedações de "ponte" para a coleta não
         // levar os apoios. Aqui só interessa a peça confirmada da contenção.
         boolean propria=Mochila.mesmoMaterial(mundo,p,bolsa.barreiras.get(p));
-        if ((!propria && (!Abertura.natural(estado.getBlock()) || bolsa.ponte(p))) || estado.getDestroySpeed(mundo,p)<0
+        // Um raio também pode bater no dique que estamos erguendo a duas
+        // casas da fonte. Só reabra a própria tampa ou a janela encostada nela.
+        if (propria ? p.distManhattan(liquido)!=1 : !Abertura.natural(estado.getBlock()) || bolsa.ponte(p))
+            return false;
+        if (estado.getDestroySpeed(mundo,p)<0
                 || estado.hasBlockEntity() || !estado.getFluidState().isEmpty()) return false;
         if (!bolsa.conterLiquidos || !Vedacao.temBlocos(bolsa) || !Vedacao.tapavel(bolsa,mundo,liquido)
                 || !bolsa.podeQuebrar(mundo,p) || p.getY()<liquido.getY()
