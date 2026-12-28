@@ -99,6 +99,26 @@ final class MemoriaLavra {
         if (!saida.equals(principal)) return mapa;
         var trecho=lance(mob,mapa,mob.getBlockY());
         if (trecho.size()<2) return mapa;
+        // Na busca geral, até o caminho que termina no pé da escada pode
+        // passar por cima dela. Procure a aproximação plana antes do atalho.
+        var de=mob.blockPosition();
+        var base=trecho.getLast();
+        if (de.getY()==base.getY()) {
+            var plano=new HashMap<BlockPos,BlockPos>();
+            var fila=new ArrayDeque<BlockPos>();
+            plano.put(de,de);
+            fila.add(de);
+            while (!fila.isEmpty() && !plano.containsKey(base)) {
+                var p=fila.remove();
+                for (var d:Direction.Plane.HORIZONTAL) {
+                    var v=p.relative(d);
+                    if (!mapa.containsKey(v) || plano.containsKey(v)) continue;
+                    plano.put(v,p);
+                    fila.add(v);
+                }
+            }
+            if (plano.containsKey(base)) mapa=plano;
+        }
         // Una a aproximação à escada na primeira interseção, sem ciclos.
         var acesso=new HashSet<BlockPos>();
         for (var p=trecho.getLast(); ;p=mapa.get(p)) {

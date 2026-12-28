@@ -183,7 +183,7 @@ public class MemoriaTest {
             t.assertTrue(!pos.equals(atalho) && !mob.isNoGravity(),"Largou a escada por um atalho");
             if (visitou[0]<3 && pos.equals(escada.piso(63+visitou[0]).above())) visitou[0]++;
             if (pos.equals(principal)) {
-                t.assertTrue(visitou[0]==3,"Pulou degraus na volta");
+                t.assertTrue(visitou[0]==3,"Pulou degraus na volta. Visitados "+visitou[0]);
                 var baixo=escada.piso(63).above();
                 t.assertTrue(baixo.equals(memoria.degrauPrincipal(mob,rota.buscar(pos,null,null),64)),"Mudou a descida");
                 n.setBlockAndUpdate(escada.piso(64).above(),Blocks.CHEST.defaultBlockState());
@@ -202,6 +202,10 @@ public class MemoriaTest {
             var mapa=rota.buscar(pos,null,null);
             if (pos.equals(de)) t.assertTrue(atalho.equals(mapa.get(principal)),"O atalho deveria ser mais curto");
             var selecao=memoria.preferirSubida(mob,mapa,principal);
+            if (pos.equals(de)) for (int i=0;i<3;i++) {
+                var acima=i==0?principal:escada.piso(66-i).above();
+                t.assertTrue(escada.piso(65-i).above().equals(selecao.get(acima)),"Plano de subida incompleto em "+acima);
+            }
             t.assertTrue(Caminho.andar(mob,selecao,principal),"Não iniciou a subida");
         });
     }
