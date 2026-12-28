@@ -30,10 +30,10 @@ final class Mochila extends SimpleContainer {
     Bot bot;
     final Regioes regioes = new Regioes();
     // Não recolher o próprio piso como parte de um pedido de terra ou pedra.
-    private final java.util.LinkedHashSet<Long> pontes = new java.util.LinkedHashSet<>();
+    private final java.util.LinkedHashMap<Long,Block> pontes = new java.util.LinkedHashMap<>();
     void marcarPonte(BlockPos pos) {
-        pontes.add(pos.asLong());
-        if (pontes.size()>4096) pontes.removeFirst();
+        pontes.putLast(pos.asLong(),corpo.level().getBlockState(pos).getBlock());
+        if (pontes.size()>4096) pontes.pollFirstEntry();
     }
     // Conserve o material colocado no registro, inclusive ao salvar em plena
     // transformação. Nunca aceite outro bloco apenas porque também é sólido.
@@ -45,8 +45,19 @@ final class Mochila extends SimpleContainer {
             (atual.is(Blocks.GRASS_BLOCK) || atual.is(Blocks.MYCELIUM) || atual.is(Blocks.PODZOL)));
     }
 
+    // Antes da 0.18.4 as pontes permanentes só guardavam coordenadas.
+    // Nesse caso limite o desmonte aos materiais simples usados na obra.
+    boolean trechoDePonte(BlockPos p) {
+        if (!pontes.containsKey(p.asLong()) || barreiras.containsKey(p)) return false;
+        var mundo=(ServerLevel)corpo.level();
+        if (!mundo.isLoaded(p)) return false;
+        var original=pontes.get(p.asLong());
+        if (original==null) original=mundo.getBlockState(p).getBlock();
+        return Ponte.MATERIAIS.contains(original.asItem()) && mesmoMaterial(mundo,p,original);
+    }
+
     boolean apoioDoPilar(BlockPos p,Block original) {
-        return pontes.contains(p.asLong()) && mesmoMaterial((ServerLevel)corpo.level(),p,original);
+        return pontes.containsKey(p.asLong()) && mesmoMaterial((ServerLevel)corpo.level(),p,original);
     }
 
     boolean ponte(BlockPos pos) {
@@ -55,7 +66,7 @@ final class Mochila extends SimpleContainer {
             if (mesmoMaterial((ServerLevel)corpo.level(),pos,bloco)) return true;
             barreiras.remove(pos);
         }
-        return pontes.contains(pos.asLong());
+        return pontes.containsKey(pos.asLong());
     }
     int raio=Busca.PADRAO;
     ServerPlayer dono;
@@ -329,7 +340,14 @@ final class Mochila extends SimpleContainer {
         var saldo=new HashMap<Item,Integer>();
         if (!pontes.isEmpty() || !barreiras.isEmpty()) {
             nbt.putString("mundoPontes",corpo.level().dimension().identifier().toString());
-            nbt.putLongArray("pontes",pontes.stream().mapToLong(Long::longValue).toArray());
+            nbt.putLongArray("pontes",pontes.keySet().stream().mapToLong(Long::longValue).toArray());
+            var pisos=new HashMap<Block,List<Long>>();
+            pontes.forEach((pos,tipo)->{
+                if (tipo!=null && Ponte.MATERIAIS.contains(tipo.asItem()))
+                    pisos.computeIfAbsent(tipo,k->new ArrayList<>()).add(pos);
+            });
+            pisos.forEach((b,ps)->nbt.putLongArray("piso/"+BuiltInRegistries.BLOCK.getKey(b),
+                ps.stream().mapToLong(Long::longValue).toArray()));
             // O tipo impede que a limpeza remova outro bloco na mesma posição.
             var grupos=new HashMap<Block,List<BlockPos>>();
             barreiras.forEach((p,b)->grupos.computeIfAbsent(b,k->new ArrayList<>()).add(p));
@@ -359,11 +377,17 @@ final class Mochila extends SimpleContainer {
         conterLiquidos=nbt.getBooleanOr("conterLiquidos",cavar);
         escavados.clear();
         barreiras.clear();
+        pontes.clear();
         if (corpo.level().dimension().identifier().toString().equals(nbt.getStringOr("mundoPontes",""))) {
-            for (long p:nbt.getLongArray("pontes").orElse(new long[0])) marcarPonte(BlockPos.of(p));
+            for (long p:nbt.getLongArray("pontes").orElse(new long[0])) {
+                pontes.put(p,null);
+                if (pontes.size()>4096) pontes.pollFirstEntry();
+            }
             pilar.carregar(nbt);
             for (var item:Ponte.MATERIAIS) if (item instanceof BlockItem bloco) {
                 var tipo=bloco.getBlock();
+                for (long pos:nbt.getLongArray("piso/"+BuiltInRegistries.BLOCK.getKey(tipo)).orElse(new long[0]))
+                    if (pontes.containsKey(pos)) pontes.put(pos,tipo);
                 for (long pos:nbt.getLongArray("barragem/"+BuiltInRegistries.BLOCK.getKey(tipo)).orElse(new long[0]))
                     if (barreiras.size()<4096) barreiras.put(BlockPos.of(pos),tipo);
             }

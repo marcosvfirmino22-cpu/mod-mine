@@ -26,7 +26,7 @@ Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar 
 
 ## Caminho até a camada de trabalho (0.18.4)
 
-Ao precisar alcançar uma camada inferior, o ajudante procura a escada existente em toda a área conectada da chunk. Ele pode percorrer a borda em vários trechos para voltar ao último degrau e completar a descida. Pontes continuam disponíveis para atravessar vãos. A construção respeita o espaço de passagem da escada.
+Ao precisar alcançar uma camada inferior, o ajudante procura a escada existente em toda a área conectada da chunk. Ele pode percorrer a borda em vários trechos para voltar ao último degrau e completar a descida. Pontes continuam disponíveis para atravessar vãos. A construção respeita o espaço de passagem da escada. Se uma ponte anterior do bot bloquear a cabeça, ele pode recolher a peça que impede a passagem após verificar o piso e o retorno. Até a 0.18.2 o registro dessas pontes guarda só a posição, portanto evite substituir uma peça por outro material de construção antes de retomar.
 
 ## Terra que vira grama (0.18.3)
 

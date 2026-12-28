@@ -25,7 +25,7 @@ final class Escavar implements Trabalho {
     private final EscadaLavra escada;
     private int esperaDegrau;
     private BlockPos degrauNovo, aproximandoDegrau, rumoEscada;
-    private BlockPos alvo;
+    private BlockPos alvo, tetoPonte;
     private final BitSet fechadas = new BitSet(256);
     // A zona isolada vale só para a passagem atual. Ao recarregar, faça
     // nova leitura desde a camada mais alta que ficou incompleta.
@@ -838,6 +838,39 @@ final class Escavar implements Trabalho {
         return false;
     }
 
+    private boolean podeAbrirPonte(BlockPos p) {
+        return contem(canto,p) && p.getY()>=fundo && !degrau(p) && !isoladas.get(indice(p))
+            && bolsa.trechoDePonte(p) && bolsa.podeQuebrar(mundo,p) && !Caminho.apoia(corpo,p)
+            && !Caminho.pisoDeJogador(mundo,p) && Vedacao.podeDesmontar(bolsa,p)
+            && rota.voltarPossivel(corpo.blockPosition(),p);
+    }
+
+    // Uma ponte de uma camada anterior pode formar um teto baixo sobre o
+    // último degrau. Só abra a peça que impede o próximo passo em piso firme.
+    private boolean liberarAltura(Map<BlockPos,BlockPos> mapa,List<BlockPos> opcoes) {
+        for (var pes:mapa.keySet()) {
+            if (pes.getY()<=y || pes.getY()>y+3) continue;
+            for (var d:Direction.Plane.HORIZONTAL) {
+                var lado=pes.relative(d);
+                var teto=lado.above();
+                if (!contem(canto,teto) || !bolsa.trechoDePonte(teto) || !Caminho.livre(mundo,lado)) continue;
+                var destino=Caminho.piso(mundo,lado.below())?lado:lado.below();
+                if (!Caminho.piso(mundo,destino.below()) || !Caminho.livre(mundo,destino)
+                        || destino.equals(Caminho.evitar(corpo)) || mapa.containsKey(destino)
+                        || opcoes.stream().noneMatch(p->destino.distSqr(p)<pes.distSqr(p))
+                        || !podeAbrirPonte(teto) || !rota.voltarPossivel(pes,teto)) continue;
+                if (!pes.equals(corpo.blockPosition())) {
+                    if (irParaEscada(pes,mapa)) return true;
+                    continue;
+                }
+                if (mirar(teto,corpo.getEyePosition())==null) continue;
+                tetoPonte=alvo=teto;
+                return true;
+            }
+        }
+        return false;
+    }
+
     public Estado tick() {
         // Após descarregar longe, a área pode ter saído da janela do corpo.
         // Leia só depois que a chunk e as bordas estiverem prontas.
@@ -922,7 +955,7 @@ final class Escavar implements Trabalho {
             }
         }
         if (aproximacao!=null && ajustar()) return Estado.TRABALHANDO;
-        if (alvo==null) abrindoPara=null;
+        if (alvo==null) abrindoPara=tetoPonte=null;
         int limite=de.getY()-ABAIXO_DOS_PES;
         if (alvo==null && voltando==null && y<fundo && !pendentes.isEmpty()) {
             if (pendentes.stream().anyMatch(p->p.getY()>=limite)) return revisar(limite);
@@ -996,6 +1029,7 @@ final class Escavar implements Trabalho {
                     if (decisao != null) return decisao;
                 }
             } else opcoes.sort(Comparator.comparingDouble(p->p.distSqr(de)));
+            if (examinados.isEmpty() && liberarAltura(mapa,opcoes)) return Estado.TRABALHANDO;
             // Mesmo dentro da janela de três camadas, desça por terra firme
             // antes de prolongar uma plataforma alta sobre a área de trabalho.
             if (y<=de.getY()-2 && examinados.isEmpty()) {
@@ -1034,6 +1068,11 @@ final class Escavar implements Trabalho {
         if (!corpo.onGround()) { quebra.limpar(); passos++; return Estado.TRABALHANDO; }
         if (voltando != null || y < fundo) return rota == null ? Estado.TERMINOU : voltar(voltando == null ? Estado.TERMINOU : voltando);
 
+        if (tetoPonte!=null && (!tetoPonte.equals(alvo) || !podeAbrirPonte(alvo))) {
+            quebra.limpar();
+            alvo=tetoPonte=null;
+            return Estado.TRABALHANDO;
+        }
         var atual = mundo.getBlockState(alvo);
         if (atual.isAir()) { alvo = null; quebra.limpar(); return Estado.TRABALHANDO; }
         if (!contem(canto, alvo) || degrau(alvo) || alvo.getY() < fundo || !bolsa.podeQuebrar(mundo, alvo)
@@ -1102,6 +1141,7 @@ final class Escavar implements Trabalho {
                 }
                 voosTentados.remove(alvo);
                 pendentes.remove(alvo);
+                tetoPonte=null;
                 bolsa.desmarcarPonte(alvo);
                 bolsa.barreiras.remove(alvo);
                 // A planta é quebrada normalmente. Só vede a água que realmente ficou.

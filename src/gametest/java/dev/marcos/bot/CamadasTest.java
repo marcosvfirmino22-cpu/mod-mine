@@ -214,7 +214,16 @@ public class CamadasTest {
         var falta=b.south().below();
         c.por(a,Blocks.GRASS_BLOCK.defaultBlockState());
         c.por(b,Blocks.DIRT.defaultBlockState());
-        for (int i=1;i<=13;i++) c.por(c.canto.offset(2,65,i),Blocks.COBBLESTONE.defaultBlockState());
+        for (int i=1;i<=13;i++) {
+            var piso=c.canto.offset(2,65,i);
+            c.por(piso,Blocks.COBBLESTONE.defaultBlockState());
+            c.b.bolsa.marcarPonte(piso);
+        }
+        var teto=c.canto.offset(2,65,3);
+        var dados=c.b.salvar();
+        if (y==62) dados.remove("piso/minecraft:cobblestone"); // mundo salvo na 0.18.2
+        c.b.carregar(dados);
+        t.assertTrue(c.b.bolsa.trechoDePonte(teto),"Perdeu a ponte ao carregar");
         c.por(falta.below(),Blocks.BEDROCK.defaultBlockState());
         for (int i=1;i<=11;i++) c.por(c.canto.offset(i,y,3),Blocks.BEDROCK.defaultBlockState());
         var alvo=c.canto.offset(12,y,3);
@@ -243,7 +252,10 @@ public class CamadasTest {
                 && Ponte.blocos(c.b.bolsa)>=32-(64-y) && c.n.getBlockState(b).is(Blocks.DIRT),msg);
             if (estado!=Trabalho.Estado.TERMINOU) return;
             t.assertTrue(passou[0] && passou[1] && mob.blockPosition().equals(c.entrada)
-                && c.b.bolsa.countItem(Items.RAW_IRON)==1 && Ponte.blocos(c.b.bolsa)==32-(64-y)
+                && c.b.bolsa.countItem(Items.RAW_IRON)==1 && Ponte.blocos(c.b.bolsa)==33-(64-y)
+                && c.n.getBlockState(teto).isAir() && !c.b.bolsa.ponte(teto)
+                && c.n.getBlockState(teto.north()).is(Blocks.COBBLESTONE)
+                && c.n.getBlockState(teto.south()).is(Blocks.COBBLESTONE)
                 && c.n.getBlockState(falta).is(Blocks.COBBLESTONE) && c.tarefa.degrau(falta),msg);
             c.fim(t,"TRAJETO_OK camada="+y);
         });
