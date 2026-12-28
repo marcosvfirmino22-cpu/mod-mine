@@ -1,10 +1,10 @@
-# Bot Ajudante 0.18.4
+# Bot Ajudante 0.19.0
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.18.4.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.19.0.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -23,6 +23,14 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 ## Abrir caminho (0.10.0)
 
 Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
+
+## Entrada principal e caminho de volta (0.19.0)
+
+O ajudante fixa a entrada principal da escavação quando confirma o acesso a pé. Veja **Entrada principal** e **Saída** em `/bot status`. Se a passagem ficar bloqueada, a saída de emergência pode mudar sem apagar a entrada principal.
+
+Quando a mochila enche, o bot guarda o trajeto entre a frente de trabalho e a entrada. Depois de descarregar, ele procura a entrada e percorre o trecho de volta conferindo piso e espaço livre. A tarefa salva preserva os degraus confirmados e a rota da entrega. Em tarefas anteriores, ele procura o início da escada original pelos lances salvos e pelo terreno.
+
+Se um degrau confirmado desaparecer, o bot tenta repor o bloco antes de abrir outra passagem. Deixe pedregulho ou terra na mochila. Para o reparo, ele precisa de material disponível, uma face visível e espaço livre. Se houver um obstáculo, ele procura um desvio seguro. Sem acesso, confira a mensagem e use `/bot continuar` depois de liberar o caminho.
 
 ## Caminho até a camada de trabalho (0.18.4)
 
@@ -79,7 +87,7 @@ Se uma caverna cortar vários degraus, o bot verifica primeiro se consegue sair 
 
 ## Saída dinâmica e escada progressiva (0.15.0)
 
-Use `/bot continuar` para retomar uma tarefa, inclusive de versões anteriores. Ao entrar, voltar de uma entrega, trabalhar em outra altura ou perder a passagem, o ajudante procura uma saída seca que possa alcançar a pé. O campo **Saída** de `/bot status` mostra onde ele pode sair da escavação. A coordenada pode mudar de altura. Ele não precisa visitar esse ponto a cada corte.
+Use `/bot continuar` para retomar uma tarefa, inclusive de versões anteriores. Se a entrada principal estiver inacessível, o ajudante procura uma saída seca que possa alcançar a pé. O campo **Saída** de `/bot status` mostra onde ele pode sair da escavação. A coordenada pode mudar de altura. Ele não precisa visitar esse ponto a cada corte.
 
 Antes de remover um apoio, o bot verifica se ainda terá como sair. Se o caminho original depender desse bloco, procura outra borda alcançável sem ele. Se precisar descarregar ou concluir a tarefa, caminha até a borda. Uma saída na borda ainda pode ficar longe do baú. A entrega exige chegar ao destino.
 

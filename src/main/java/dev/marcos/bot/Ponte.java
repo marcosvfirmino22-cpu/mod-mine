@@ -141,6 +141,7 @@ final class Ponte {
     }
 
     private boolean livre(BlockPos p) {
+        if (bolsa.bot!=null && bolsa.bot.preservarNaEntrega(p)) return false;
         if (p.above().equals(Caminho.evitar(bolsa.corpo)) || !bolsa.podeQuebrar(mundo,p) || !mundo.getBlockState(p).isAir()
                 || !Caminho.livre(mundo,p.above()) || !Caminho.livre(mundo,p.above(2))) return false;
         for (var d : Direction.values()) {

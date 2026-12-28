@@ -124,6 +124,7 @@ final class Recuperacao {
                 } else {
                     boolean liquido=Vedacao.tapavel(bolsa,mundo,plano.piso);
                     if (liquido ? Vedacao.tapar(bolsa,plano.piso) : obra.reporDegrau(de,plano.piso)) {
+                        if (!liquido && plano.piso.getY()==de.getY()) esc.protegerReparo(plano.piso,false);
                         colocados++;
                         espera=liquido?10:6;
                         falhas.clear();

@@ -252,7 +252,7 @@ public class AlcanceTest {
         t.setBlock(1,y,3,Blocks.BEDROCK);
         t.setBlock(1,y+11,3,Blocks.BIRCH_LOG);
         t.setBlock(1,y+12,3,Blocks.BIRCH_LOG);
-        t.setBlock(1,y+13,3,Blocks.BIRCH_LEAVES);
+        t.setBlock(1,y+13,3,Blocks.BIRCH_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE,1));
         t.setBlock(3,y+2,3,Blocks.COPPER_ORE);
         var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
         Bot.prepararCorpo(mob);

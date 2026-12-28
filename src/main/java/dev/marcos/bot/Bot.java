@@ -512,7 +512,11 @@ public final class Bot {
             }
             entregando = false;
             espera = viagem = 0;
-            if (tarefa != null) { tarefa.retomar(); return; }
+            if (tarefa != null) {
+                tarefa.retomar();
+                if (tarefa instanceof Escavar esc) esc.depoisDaEntrega();
+                return;
+            }
             bolsa.regioes.liberar();
             seguindo = bau == null;
             if (!seguindo) falar.accept("Depósito concluído. Vou esperar perto do baú.");
@@ -627,6 +631,10 @@ public final class Bot {
         pausado = true;
         motivo = causa;
         falar.accept(causa + " Use /bot continuar.");
+    }
+
+    boolean preservarNaEntrega(BlockPos p) {
+        return entregando && tarefa instanceof Escavar esc && area.equals(dimensao()) && esc.passagemProtegida(p);
     }
 
     boolean depositoEmRisco() {
