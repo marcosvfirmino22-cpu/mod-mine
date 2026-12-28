@@ -200,4 +200,52 @@ public class CamadasTest {
             c.fim(t,"DESCIDA_OK borda="+borda);
         });
     }
+
+    @GameTest(maxTicks=700) public void desceAntesDeCriarPonteAlta(GameTestHelper t) { voltarAosDegraus(t,63); }
+    @GameTest(maxTicks=700) public void procuraEscadaAlemDeOitoBlocos(GameTestHelper t) { voltarAosDegraus(t,62); }
+
+    private void voltarAosDegraus(GameTestHelper t,int y) {
+        var c=new Cenario(t,y==63?3:4,66,y,20,1);
+        // Posição local de -190, 66, -115. Uma ponte antiga termina longe da
+        // parede com os dois apoios de terra. O piso inferior só liga por lá.
+        var de=c.canto.offset(2,66,13);
+        var a=c.entrada.east().below();
+        var b=a.east();
+        var falta=b.south().below();
+        c.por(a,Blocks.GRASS_BLOCK.defaultBlockState());
+        c.por(b,Blocks.DIRT.defaultBlockState());
+        for (int i=1;i<=13;i++) c.por(c.canto.offset(2,65,i),Blocks.COBBLESTONE.defaultBlockState());
+        c.por(falta.below(),Blocks.BEDROCK.defaultBlockState());
+        for (int i=1;i<=11;i++) c.por(c.canto.offset(i,y,3),Blocks.BEDROCK.defaultBlockState());
+        var alvo=c.canto.offset(12,y,3);
+        c.por(alvo,Blocks.IRON_ORE.defaultBlockState());
+        c.obra.add(falta);
+        c.obra.add(falta.south().below());
+        var mob=c.b.corpo();
+        mob.snapTo(de.getX()+0.5,66,de.getZ()+0.5,0,0);
+        c.b.bolsa.setItem(1,new ItemStack(Items.COBBLESTONE,32));
+        var salvo=new CompoundTag();
+        c.tarefa.salvar(salvo);
+        salvo.putInt("camada",y);
+        salvo.putLong("saidaPe",c.entrada.asLong());
+        salvo.putInt("escada",59);
+        salvo.putLongArray("pisosSaida",new long[]{a.asLong(),b.asLong()});
+        c.tarefa=Escavar.restaurar(c.b.bolsa,salvo);
+        c.tarefa.retomar();
+        boolean[] passou={false,false};
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            var estado=c.rodar(t);
+            passou[0]|=mob.blockPosition().equals(b.above()) && mob.onGround();
+            passou[1]|=mob.blockPosition().equals(falta.above()) && mob.onGround();
+            var msg=c.msg()+" saldo="+Ponte.blocos(c.b.bolsa)+" tick="+t.getTick();
+            t.assertTrue(estado!=Trabalho.Estado.PAUSADO && mob.getHealth()==vida && !msg.contains("Ponte ")
+                && Ponte.blocos(c.b.bolsa)>=32-(64-y) && c.n.getBlockState(b).is(Blocks.DIRT),msg);
+            if (estado!=Trabalho.Estado.TERMINOU) return;
+            t.assertTrue(passou[0] && passou[1] && mob.blockPosition().equals(c.entrada)
+                && c.b.bolsa.countItem(Items.RAW_IRON)==1 && Ponte.blocos(c.b.bolsa)==32-(64-y)
+                && c.n.getBlockState(falta).is(Blocks.COBBLESTONE) && c.tarefa.degrau(falta),msg);
+            c.fim(t,"TRAJETO_OK camada="+y);
+        });
+    }
 }

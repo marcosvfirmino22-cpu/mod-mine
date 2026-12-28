@@ -36,6 +36,7 @@
 | 3.26 | 0.18.1 • Escavação próxima ao piso e tratamento de Dripleaf | ChatGPT | implementado na branch chatgpt/camadas-dripleaf |
 | 3.27 | 0.18.2 • Recuperar a mira e continuar a descida por degraus | ChatGPT | implementado na branch chatgpt/recuperar-mira-descida |
 | 3.28 | 0.18.3 • Reconhecer terra transformada em apoios e barreiras | ChatGPT | implementado na branch chatgpt/apoios-transformados |
+| 3.29 | 0.18.4 • Usar a escada antes de abrir pontes sobre a lavra | ChatGPT | implementado na branch chatgpt/priorizar-escada |
 | 4 | Sobreviver e lutar | | |
 | 5 | Minerar ferro e diamante | | |
 | 6 | Entender frases normais | | |
