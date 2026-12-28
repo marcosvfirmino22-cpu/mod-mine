@@ -209,7 +209,7 @@ final class Vedacao {
             var entrada=i.next();
             var p=entrada.getKey();
             if (!mundo.isLoaded(p)) continue;
-            if (!mundo.getBlockState(p).is(entrada.getValue())) { i.remove(); continue; }
+            if (!Mochila.mesmoMaterial(mundo,p,entrada.getValue())) { i.remove(); continue; }
             if (corpo.blockPosition().distSqr(p)>58 || Caminho.apoia(corpo,p)
                     || !bolsa.podeQuebrar(mundo,p) || !podeDesmontar(bolsa,p)) continue;
             var mira=Quebra.pontoDeCorte(mundo,corpo,p);

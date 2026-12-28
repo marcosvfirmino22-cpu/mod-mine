@@ -1,10 +1,10 @@
-# Bot Ajudante 0.18.2
+# Bot Ajudante 0.18.3
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.18.2.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.18.3.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -23,6 +23,12 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 ## Abrir caminho (0.10.0)
 
 Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
+
+## Terra que vira grama (0.18.3)
+
+Quando a terra que o bot colocou vira bloco de grama, micélio ou podzol, ele continua reconhecendo o apoio no pilar, na passarela e nas barreiras. A verificação usa a posição e o material de origem registrados no mundo salvo. A quebra usa o bloco atual e os itens que ele realmente solta.
+
+Se o bot parou com o aviso de que o apoio mudou, use `/bot continuar`. Caso o bloco tenha sido trocado por outro material ou perdido a sustentação, confira o local indicado antes de continuar.
 
 ## Descida e mira no pilar (0.18.2)
 

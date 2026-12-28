@@ -46,7 +46,7 @@ final class PassarelaPilar {
         for (int i=0;i<pisos.size();i++) {
             var pes=topo.relative(lado,i+1);
             var p=pes.below();
-            if (!Caminho.seguro(n,pes) || !n.getBlockState(p).is(pisos.get(i)) || !bolsa.ponte(p)
+            if (!Caminho.seguro(n,pes) || !bolsa.apoioDoPilar(p,pisos.get(i))
                     || !bolsa.podeQuebrar(n,p) || !Vedacao.vizinhos(n,p).isEmpty()) return false;
         }
         return true;

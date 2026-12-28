@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.registries.BuiltInRegistries;
 import java.util.HashMap;
 import java.util.Map;
@@ -34,10 +35,24 @@ final class Mochila extends SimpleContainer {
         pontes.add(pos.asLong());
         if (pontes.size()>4096) pontes.removeFirst();
     }
+    // Conserve o material colocado no registro, inclusive ao salvar em plena
+    // transformação. Nunca aceite outro bloco apenas porque também é sólido.
+    static boolean mesmoMaterial(ServerLevel mundo,BlockPos pos,Block original) {
+        if (original==null || !Caminho.piso(mundo,pos)) return false;
+        var atual=mundo.getBlockState(pos);
+        if (atual.hasBlockEntity()) return false;
+        return atual.is(original) || (original==Blocks.DIRT &&
+            (atual.is(Blocks.GRASS_BLOCK) || atual.is(Blocks.MYCELIUM) || atual.is(Blocks.PODZOL)));
+    }
+
+    boolean apoioDoPilar(BlockPos p,Block original) {
+        return pontes.contains(p.asLong()) && mesmoMaterial((ServerLevel)corpo.level(),p,original);
+    }
+
     boolean ponte(BlockPos pos) {
         var bloco=barreiras.get(pos);
         if (bloco!=null && corpo.level().isLoaded(pos)) {
-            if (corpo.level().getBlockState(pos).is(bloco)) return true;
+            if (mesmoMaterial((ServerLevel)corpo.level(),pos,bloco)) return true;
             barreiras.remove(pos);
         }
         return pontes.contains(pos.asLong());

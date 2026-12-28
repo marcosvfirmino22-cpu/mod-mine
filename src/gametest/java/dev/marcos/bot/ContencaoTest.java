@@ -156,4 +156,28 @@ public class ContencaoTest {
             }
         });
     }
+
+    @GameTest(maxTicks=150) public void barreiraComGrama(GameTestHelper t) {
+        var b=criar(t);
+        b.bolsa.setItem(1,new ItemStack(Items.DIRT));
+        var p=t.absolutePos(new BlockPos(3,66,3));
+        var n=t.getLevel();
+        var quebra=new Quebra(b.bolsa);
+        t.onEachTick(()->{
+            if (t.getTick()<5) return;
+            if (t.getTick()==5) {
+                n.setBlockAndUpdate(p,Blocks.WATER.defaultBlockState());
+                t.assertTrue(Vedacao.tapar(b.bolsa,p),"Não tapou");
+                n.setBlockAndUpdate(p,Blocks.GRASS_BLOCK.defaultBlockState());
+                t.assertTrue(b.bolsa.ponte(p) && b.bolsa.barreiras.get(p)==Blocks.DIRT,"Perdeu a origem");
+                t.assertTrue(!Mochila.mesmoMaterial(n,p,Blocks.COBBLESTONE),"Identificou grama como pedra");
+            }
+            t.assertTrue(Vedacao.recolher(b.bolsa,quebra),"Não reconheceu a barreira");
+            if (!n.getBlockState(p).isAir()) return;
+            t.assertTrue(b.bolsa.countItem(Items.DIRT)==1 && !b.bolsa.ponte(p),"Saldo incorreto");
+            System.out.println("APOIO_OK barreira com grama");
+            b.remover();
+            t.succeed();
+        });
+    }
 }

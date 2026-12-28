@@ -34,7 +34,8 @@ public class RotasTest {
             b.bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
             vida=mob.getHealth();
             int cx=mob.getBlockX()>>4;
-            canto=Escavar.canto(cx+Math.floorMod(indice-cx,6),(mob.getBlockZ()>>4)-(indice>=6?7:4));
+            // A área de AberturaTest pode ficar quatro chunks ao norte nesta bateria.
+            canto=Escavar.canto(cx+Math.floorMod(indice-cx,6),(mob.getBlockZ()>>4)-(indice>=6?17:12));
             entrada=canto.offset(-1,n.getMaxY()-64,0);
             b.bolsa.regioes.acompanhar(n,entrada);
             por(entrada.below(),Blocks.BEDROCK);
