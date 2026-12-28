@@ -751,17 +751,59 @@ final class Escavar implements Trabalho {
         }
         adotar(saida);
         entrou=true;
-        for (int h=de.getY()-2;h>=limite;h--)
-            if (completarDegrau(h,mapa)) return Estado.TRABALHANDO;
-        var proximo=mapa.keySet().stream().filter(p->contem(canto,p) && p.getY()<de.getY()
-                && p.getY()>=limite && !p.equals(Caminho.evitar(corpo)))
-            .min(Comparator.comparingDouble(p->p.distSqr(de))).orElse(null);
+        // O primeiro nível inferior da malha sempre está a um degrau.
+        // A faixa de entrada também serve para caminhar, nunca para construir.
+        var proximo=mapa.keySet().stream().filter(p->p.getY()==de.getY()-1
+                && (contem(canto,p) || saidaValida(p)) && !p.equals(Caminho.evitar(corpo)))
+            .min(Comparator.comparingDouble(p->p.distSqr(de)+(contem(canto,p)?0:4))).orElse(null);
         if (proximo!=null && Caminho.andar(corpo,mapa,proximo)) {
             navegando=45;
             passos++;
             return Estado.TRABALHANDO;
         }
-        return pausa("Sem descida segura a partir de "+de.toShortString()+". Prepare um degrau ligado à saída.");
+        int h=de.getY()-2;
+        if (completarDegrau(h,mapa)) return Estado.TRABALHANDO;
+        return estenderDescida(de,mapa);
+    }
+
+    // A espiral pode terminar numa quina ou atravessar uma caverna.
+    // Procure um degrau lateral conectado, com espaço para subir de volta.
+    private Estado estenderDescida(BlockPos de,Map<BlockPos,BlockPos> mapa) {
+        var apoios=mapa.keySet().stream().filter(p->p.getY()==de.getY() && p.distSqr(de)<=64
+            && !mundo.getBlockState(p.below()).hasBlockEntity())
+            .sorted(Comparator.comparingDouble(de::distSqr)).toList();
+        boolean material=Ponte.blocos(bolsa,false)>0;
+        for (var acima:apoios) {
+            for (var d:Direction.Plane.HORIZONTAL) {
+                var p=acima.relative(d).below(2);
+                if (!contem(canto,p) || p.getY()<fundo || isoladas.get(indice(p)) || contencao(p)
+                        || !obra.degrauLivre(p) || !Caminho.livre(mundo,p.above(3))
+                        || !Vedacao.vizinhos(mundo,p).isEmpty()) continue;
+                var olho=Vec3.atBottomCenterOf(acima).add(0,corpo.getEyeHeight(),0);
+                boolean aqui=Vedacao.mirar(bolsa,p,corpo.getEyePosition())!=null;
+                if (!aqui && (acima.equals(de) || p.equals(aproximandoDegrau)
+                        || Vedacao.mirar(bolsa,p,olho)==null)) continue;
+                var volta=rota.retornoComDique(Caminho.apoioPerigoso(corpo),Set.of(p));
+                if (!volta.contains(de) || !volta.contains(acima)) continue;
+                if (!material) return pausa("Falta um bloco para continuar a escada em "+p.toShortString()+". Reponha pedregulho ou terra.");
+                if (!aqui) {
+                    if (!Caminho.andar(corpo,mapa,acima)) continue;
+                    aproximandoDegrau=p;
+                    navegando=45;
+                    passos++;
+                    return Estado.TRABALHANDO;
+                }
+                if (!obra.descerDegrau(p)) continue;
+                protegerReparo(p,false);
+                aproximandoDegrau=null;
+                degrauNovo=p;
+                esperaDegrau=6;
+                novasRotas();
+                // Aguarde o mundo atualizar. Só ande se o piso entrar na malha real.
+                return Estado.TRABALHANDO;
+            }
+        }
+        return pausa("Sem descida segura a partir de "+de.toShortString()+". Preciso de uma face de apoio seca e espaço para voltar.");
     }
 
     public Estado tick() {
@@ -776,6 +818,13 @@ final class Escavar implements Trabalho {
             var estado=bolsa.pilar.tick(alvo);
             if (estado==Estado.PAUSADO) return pausa(bolsa.pilar.erro());
             if (estado!=null) return estado;
+            if (!bolsa.pilar.ativo() && alvo!=null) {
+                // Recalcule a partir do chão, inclusive se o alvo mudou na subida.
+                alvo=null;
+                quebra.limpar();
+                examinados.clear();
+                passos++;
+            }
         }
         if (obra.ativa() && passarelaPara!=null) {
             if (!Vedacao.tapavel(bolsa,mundo,passarelaPara)) obra.limpar();

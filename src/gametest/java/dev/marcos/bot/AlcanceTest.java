@@ -307,4 +307,55 @@ public class AlcanceTest {
             }
         });
     }
+
+    @GameTest(maxTicks=400) public void recuperaVisaoNoPilar(GameTestHelper t) { mira(t,true); }
+    @GameTest(maxTicks=400) public void recuaDoPilarObstruido(GameTestHelper t) { mira(t,false); }
+
+    private void mira(GameTestHelper t,boolean breve) {
+        int y=breve?118:148;
+        t.setBlock(1,y,3,Blocks.BEDROCK);
+        var n=t.getLevel();
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.vooHabilitado(false);
+        b.setSeguindo(false);
+        var base=mob.blockPosition();
+        var alvo=base.above(10);
+        var obstaculo=alvo.below(2);
+        n.setBlockAndUpdate(alvo,Blocks.DIAMOND_ORE.defaultBlockState());
+        b.bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
+        b.bolsa.setItem(1,new ItemStack(Items.COBBLESTONE,5));
+        var pilar=b.bolsa.pilar;
+        int[] tempo={0};
+        boolean[] recuperou={false};
+        float vida=mob.getHealth();
+        pilar.iniciar(base,alvo,5);
+        t.onEachTick(()->{
+            b.bolsa.regioes.acompanhar(n,mob.blockPosition());
+            if (mob.onGround() && mob.blockPosition().equals(base.above(5))) {
+                if (++tempo[0]==1) n.setBlockAndUpdate(obstaculo,Blocks.STONE.defaultBlockState());
+                if (breve && tempo[0]==7) n.removeBlock(obstaculo,false);
+            }
+            var estado=pilar.tick(alvo);
+            String msg=pilar.status()+" "+pilar.erro()+" "+mob.position()+" tempo="+tempo[0];
+            t.assertTrue(estado!=Trabalho.Estado.PAUSADO && !mob.isNoGravity() && mob.getHealth()==vida,msg);
+            if (estado==null && pilar.ativo()) {
+                t.assertTrue(breve && tempo[0]>=7 && Quebra.pontoDeCorte(n,mob,alvo)!=null,msg);
+                recuperou[0]=true;
+                pilar.interromper();
+            }
+            if (pilar.ativo()) return;
+            t.assertTrue(tempo[0]>=7 && recuperou[0]==breve && mob.blockPosition().equals(base)
+                && pilar.podeTentar(base,alvo)==breve && pilar.podeTentar(base.east(),alvo)
+                && b.bolsa.countItem(Items.COBBLESTONE)==5 && n.getBlockState(alvo).is(Blocks.DIAMOND_ORE)
+                && (breve || n.getBlockState(obstaculo).is(Blocks.STONE)),msg);
+            System.out.println("MIRA_OK breve="+breve+" "+msg);
+            b.remover();
+            n.removeBlock(alvo,false);
+            n.removeBlock(obstaculo,false);
+            n.removeBlock(base.below(),false);
+            t.succeed();
+        });
+    }
 }

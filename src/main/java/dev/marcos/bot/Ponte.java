@@ -242,6 +242,10 @@ final class Ponte {
         return colocarDegrau(pes,p,mirar(base,mob.getEyePosition()));
     }
 
+    boolean degrauLivre(BlockPos p) {
+        return livre(p) && mundo.getEntities(bolsa.corpo,new AABB(p)).isEmpty();
+    }
+
     boolean descerDegrau(BlockPos p) {
         var mob=bolsa.corpo;
         // O piso inferior não é adjacente ao bloco sob os pés. Exija
@@ -383,7 +387,7 @@ final class Ponte {
                     || mundo.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.LEAVES)) continue;
             int dy=alvo.getY()-p.getY();
             // Coluna desmontável só em local seco, sem soltar uma corrente na descida.
-            if (!margemLiquida && dy>5 && Math.abs(p.getX()-alvo.getX())<=4 && Math.abs(p.getZ()-alvo.getZ())<=4
+            if (!margemLiquida && dy>5 && bolsa.pilar.podeTentar(p,alvo) && Math.abs(p.getX()-alvo.getX())<=4 && Math.abs(p.getZ()-alvo.getZ())<=4
                     && Vedacao.vizinhos(mundo,alvo).isEmpty()) {
                 for (int h=1;h<=Math.min(12,dy-2);h++) {
                     var bloco=p.above(h-1);
