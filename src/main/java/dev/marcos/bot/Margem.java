@@ -43,10 +43,13 @@ final class Margem {
 
     private boolean admissivel(BlockPos p,BlockPos liquido,boolean preparando) {
         var estado=mundo.getBlockState(p);
-        if (!Abertura.natural(estado.getBlock()) || estado.getDestroySpeed(mundo,p)<0
+        // A mochila também chama as vedações de "ponte" para a coleta não
+        // levar os apoios. Aqui só interessa a peça confirmada da contenção.
+        boolean propria=Mochila.mesmoMaterial(mundo,p,bolsa.barreiras.get(p));
+        if ((!propria && (!Abertura.natural(estado.getBlock()) || bolsa.ponte(p))) || estado.getDestroySpeed(mundo,p)<0
                 || estado.hasBlockEntity() || !estado.getFluidState().isEmpty()) return false;
         if (!bolsa.conterLiquidos || !Vedacao.temBlocos(bolsa) || !Vedacao.tapavel(bolsa,mundo,liquido)
-                || !bolsa.podeQuebrar(mundo,p) || bolsa.ponte(p) || p.getY()<liquido.getY()
+                || !bolsa.podeQuebrar(mundo,p) || p.getY()<liquido.getY()
                 || mundo.getBlockState(p.above()).getBlock() instanceof FallingBlock
                 || !mundo.getEntities(bolsa.corpo,new AABB(p).expandTowards(0,1,0)).isEmpty()) return false;
         for (var d:Direction.values()) {

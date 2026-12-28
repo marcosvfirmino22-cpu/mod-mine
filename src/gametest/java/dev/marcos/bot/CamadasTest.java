@@ -260,4 +260,60 @@ public class CamadasTest {
             c.fim(t,"TRAJETO_OK camada="+y);
         });
     }
+
+    @GameTest(maxTicks=700) public void drenaDuasAlturas(GameTestHelper t) { drenar(t,0); }
+    @GameTest(maxTicks=700) public void reutilizaOInicioDoCanal(GameTestHelper t) { drenar(t,1); }
+    @GameTest(maxTicks=700) public void retomaDebaixoDasTampas(GameTestHelper t) { drenar(t,2); }
+
+    private void drenar(GameTestHelper t,int caso) {
+        boolean curto=caso==1, salvo=caso==2;
+        int topo=curto?60:61, comprimento=curto?5:3, largura=curto?1:2, estoque=curto?2:16;
+        var c=new Cenario(t,caso,topo+1,59,37,6);
+        var bolsa=c.b.bolsa;
+        bolsa.setItem(1,new ItemStack(Items.COBBLESTONE,estoque));
+        var inicio=c.canto.offset(2,60,6);
+        var fontes=new HashSet<BlockPos>();
+        var tampas=new HashSet<BlockPos>();
+        for (int x=-2;x<=comprimento;x++) for (int z=-1;z<=largura;z++) {
+            var p=inicio.offset(x,0,z);
+            c.por(p.below(),Blocks.BEDROCK.defaultBlockState());
+            for (int h=0;h<=topo-60;h++) {
+                var v=p.above(h);
+                if (x<0 || x==comprimento || z<0 || z==largura)
+                    c.por(v,Blocks.BEDROCK.defaultBlockState());
+                else if (salvo && h==1) tampas.add(v);
+                else fontes.add(v);
+            }
+        }
+        c.por(inicio.below(),Blocks.IRON_ORE.defaultBlockState());
+        for (var p:fontes) c.por(p,Blocks.WATER.defaultBlockState());
+        if (salvo) {
+            tampas.add(inicio.north().above(2));
+            for (var p:tampas) {
+                c.por(p,Blocks.COBBLESTONE.defaultBlockState());
+                bolsa.barreiras.put(p,Blocks.COBBLESTONE);
+            }
+            var dados=new CompoundTag();
+            c.tarefa.salvar(dados);
+            dados.putInt("camada",60);
+            c.tarefa=Escavar.restaurar(bolsa,dados);
+            c.tarefa.retomar();
+        }
+        var vedadas=new HashSet<BlockPos>();
+        var mob=c.b.corpo();
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            var r=c.rodar(t);
+            for (var p:fontes) if (c.n.getBlockState(p).is(Blocks.COBBLESTONE)) vedadas.add(p);
+            var msg="Drenagem "+caso+" "+c.msg()+" vedadas="+vedadas.size()+" saldo="+Ponte.blocos(bolsa)+" tick="+t.getTick();
+            t.assertTrue(r!=Trabalho.Estado.PAUSADO && r!=Trabalho.Estado.LOTADO && mob.getHealth()==vida,msg);
+            if (r!=Trabalho.Estado.TERMINOU) return;
+            t.assertTrue(vedadas.equals(fontes) && bolsa.barreiras.isEmpty()
+                && fontes.stream().allMatch(p->c.n.getBlockState(p).isAir())
+                && tampas.stream().allMatch(p->c.n.getBlockState(p).isAir())
+                && Ponte.blocos(bolsa)==estoque+tampas.size() && bolsa.countItem(Items.RAW_IRON)==1
+                && mob.onGround() && mob.blockPosition().equals(c.entrada),msg);
+            c.fim(t,"DRENAGEM_OK "+msg);
+        });
+    }
 }
