@@ -1,10 +1,10 @@
-# Bot Ajudante 0.18.1
+# Bot Ajudante 0.18.2
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.18.1.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.18.2.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -23,6 +23,12 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 ## Abrir caminho (0.10.0)
 
 Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
+
+## Descida e mira no pilar (0.18.2)
+
+O bot pode descer um bloco pela borda e completar a escada por outro lado dentro da chunk. Ele usa pedregulho, terra ou outro material sólido disponível, confirma o apoio e mantém a volta livre. Se faltar material, reponha os blocos e use `/bot continuar`. Em um vão sem face de apoio visível, prepare um apoio lateral.
+
+Se perder a mira no alto, o bot procura uma face visível do alvo e se realinha. Se o obstáculo persistir, ele desmonta o pilar e volta a procurar um caminho.
 
 ## Escavação por camadas (0.18.1)
 

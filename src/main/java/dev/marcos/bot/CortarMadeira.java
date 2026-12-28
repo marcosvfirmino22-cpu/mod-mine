@@ -87,7 +87,8 @@ final class CortarMadeira implements Trabalho {
             alvo=null;
             return Estado.TRABALHANDO;
         }
-        Vec3 mira = carregado ? pontoDeCorte(mundo, corpo, alvo) : null;
+        Vec3 mira = !carregado ? null : mochila.pilar.ativo()
+            ? Quebra.miraDeEscavacao(mundo,corpo,alvo,corpo.getEyePosition()) : pontoDeCorte(mundo, corpo, alvo);
         if (busca.ponte.ativa() || mira == null || !corpo.onGround()) {
             quebra.limpar();
             if (!busca.aproximar(alvo)) {

@@ -22,6 +22,9 @@ public class CamadasTest {
         final HashSet<BlockPos> obra=new HashSet<>();
         Escavar tarefa;
         Cenario(GameTestHelper t,int id,int altura,int fundo) {
+            this(t,id,altura,fundo,10,4);
+        }
+        Cenario(GameTestHelper t,int id,int altura,int fundo,int distancia,int z) {
             n=t.getLevel();
             var mob=t.spawn(EntityTypes.EVOKER,1,1,2);
             Bot.prepararCorpo(mob);
@@ -30,8 +33,8 @@ public class CamadasTest {
             b.setSeguindo(false);
             b.bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
             int x=mob.getBlockX()>>4;
-            canto=Escavar.canto(x+Math.floorMod(id-x,8),(mob.getBlockZ()>>4)+10);
-            entrada=canto.offset(-1,altura,4);
+            canto=Escavar.canto(x+Math.floorMod(id-x,8),(mob.getBlockZ()>>4)+distancia);
+            entrada=canto.offset(-1,altura,z);
             b.bolsa.regioes.acompanhar(n,entrada);
             por(entrada.below(),Blocks.BEDROCK.defaultBlockState());
             mob.snapTo(entrada.getX()+0.5,altura,entrada.getZ()+0.5,0,0);
@@ -148,6 +151,53 @@ public class CamadasTest {
             if (estado!=Trabalho.Estado.TERMINOU) return;
             t.assertTrue(desceu[0] && c.b.bolsa.countItem(Items.RAW_IRON)==1 && c.b.corpo().blockPosition().equals(c.entrada),c.msg());
             c.fim(t,"descida a pé");
+        });
+    }
+
+    @GameTest(maxTicks=700) public void degrauNaBordaERetomada(GameTestHelper t) { continuarEscada(t,true); }
+    @GameTest(maxTicks=700) public void doisDegrausNaQuina(GameTestHelper t) { continuarEscada(t,false); }
+
+    private void continuarEscada(GameTestHelper t,boolean borda) {
+        var c=new Cenario(t,borda?1:2,74,69,15,15);
+        var de=c.entrada.east();
+        var primeiro=(borda?c.entrada:de).north().below(2);
+        var segundo=borda?primeiro.east().below():primeiro.north().below();
+        var alvo=segundo.east().below(2);
+        if (borda) c.por(primeiro,Blocks.BEDROCK.defaultBlockState());
+        else {
+            c.por(de.below(),Blocks.BEDROCK.defaultBlockState());
+            c.b.corpo().snapTo(de.getX()+0.5,74,de.getZ()+0.5,0,0);
+            c.por(primeiro.below(),Blocks.BEDROCK.defaultBlockState());
+            c.obra.add(primeiro);
+            c.b.bolsa.setItem(1,new ItemStack(Items.COBBLESTONE,2));
+        }
+        c.por(segundo.below(),Blocks.BEDROCK.defaultBlockState());
+        c.obra.add(segundo);
+        c.por(alvo,Blocks.IRON_ORE.defaultBlockState());
+        float vida=c.b.corpo().getHealth();
+        boolean[] viu={false,false,false};
+        t.onEachTick(()->{
+            var estado=c.rodar(t);
+            var mob=c.b.corpo();
+            viu[0]|=mob.onGround() && mob.blockPosition().equals(primeiro.above()) && Math.abs(mob.getY()-73)<0.001;
+            viu[1]|=mob.onGround() && mob.blockPosition().equals(segundo.above()) && Math.abs(mob.getY()-72)<0.001;
+            t.assertTrue(mob.getHealth()==vida && mob.getY()>=71.99 && (viu[1] || c.n.getBlockState(alvo).is(Blocks.IRON_ORE)),c.msg());
+            if (estado==Trabalho.Estado.PAUSADO) {
+                t.assertTrue(borda && viu[0] && !viu[2] && c.tarefa.bloqueio().contains("Falta um bloco"),c.msg());
+                viu[2]=true;
+                c.b.bolsa.setItem(1,new ItemStack(Items.COBBLESTONE,1));
+                c.tarefa.retomar();
+            }
+            if (estado!=Trabalho.Estado.TERMINOU) return;
+            var salvo=new CompoundTag();
+            c.tarefa.salvar(salvo);
+            var recarregada=Escavar.restaurar(c.b.bolsa,salvo);
+            t.assertTrue(viu[0] && viu[1] && viu[2]==borda && c.b.bolsa.countItem(Items.RAW_IRON)==1
+                && c.b.bolsa.countItem(Items.COBBLESTONE)==0 && recarregada.degrau(segundo)
+                && c.n.getBlockState(primeiro).is(borda?Blocks.BEDROCK:Blocks.COBBLESTONE)
+                && c.n.getBlockState(segundo).is(Blocks.COBBLESTONE)
+                && new Caminho(c.n,c.canto,c.entrada).voltarPossivel(mob.blockPosition(),null),c.msg());
+            c.fim(t,"DESCIDA_OK borda="+borda);
         });
     }
 }

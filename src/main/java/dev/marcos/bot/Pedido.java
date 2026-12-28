@@ -185,7 +185,8 @@ final class Pedido implements Trabalho {
             busca.reiniciar(); quebra.limpar(); alvo=null;
             return Estado.TRABALHANDO;
         }
-        var mira=carregado ? Quebra.pontoDeCorte(n,m,alvo) : null;
+        var mira=!carregado ? null : bolsa.pilar.ativo()
+            ? Quebra.miraDeEscavacao(n,m,alvo,m.getEyePosition()) : Quebra.pontoDeCorte(n,m,alvo);
         if (busca.ponte.ativa() || mira==null || !m.onGround()) {
             quebra.limpar();
             if (!busca.aproximar(alvo)) {

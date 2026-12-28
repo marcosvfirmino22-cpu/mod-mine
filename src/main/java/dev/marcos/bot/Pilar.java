@@ -25,7 +25,33 @@ final class Pilar {
     private final PassarelaPilar passarela;
     private final List<Block> postos=new ArrayList<>();
     private BlockPos base, alvo;
-    private int altura, espera;
+    private int altura, espera, semMira;
+    private record Tentativa(BlockPos base,BlockPos alvo) {}
+    private final java.util.Map<Tentativa,Integer> semVisao=new java.util.HashMap<>();
+
+    boolean podeTentar(BlockPos inicio,BlockPos destino) {
+        return semVisao.getOrDefault(new Tentativa(inicio,destino),Integer.MIN_VALUE)<=mob.tickCount;
+    }
+
+    private Trabalho.Estado recuperarMira(ServerLevel n,BlockPos pes) {
+        if (++semMira>16) {
+            // Desça antes de replanejar. Outra base continua disponível.
+            semVisao.values().removeIf(fim->fim<=mob.tickCount);
+            semVisao.put(new Tentativa(base,alvo),mob.tickCount+1200);
+            interromper();
+            return Trabalho.Estado.TRABALHANDO;
+        }
+        var centro=Vec3.atBottomCenterOf(pes);
+        // A previsão serve só para guiar os pés. O corte exige o raio real.
+        for (int i=0;i<=4;i++) {
+            var pos=centro.add(i==1?0.13:i==2?-0.13:0,0,i==3?0.13:i==4?-0.13:0);
+            if (Quebra.miraDeEscavacao(n,mob,alvo,pos.add(0,mob.getEyeHeight(),0))==null) continue;
+            mob.getMoveControl().setWantedPosition(pos.x,pos.y,pos.z,Bot.PASSO*0.4);
+            break;
+        }
+        return Trabalho.Estado.TRABALHANDO;
+    }
+
     private boolean descendo;
     private String erro;
 
@@ -126,6 +152,7 @@ final class Pilar {
         base=inicio.immutable();
         alvo=destino.immutable();
         altura=h;
+        semMira=0;
         descendo=false;
         espera=0;
     }
@@ -223,7 +250,8 @@ final class Pilar {
             } else if (postos.size()==altura) {
                 if (!integro()) return falha("Pilar alterado. Verifique se a descida está livre.");
                 if (!Vedacao.vizinhos(n,alvo).isEmpty()) return falha("Surgiu líquido junto ao alvo do pilar.");
-                if (Quebra.pontoDeCorte(n,mob,alvo)==null) return falha("Perdi a visão do alvo no pilar.");
+                if (Quebra.miraDeEscavacao(n,mob,alvo,mob.getEyePosition())==null) return recuperarMira(n,pes);
+                semMira=0;
                 espera=0;
                 return null;
             } else {
@@ -257,6 +285,7 @@ final class Pilar {
     }
     void carregar(CompoundTag n) {
         postos.clear();
+        semVisao.clear();
         passarela.limpar();
         interromper();
         if (!n.contains("pilarBase")) return;
