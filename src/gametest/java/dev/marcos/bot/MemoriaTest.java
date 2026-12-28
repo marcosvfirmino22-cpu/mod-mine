@@ -73,7 +73,6 @@ public class MemoriaTest {
                 }
             }
             if (entregou[0] && mob.onGround()) {
-                if (quebrar && t.getTick()%2==0 && passou[0]<4) System.out.println("ETAPA " + de.subtract(entrada)+" "+n.getBlockState(escada[1])+" "+msg);
                 if (passou[0]==0 && de.equals(entrada)) passou[0]++;
                 else if (passou[0]>0 && passou[0]<4 && de.equals(escada[passou[0]-1].above())) passou[0]++;
             }
@@ -148,6 +147,62 @@ public class MemoriaTest {
             if (obstruida) n.removeBlock(entrada,false);
             for (var p:obra) n.removeBlock(p,false);
             t.succeed();
+        });
+    }
+
+    @GameTest(maxTicks=400) public void atalhoNaoMudaEscada(GameTestHelper t) {
+        var n=t.getLevel();
+        var mob=t.spawn(EntityTypes.EVOKER,1,1,2);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.vooHabilitado(false);
+        b.setSeguindo(false);
+        int cx=mob.getBlockX()>>4;
+        var canto=Escavar.canto(cx+Math.floorMod(6-cx,8),(mob.getBlockZ()>>4)+26);
+        var principal=canto.offset(8,67,16);
+        var de=canto.offset(9,64,14);
+        var atalho=canto.offset(9,66,16);
+        b.bolsa.regioes.acompanhar(n,de);
+        var escada=new EscadaLavra(canto);
+        escada.iniciar(principal,67);
+        var memoria=new MemoriaLavra(canto,escada);
+        memoria.fixar(principal);
+        var pisos=new HashSet<BlockPos>();
+        pisos.add(principal.below());
+        pisos.add(atalho.below());
+        pisos.add(atalho.north().below(2));
+        for (int i=0;i<3;i++) pisos.add(escada.piso(65-i));
+        for (int i=6;i<=9;i++) pisos.add(canto.offset(i,63,14));
+        for (var p:pisos) n.setBlockAndUpdate(p,Blocks.BEDROCK.defaultBlockState());
+        mob.snapTo(de.getX()+0.5,64,de.getZ()+0.5,0,0);
+        var rota=new Caminho(n,canto,principal);
+        int[] visitou={0};
+        t.onEachTick(()->{
+            if (t.getTick()<6 || !mob.onGround()) return;
+            var pos=mob.blockPosition();
+            t.assertTrue(!pos.equals(atalho) && !mob.isNoGravity(),"Largou a escada por um atalho");
+            if (visitou[0]<3 && pos.equals(escada.piso(63+visitou[0]).above())) visitou[0]++;
+            if (pos.equals(principal)) {
+                t.assertTrue(visitou[0]==3,"Pulou degraus na volta");
+                var baixo=escada.piso(63).above();
+                t.assertTrue(baixo.equals(memoria.degrauPrincipal(mob,rota.buscar(pos,null,null),64)),"Mudou a descida");
+                n.setBlockAndUpdate(escada.piso(64).above(),Blocks.CHEST.defaultBlockState());
+                var mapa=rota.buscar(de,null,null);
+                t.assertTrue(atalho.equals(memoria.preferirSubida(mob,mapa,principal).get(principal))
+                    && memoria.degrauPrincipal(mob,mapa,64)==null && memoria.entrada().equals(principal),
+                    "Ignorou o obstáculo ou esqueceu o acesso");
+                n.removeBlock(escada.piso(64).above(),false);
+                b.remover();
+                for (var p:pisos) n.removeBlock(p,false);
+                System.out.println("MEMORIA_OK atalho curto e escada obstruída");
+                t.succeed();
+                return;
+            }
+            if (!mob.getNavigation().isDone()) return;
+            var mapa=rota.buscar(pos,null,null);
+            if (pos.equals(de)) t.assertTrue(atalho.equals(mapa.get(principal)),"O atalho deveria ser mais curto");
+            var selecao=memoria.preferirSubida(mob,mapa,principal);
+            t.assertTrue(Caminho.andar(mob,selecao,principal),"Não iniciou a subida");
         });
     }
 }

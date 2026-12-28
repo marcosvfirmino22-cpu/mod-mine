@@ -439,6 +439,7 @@ final class Escavar implements Trabalho {
         if (saida==null) return semRetorno(mapa);
         adotar(saida);
         recuperacao.limpar();
+        mapa=memoria.preferirSubida(corpo,mapa,saida);
         if (estado==Estado.LOTADO) memoria.guardarSaida(de,saida,mapa);
         if (de.equals(rota.saida) && corpo.onGround()) {
             cancelar();
@@ -916,6 +917,8 @@ final class Escavar implements Trabalho {
     private Estado descerUmNivel(BlockPos de,Map<BlockPos,BlockPos> mapa,boolean obrigatorio) {
         // O primeiro nível inferior da malha sempre está a um degrau.
         // A faixa de entrada também serve para caminhar, nunca para construir.
+        var preferido=memoria.degrauPrincipal(corpo,mapa,de.getY()-1);
+        if (irParaEscada(preferido,mapa)) return Estado.TRABALHANDO;
         var proximo=mapa.keySet().stream().filter(p->p.getY()==de.getY()-1
                 && (contem(canto,p) || saidaValida(p)) && !p.equals(Caminho.evitar(corpo)))
             .min(Comparator.comparingInt((BlockPos p)->escada.pisavel(p.below())?0:contem(canto,p)?1:2)
@@ -930,9 +933,10 @@ final class Escavar implements Trabalho {
     private Estado estenderDescida(BlockPos de,Map<BlockPos,BlockPos> mapa,boolean obrigatorio) {
         // A navegação percorre até oito casas por vez. Essa distância não é
         // o raio da busca. O último degrau pode ficar na parede oposta.
+        var principal=memoria.degrauPrincipal(corpo,mapa,de.getY());
         var apoios=mapa.keySet().stream().filter(p->p.getY()==de.getY()
             && !mundo.getBlockState(p.below()).hasBlockEntity())
-            .sorted(Comparator.comparingInt((BlockPos p)->escada.pisavel(p.below())?0:naParede(p)?1:2)
+            .sorted(Comparator.comparingInt((BlockPos p)->p.equals(principal)?0:escada.pisavel(p.below())?1:naParede(p)?2:3)
                 .thenComparingDouble(de::distSqr)).toList();
         boolean material=Ponte.blocos(bolsa,false)>0;
         for (var acima:apoios) {

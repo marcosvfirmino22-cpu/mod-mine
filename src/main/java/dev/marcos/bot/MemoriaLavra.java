@@ -2,6 +2,7 @@ package dev.marcos.bot;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
@@ -53,6 +54,63 @@ final class MemoriaLavra {
     private static boolean seguro(ServerLevel n,BlockPos a,BlockPos b,BlockPos risco) {
         return vizinhos(a,b) && !b.equals(risco) && Caminho.seguro(n,b)
             && (a.getY()==b.getY() || Caminho.livre(n,(a.getY()<b.getY()?a:b).above(2)));
+    }
+
+    // Use a sequência contínua de degraus da entrada até o nível de trabalho.
+    // Uma ponte lateral pode até encurtar a busca comum, mas não substitui
+    // esse lance enquanto ele continuar íntegro.
+    private List<BlockPos> lance(Mob mob,Map<BlockPos,BlockPos> mapa,int nivel) {
+        if (principal==null || !mapa.containsKey(principal) || principal.getY()<=nivel) return List.of();
+        var n=(ServerLevel)mob.level();
+        var risco=Caminho.evitar(mob);
+        var pais=new HashMap<BlockPos,BlockPos>();
+        var fila=new ArrayDeque<BlockPos>();
+        pais.put(principal,principal);
+        fila.add(principal);
+        var fim=principal;
+        while (!fila.isEmpty()) {
+            var atual=fila.remove();
+            if (atual.getY()<fim.getY()) fim=atual;
+            if (atual.getY()==nivel) break;
+            for (int descer=1;descer>=0;descer--) {
+                for (var lado:Direction.Plane.HORIZONTAL) {
+                    var v=atual.relative(lado).below(descer);
+                    if (!mapa.containsKey(v) || pais.containsKey(v) || !escada.pisavel(v.below())
+                            || !seguro(n,atual,v,risco) || n.getBlockState(v.below()).hasBlockEntity()) continue;
+                    pais.put(v,atual);
+                    fila.add(v);
+                }
+            }
+        }
+        var trecho=new ArrayList<BlockPos>();
+        for (var p=fim;!p.equals(principal);p=pais.get(p)) trecho.add(p);
+        trecho.add(principal);
+        Collections.reverse(trecho);
+        return trecho;
+    }
+
+    BlockPos degrauPrincipal(Mob mob,Map<BlockPos,BlockPos> mapa,int nivel) {
+        var trecho=lance(mob,mapa,nivel);
+        if (trecho.isEmpty() || trecho.getLast().getY()!=nivel) return null;
+        return trecho.getLast();
+    }
+
+    Map<BlockPos,BlockPos> preferirSubida(Mob mob,Map<BlockPos,BlockPos> mapa,BlockPos saida) {
+        if (!saida.equals(principal)) return mapa;
+        var trecho=lance(mob,mapa,mob.getBlockY());
+        if (trecho.size()<2) return mapa;
+        // Una a aproximação à escada na primeira interseção, sem ciclos.
+        var acesso=new HashSet<BlockPos>();
+        for (var p=trecho.getLast(); ;p=mapa.get(p)) {
+            acesso.add(p);
+            if (p.equals(mapa.get(p))) break;
+        }
+        var novo=new HashMap<>(mapa);
+        for (int i=0;i<trecho.size()-1;i++) {
+            if (acesso.contains(trecho.get(i))) break;
+            novo.put(trecho.get(i),trecho.get(i+1));
+        }
+        return novo;
     }
 
     // Planeje uma vez a ida até a saída e conserve o trajeto inverso para depois
