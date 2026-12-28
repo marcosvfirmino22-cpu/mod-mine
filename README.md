@@ -1,10 +1,10 @@
-# Bot Ajudante 0.18.3
+# Bot Ajudante 0.18.4
 
 Mod para Minecraft Java 26.4.1 com Fabric. O bot mantém a mesma entidade do projeto, com os ataques desativados e a proteção contra golens de ferro. A aparência é escolhida no cliente. A chamada seguinte lê a mochila, o destino e as tarefas das versões 0.3.1 e 0.4.0.
 
 ## Instalar
 
-Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.18.3.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
+Feche o jogo, tire o JAR anterior do bot da pasta `mods` e deixe nela `bot-mod-0.18.4.jar` e o Fabric API 0.169.5+26.4.1. Abra o perfil Fabric. Faça uma cópia do mundo antes da primeira escavação. Para usar o JAR pronto, basta instalar o mod.
 
 ## Celular dentro do Minecraft
 
@@ -23,6 +23,10 @@ O item usa a conexão do próprio Minecraft. Não precisa de navegador, conta ex
 ## Abrir caminho (0.10.0)
 
 Quando andar, construir em linha reta e voar não bastam, o ajudante pode cavar uma passagem, fazer degraus ou subir em pilar. Deixe uma picareta e blocos na mochila. A lista de materiais que ele pode quebrar inclui terra, pedra, areia, minérios e folhas naturais. Uma parede feita de pedra comum também pode ser escolhida. Perto da base, desligue **Abrir caminho (cavar)** com o celular ou use `/bot cavar nao`.
+
+## Caminho até a camada de trabalho (0.18.4)
+
+Ao precisar alcançar uma camada inferior, o ajudante procura a escada existente em toda a área conectada da chunk. Ele pode percorrer a borda em vários trechos para voltar ao último degrau e completar a descida. Pontes continuam disponíveis para atravessar vãos. A construção respeita o espaço de passagem da escada. Se uma ponte anterior do bot bloquear a cabeça, ele pode recolher a peça que impede a passagem após verificar o piso e o retorno. Até a 0.18.2 o registro dessas pontes guarda só a posição, portanto evite substituir uma peça por outro material de construção antes de retomar.
 
 ## Terra que vira grama (0.18.3)
 
