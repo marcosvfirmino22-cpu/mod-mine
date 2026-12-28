@@ -123,6 +123,7 @@ final class Abertura {
     }
 
     private boolean cavavel(BlockPos p) {
+        if (bolsa.bot!=null && bolsa.bot.preservarNaEntrega(p)) return false;
         if (p.equals(alvo) || !bolsa.podeQuebrar(mundo,p)) return false;
         var b=mundo.getBlockState(p);
         // Um espaço cheio de líquido é tapado primeiro e depois cavado como obra própria.
@@ -143,6 +144,7 @@ final class Abertura {
     }
 
     private boolean colocavel(BlockPos p) {
+        if (bolsa.bot!=null && bolsa.bot.preservarNaEntrega(p)) return false;
         if (p.equals(alvo) || !bolsa.podeQuebrar(mundo,p) || !Caminho.livre(mundo,p)
                 || !mundo.getBlockState(p).canBeReplaced()) return false;
         for (int i=1;i<=3;i++) if (mundo.getFluidState(p.below(i)).is(FluidTags.LAVA)) return false;

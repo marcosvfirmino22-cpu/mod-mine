@@ -73,6 +73,7 @@ public class MemoriaTest {
                 }
             }
             if (entregou[0] && mob.onGround()) {
+                if (quebrar && t.getTick()%2==0 && passou[0]<4) System.out.println("ETAPA " + de.subtract(entrada)+" "+n.getBlockState(escada[1])+" "+msg);
                 if (passou[0]==0 && de.equals(entrada)) passou[0]++;
                 else if (passou[0]>0 && passou[0]<4 && de.equals(escada[passou[0]-1].above())) passou[0]++;
             }

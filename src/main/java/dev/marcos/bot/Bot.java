@@ -633,6 +633,10 @@ public final class Bot {
         falar.accept(causa + " Use /bot continuar.");
     }
 
+    boolean preservarNaEntrega(BlockPos p) {
+        return entregando && tarefa instanceof Escavar esc && area.equals(dimensao()) && esc.passagemProtegida(p);
+    }
+
     boolean depositoEmRisco() {
         return tarefa instanceof Escavar esc && area.equals(dimensao()) && bauNaArea(esc.canto);
     }

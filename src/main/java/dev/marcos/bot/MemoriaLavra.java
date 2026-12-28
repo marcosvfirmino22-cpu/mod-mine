@@ -92,7 +92,9 @@ final class MemoriaLavra {
             var proximo=trilha.get(i);
             if (!seguro(n,p,proximo,Caminho.evitar(mob))) break;
             mapa.put(proximo,p);
+            boolean degrau=proximo.getY()!=p.getY();
             p=proximo;
+            if (degrau) break;
         }
         return !p.equals(de) && Caminho.andar(mob,mapa,p);
     }

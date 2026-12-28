@@ -26,6 +26,7 @@ final class Escavar implements Trabalho {
     private final MemoriaLavra memoria;
     private boolean migrarEntrada;
     private final Set<BlockPos> tentativasReparo=new HashSet<>();
+    private int acertosDePosicao;
     private int esperaDegrau;
     private BlockPos degrauNovo, aproximandoDegrau, rumoEscada;
     private BlockPos alvo, tetoPonte;
@@ -157,7 +158,8 @@ final class Escavar implements Trabalho {
         entrou = false;
         aproximandoDegrau=rumoEscada=null;
         tentativasReparo.clear();
-        if (memoria.retornando() || (memoria.entrada()!=null && !contem(canto,corpo.blockPosition())))
+        acertosDePosicao=0;
+        if (memoria.retornando() || (memoria.entrada()!=null && !contem(canto,corpo.blockPosition()) && escada.indice(corpo.blockPosition())<0))
             memoria.depoisDaEntrega();
         melhorAltura=Integer.MAX_VALUE;
     }
@@ -338,7 +340,7 @@ final class Escavar implements Trabalho {
     // Tente restaurar o apoio na própria posição antes de projetar uma
     // passagem nova. A simulação não autoriza colocar um bloco de longe.
     private Estado repararEscada(BlockPos de) {
-        if (escada.confirmados().isEmpty() || Ponte.blocos(bolsa,false)==0) return null;
+        if (escada.confirmados().isEmpty()) return null;
         Map<BlockPos,BlockPos> mapa=null;
         for (var p:escada.confirmados()) {
             if (p.getY()<fundo || p.getY()<de.getY()-ABAIXO_DOS_PES || p.getY()>de.getY()+2
@@ -346,13 +348,17 @@ final class Escavar implements Trabalho {
                     || isoladas.get(indice(p)) || contencao(p) || !obra.degrauLivre(p)
                     || !Caminho.livre(mundo,p.above(3)) || !Vedacao.vizinhos(mundo,p).isEmpty()
                     || !mundo.getEntities(corpo,new net.minecraft.world.phys.AABB(p).expandTowards(0,2,0)).isEmpty()) continue;
-            if (mapa==null) mapa=rota.buscar(de,null,Caminho.apoioPerigoso(corpo));
+            if (mapa==null) {
+                if (Ponte.blocos(bolsa,false)==0) return null;
+                mapa=rota.buscar(de,null,Caminho.apoioPerigoso(corpo));
+            }
             if (mapa.containsKey(p.below())) continue;
             // O reparo não pode fechar uma ligação existente, inclusive um
             // corredor por baixo da escada ou o espaço para saltar na volta.
             if (mapa.containsKey(rota.saida)
                     && !rota.retornoComDique(Caminho.apoioPerigoso(corpo),Set.of(p)).contains(de)) continue;
             if (obra.descerDegrau(p)) {
+                acertosDePosicao=0;
                 tentativasReparo.remove(p);
                 degrauNovo=p;
                 esperaDegrau=6;
@@ -360,6 +366,7 @@ final class Escavar implements Trabalho {
                 recuperacao.limpar();
                 return Estado.TRABALHANDO;
             }
+            if (centralizarParaDegrau(de,p)) return Estado.TRABALHANDO;
             if (tentativasReparo.contains(p)) continue;
             for (var apoio:mapa.keySet()) {
                 if (apoio.equals(de) || apoio.distSqr(p)>25 || apoio.equals(Caminho.evitar(corpo))) continue;
@@ -372,6 +379,18 @@ final class Escavar implements Trabalho {
             }
         }
         return null;
+    }
+
+    // Na chegada à quina o raio calculado no centro pode não coincidir com o
+    // dos olhos. Mova o corpo antes de tentar a colocação de novo.
+    private boolean centralizarParaDegrau(BlockPos de,BlockPos p) {
+        var centro=Vec3.atBottomCenterOf(de);
+        if (acertosDePosicao>=10 || corpo.position().distanceToSqr(centro)<0.005
+                || Vedacao.mirar(bolsa,p,centro.add(0,corpo.getEyeHeight(),0))==null) return false;
+        corpo.getMoveControl().setWantedPosition(centro.x,centro.y,centro.z,Bot.PASSO*0.5);
+        acertosDePosicao++;
+        passos++;
+        return true;
     }
 
     private boolean completarDegrau(int h,Map<BlockPos,BlockPos> mapa) {
@@ -923,6 +942,7 @@ final class Escavar implements Trabalho {
                         || !obra.degrauLivre(p) || !Caminho.livre(mundo,p.above(3))
                         || !Vedacao.vizinhos(mundo,p).isEmpty()) continue;
                 boolean aqui=Vedacao.mirar(bolsa,p,corpo.getEyePosition())!=null;
+                if (!aqui && material && centralizarParaDegrau(de,p)) return Estado.TRABALHANDO;
                 var posicao=aqui?de:posicaoParaDegrau(p,acima,mapa);
                 if (posicao==null || (!aqui && p.equals(aproximandoDegrau))) continue;
                 var volta=rota.retornoComDique(Caminho.apoioPerigoso(corpo),Set.of(p));
@@ -937,6 +957,7 @@ final class Escavar implements Trabalho {
                 if (!obra.descerDegrau(p)) continue;
                 protegerReparo(p,false);
                 aproximandoDegrau=null;
+                acertosDePosicao=0;
                 degrauNovo=p;
                 esperaDegrau=6;
                 novasRotas();
@@ -958,6 +979,12 @@ final class Escavar implements Trabalho {
             if (Vedacao.mirar(bolsa,p,olho)!=null) return v.immutable();
         }
         return null;
+    }
+
+    boolean passagemProtegida(BlockPos p) {
+        var entrada=memoria.entrada();
+        return degrau(p) || espacoDaEscada(p) || (entrada!=null && entrada.getX()==p.getX()
+            && entrada.getZ()==p.getZ() && p.getY()>=entrada.getY()-1 && p.getY()<=entrada.getY()+2);
     }
 
     private boolean espacoDaEscada(BlockPos p) {

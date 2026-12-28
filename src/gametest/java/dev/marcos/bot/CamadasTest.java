@@ -249,7 +249,7 @@ public class CamadasTest {
             passou[1]|=mob.blockPosition().equals(falta.above()) && mob.onGround();
             var msg=c.msg()+" saldo="+Ponte.blocos(c.b.bolsa)+" tick="+t.getTick();
             t.assertTrue(estado!=Trabalho.Estado.PAUSADO && mob.getHealth()==vida && !msg.contains("Ponte ")
-                && Ponte.blocos(c.b.bolsa)>=32-(64-y) && c.n.getBlockState(b).is(Blocks.DIRT),msg);
+                && Ponte.blocos(c.b.bolsa)>=32-(64-y) && Mochila.mesmoMaterial(c.n,b,Blocks.DIRT),msg);
             if (estado!=Trabalho.Estado.TERMINOU) return;
             t.assertTrue(passou[0] && passou[1] && mob.blockPosition().equals(c.entrada)
                 && c.b.bolsa.countItem(Items.RAW_IRON)==1 && Ponte.blocos(c.b.bolsa)==33-(64-y)
