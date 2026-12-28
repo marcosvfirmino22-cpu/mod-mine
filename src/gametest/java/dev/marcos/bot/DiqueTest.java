@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 public class DiqueTest {
-    private enum Caso { AGUA, LAVA, REAPROVEITAR, RETOMAR, DIVISA, DUAS }
+    private enum Caso { AGUA, LAVA, REAPROVEITAR, RETOMAR, DIVISA, DUAS, PAREDE }
 
     @GameTest(maxTicks=1200) public void barreiraAntesDaAgua(GameTestHelper t) { testar(t,Caso.AGUA); }
     @GameTest(maxTicks=1200) public void duasParedesAntesDaLava(GameTestHelper t) { testar(t,Caso.LAVA); }
@@ -21,6 +21,7 @@ public class DiqueTest {
     @GameTest(maxTicks=1200) public void retomaComEstoqueAposSalvar(GameTestHelper t) { testar(t,Caso.RETOMAR); }
     @GameTest(maxTicks=1200) public void semDiqueNaOutraChunk(GameTestHelper t) { testar(t,Caso.DIVISA); }
     @GameTest(maxTicks=1200) public void vedaDuasFontes(GameTestHelper t) { testar(t,Caso.DUAS); }
+    @GameTest(maxTicks=1200) public void reabreParedePropria(GameTestHelper t) { testar(t,Caso.PAREDE); }
 
     private void testar(GameTestHelper t,Caso caso) {
         var n=t.getLevel();
@@ -33,7 +34,7 @@ public class DiqueTest {
         int estoque=caso==Caso.RETOMAR || caso==Caso.REAPROVEITAR?1:12;
         bolsa.guardar(new ItemStack(Items.COBBLESTONE,estoque),true);
         int cx=mob.getBlockX()>>4;
-        var canto=Escavar.canto(cx+Math.floorMod(caso.ordinal()-cx,6),(mob.getBlockZ()>>4)+3);
+        var canto=Escavar.canto(cx+Math.floorMod(caso.ordinal()-cx,6),(mob.getBlockZ()>>4)+(caso==Caso.PAREDE?39:3));
         // Mesma posição local de (-6,60,-48) na chunk (-1,-3).
         var fonte=canto.offset(10,60,0);
         var janela=fonte.west();
@@ -63,7 +64,9 @@ public class DiqueTest {
             for (var d:Direction.values()) if (d!=Direction.UP) por.accept(segunda.relative(d),Blocks.BEDROCK);
             por.accept(segunda,Blocks.WATER);
         }
-        por.accept(janela,Blocks.STONE);
+        var parede=caso==Caso.PAREDE?Blocks.COBBLESTONE:Blocks.STONE;
+        por.accept(janela,parede);
+        if (caso==Caso.PAREDE) bolsa.barreiras.put(janela,parede);
         var tipo=caso==Caso.LAVA?Blocks.LAVA:Blocks.WATER;
         por.accept(fonte,tipo);
         mob.snapTo(entrada.getX()+0.5,entrada.getY(),entrada.getZ()+0.5,0,0);
@@ -94,7 +97,7 @@ public class DiqueTest {
             if (caso==Caso.REAPROVEITAR && !fechou[0])
                 t.assertTrue(tarefa.descricao().contains("• Y 60 até"),msg);
             adiou[0]|=tarefa.descricao().contains("Área adiada");
-            if (!n.getBlockState(janela).is(Blocks.STONE)) t.assertTrue(fechou[0],msg);
+            if (!n.getBlockState(janela).is(parede)) t.assertTrue(fechou[0],msg);
             if (n.getBlockState(lateral).is(Blocks.COBBLESTONE)
                     && (caso!=Caso.LAVA || n.getBlockState(janela.west()).is(Blocks.COBBLESTONE))) {
                 fechou[0]=true;

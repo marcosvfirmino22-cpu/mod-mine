@@ -49,6 +49,7 @@ final class Escavar implements Trabalho {
     private int aberturas;
     private final Set<BlockPos> margensVistas=new HashSet<>();
     private final Set<BlockPos> pontesTentadas=new HashSet<>();
+    private boolean reverBarreiras;
 
     static BlockPos canto(int cx, int cz) { return new BlockPos(cx * 16, 0, cz * 16); }
 
@@ -108,6 +109,7 @@ final class Escavar implements Trabalho {
     static Escavar restaurar(Mochila b, CompoundTag n) {
         var t = new Escavar(b, BlockPos.of(n.getLongOr("chunk", 0)), n.getIntOr("fundo", 0));
         t.y = n.getIntOr("camada", t.y);
+        t.reverBarreiras=true;
         t.quebrados = n.getIntOr("blocos", 0);
         n.getLongArray("fechadas").ifPresent(dados -> t.fechadas.or(BitSet.valueOf(dados)));
         for (long valor:n.getLongArray("pendentes").orElse(new long[0])) {
@@ -143,6 +145,7 @@ final class Escavar implements Trabalho {
 
     public void retomar() {
         cancelar();
+        reverBarreiras=true;
         reabrirIsoladas();
         motivo=null;
         abrindoPara=passarelaPara=focoMargem=null;
@@ -706,6 +709,35 @@ final class Escavar implements Trabalho {
             && !fechadas.get(indice(p)) && !isoladas.get(indice(p));
     }
 
+    // Uma tarefa salva pode já ter passado pela altura de uma tampa.
+    // Releia a faixa de trabalho uma vez. Não persiga diques de outras obras.
+    private void reverBarreiras() {
+        reverBarreiras=false;
+        if (!bolsa.conterLiquidos) return;
+        int topo=y;
+        for (var e:bolsa.barreiras.entrySet()) {
+            var p=e.getKey();
+            if (!contem(canto,p) || p.getY()<Math.max(fundo,y) || p.getY()>y+ABAIXO_DOS_PES
+                    || degrau(p) || !Mochila.mesmoMaterial(mundo,p,e.getValue()) || contencao(p)) continue;
+            topo=Math.max(topo,p.getY());
+            fechadas.clear(indice(p));
+        }
+        if (topo>y) {
+            y=topo;
+            fechadas.clear();
+        }
+    }
+
+    private void registrarVedacao(BlockPos p) {
+        // A malha de apoios e as faces visíveis podem ter mudado.
+        passos=0;
+        avancou=true;
+        margensVistas.clear();
+        pontesTentadas.clear();
+        novasRotas();
+        if (p.getY()>y && !degrau(p) && !contencao(p)) pendentes.add(p);
+    }
+
     // Coloque uma peça por vez e recalcule o conjunto após cada movimento.
     // A rota prevista precisa existir sem a janela e com o dique inteiro.
     private boolean construirDique(BlockPos liquido,Map<BlockPos,BlockPos> mapa) {
@@ -724,6 +756,9 @@ final class Escavar implements Trabalho {
                 if (!vedacao.erguer(p)) continue;
                 tentativasDique=0;
                 faltaDique=null;
+                // O dique ainda está em construção. Só a vedação da fonte
+                // conta como avanço para a revisão das áreas adiadas.
+                passos=0;
                 margensVistas.clear();
                 pontesTentadas.clear();
                 novasRotas();
@@ -852,6 +887,7 @@ final class Escavar implements Trabalho {
             if (aproximarPorVoo(liquidos,mapa,true)) return Estado.TRABALHANDO;
             return isolar(liquidos,vedacao.erro());
         }
+        if (vedacao.vedado()!=null) registrarVedacao(vedacao.vedado());
         if (focoMargem!=null && mundo.getFluidState(focoMargem).isEmpty()) focoMargem=null;
         return Estado.TRABALHANDO;
     }
@@ -1104,6 +1140,7 @@ final class Escavar implements Trabalho {
         }
         semApoio=0;
         if (migrarEntrada) localizarEntradaAntiga();
+        if (reverBarreiras) reverBarreiras();
         if (alvo==null && corpo.onGround() && memoria.entrada()!=null && rumoEscada==null) {
             var acao=manterRota(de);
             if (acao!=null) return acao;
@@ -1165,7 +1202,19 @@ final class Escavar implements Trabalho {
             confirmarEscada(mapa,de);
             opcoes.removeIf(this::degrau);
             recuperacao.limpar();
-            if (!liquidos.isEmpty()) return conter(liquidos);
+            if (!liquidos.isEmpty()) {
+                // O último bloco da mochila pode estar no início do trecho
+                // já seco. Reaproveite-o sem desmontar a frente ainda molhada.
+                if (!Vedacao.temBlocos(bolsa) && !bolsa.barreiras.isEmpty()) {
+                    opcoes.removeIf(p->!Mochila.mesmoMaterial(mundo,p,bolsa.barreiras.get(p))
+                        || !Vedacao.podeDesmontar(bolsa,p) || !bolsa.podeQuebrar(mundo,p));
+                    if (!opcoes.isEmpty()) {
+                        var decisao=escolher(opcoes,mapa);
+                        if (decisao!=null) return decisao;
+                    }
+                }
+                return conter(liquidos);
+            }
             // Inclua lacunas recém-atravessadas quando uma camada veio vazia.
             for (int h=Math.min(y+2,de.getY()-1);h>=y;h--)
                 if (completarDegrau(h,mapa)) return Estado.TRABALHANDO;
@@ -1269,6 +1318,7 @@ final class Escavar implements Trabalho {
         if (Caminho.pisoDeJogador(mundo,alvo))
             return adiar("Piso ocupado em " + alvo.toShortString() + ". Libere esse bloco.");
         boolean barreira=Mochila.mesmoMaterial(mundo,alvo,bolsa.barreiras.get(alvo));
+        BlockPos fonteAbaixo=null;
         var riscos=new ArrayList<BlockPos>();
         for (Direction dir : Direction.values()) {
             var lado=alvo.relative(dir);
@@ -1276,7 +1326,13 @@ final class Escavar implements Trabalho {
             if (mundo.getFluidState(lado).isEmpty()) continue;
             if (lado.equals(abrindoPara) && margem.fechado(alvo,lado)) continue;
             // Líquido abaixo não sobe. A próxima camada será contida antes de pisar nela.
-            if (!barreira && dir==Direction.DOWN && bolsa.conterLiquidos && lado.getY()>=fundo) continue;
+            if (dir==Direction.DOWN && bolsa.conterLiquidos && lado.getY()>=fundo) {
+                if (!barreira) continue;
+                if (Vedacao.tapavel(bolsa,mundo,lado)) {
+                    fonteAbaixo=lado;
+                    continue;
+                }
+            }
             if (contem(canto,lado) && lado.getY()>=fundo && planta(mundo.getBlockState(lado))) {
                 // Uma folha encharcada deve ser cortada antes da parede que segura a água.
                 if (encharcada && bolsa.conterLiquidos) continue;
@@ -1287,7 +1343,9 @@ final class Escavar implements Trabalho {
             riscos.add(lado);
         }
         if (!riscos.isEmpty()) return conter(riscos);
-        if (barreira && !Vedacao.podeDesmontar(bolsa,alvo))
+        // Uma janela lateral já passou por margem.podeAbrir neste golpe.
+        // Para as demais peças, não exija tapar a fonte através da própria tampa.
+        if (barreira && abrindoPara==null && !Vedacao.podeDesmontar(bolsa,alvo,fonteAbaixo))
             return adiar("Barreira ainda necessária em "+alvo.toShortString()+". Confira o apoio e os blocos vizinhos.");
         var mira = mirar(alvo,corpo.getEyePosition());
         if (mira == null) { cancelar(); alvo=null; passos++; return Estado.TRABALHANDO; }
@@ -1300,8 +1358,10 @@ final class Escavar implements Trabalho {
                     margensVistas.clear();
                     // Agora a face pode estar visível. A colocação ainda exige
                     // alcance real, apoio, permissão, espaço e bloco na mochila.
-                    Vedacao.tapar(bolsa,abrindoPara);
+                    if (Vedacao.tapar(bolsa,abrindoPara)) registrarVedacao(abrindoPara);
                     abrindoPara=null;
+                } else if (fonteAbaixo!=null && fonteAbaixo.getY()>=limite && Vedacao.tapar(bolsa,fonteAbaixo)) {
+                    registrarVedacao(fonteAbaixo);
                 }
                 voosTentados.remove(alvo);
                 pendentes.remove(alvo);
@@ -1309,7 +1369,8 @@ final class Escavar implements Trabalho {
                 bolsa.desmarcarPonte(alvo);
                 bolsa.barreiras.remove(alvo);
                 // A planta é quebrada normalmente. Só vede a água que realmente ficou.
-                if (encharcada && mundo.getBlockState(alvo).is(Blocks.WATER)) Vedacao.tapar(bolsa,alvo);
+                if (encharcada && mundo.getBlockState(alvo).is(Blocks.WATER) && Vedacao.tapar(bolsa,alvo))
+                    registrarVedacao(alvo);
                 novasRotas();
                 quebrados++;
                 // Aproveite a altura sem avançar o cursor da camada ou retirar o piso de volta.

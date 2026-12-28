@@ -23,6 +23,8 @@ final class Vedacao {
     private int espera, andando, tentativas;
     private boolean semAcesso;
     boolean semAcesso() { return semAcesso; }
+    private BlockPos vedado;
+    BlockPos vedado() { return vedado; }
     private String erro, status="";
 
     Vedacao(Mochila bolsa) {
@@ -128,6 +130,7 @@ final class Vedacao {
     /** Uma ação por vez. Após caminhar, consulte os líquidos e a face novamente. */
     boolean conter(List<BlockPos> alvos,Caminho rota,BlockPos retirar) {
         semAcesso=false;
+        vedado=null;
         var de=corpo.blockPosition();
         if (!bolsa.conterLiquidos) return falha("Contenção desligada. Ative Conter líquidos.");
         var ordem=new ArrayList<>(alvos);
@@ -160,6 +163,7 @@ final class Vedacao {
         for (var p:ordem) {
             boolean lava=mundo.getBlockState(p).is(Blocks.LAVA);
             if (tapar(bolsa,p)) {
+                vedado=p;
                 status=lava ? " • Contendo lava" : " • Contendo água";
                 espera=lava?10:6;
                 tentativas=0;
@@ -189,13 +193,20 @@ final class Vedacao {
     }
 
     static boolean podeDesmontar(Mochila bolsa,BlockPos p) {
+        return podeDesmontar(bolsa,p,null);
+    }
+
+    // Exceção exclusiva da escavação. A água ou lava de baixo não sobe.
+    // Qualquer face molhada acima ou ao lado ainda impede o desmonte.
+    static boolean podeDesmontar(Mochila bolsa,BlockPos p,BlockPos fonteAbaixo) {
         var mundo=(ServerLevel)bolsa.corpo.level();
         if (!mundo.getEntities(bolsa.corpo,new AABB(p.above())).isEmpty()
                 || mundo.getBlockState(p.above()).getBlock() instanceof FallingBlock) return false;
         for (var d:Direction.values()) {
             var v=p.relative(d);
-            if (!mundo.isLoaded(v) || !mundo.getFluidState(v).isEmpty()
-                    || mundo.getBlockState(v).hasBlockEntity()) return false;
+            if (!mundo.isLoaded(v) || mundo.getBlockState(v).hasBlockEntity()) return false;
+            if (!mundo.getFluidState(v).isEmpty()
+                    && !(d==Direction.DOWN && v.equals(fonteAbaixo) && tapavel(bolsa,mundo,v))) return false;
         }
         return true;
     }
