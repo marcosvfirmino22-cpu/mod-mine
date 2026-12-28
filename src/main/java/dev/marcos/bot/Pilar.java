@@ -74,7 +74,7 @@ final class Pilar {
         if (!ativo() || !Caminho.piso(n,base.below()) || !Caminho.seguro(n,base.above(postos.size()))) return false;
         for (int i=0;i<postos.size();i++) {
             var p=base.above(i);
-            if (!n.getBlockState(p).is(postos.get(i)) || !laterais(n,p) || !bolsa.podeQuebrar(n,p)) return false;
+            if (!bolsa.apoioDoPilar(p,postos.get(i)) || !laterais(n,p) || !bolsa.podeQuebrar(n,p)) return false;
         }
         return passarela.integra(topo());
     }
@@ -217,8 +217,8 @@ final class Pilar {
         }
         var piso=pes.below();
         if (!Caminho.piso(n,piso) || !Caminho.piso(n,base.below())
-                || (passarela.tamanho()==0 && !postos.isEmpty() && !n.getBlockState(piso).is(postos.getLast())))
-            return falha("O apoio do pilar mudou. Confira a coluna.");
+                || (passarela.tamanho()==0 && !postos.isEmpty() && !bolsa.apoioDoPilar(piso,postos.getLast())))
+            return falha("O apoio do pilar mudou. Confira a coluna em "+piso.toShortString()+".");
         if (mob.isNoGravity() || mob.isInWater() || mob.isInLava())
             return falha("Preciso de apoio seco para o pilar.");
         if (mob.onGround()) {
@@ -236,7 +236,7 @@ final class Pilar {
                 // A única quebra sob os pés é do próprio pilar, com piso firme um bloco abaixo.
                 if (Caminho.pisoDeJogador(n,piso) || !Caminho.piso(n,piso.below()) || !laterais(n,piso) || !bolsa.podeQuebrar(n,piso)
                         || !n.getEntities(mob,new AABB(pes)).isEmpty()
-                        || (postos.size()>1 && !n.getBlockState(piso.below()).is(postos.get(postos.size()-2))))
+                        || (postos.size()>1 && !bolsa.apoioDoPilar(piso.below(),postos.get(postos.size()-2))))
                     return falha("Descida insegura. Confira os blocos e entidades no pilar.");
                 var mira=Quebra.pontoDeCorte(n,mob,piso);
                 if (mira==null) return falha("Sem visão para desmontar o pilar.");

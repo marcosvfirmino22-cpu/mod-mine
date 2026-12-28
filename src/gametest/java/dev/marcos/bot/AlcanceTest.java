@@ -158,8 +158,10 @@ public class AlcanceTest {
         });
     }
 
-    @GameTest(maxTicks=900) public void salvarNaPassarelaECancelar(GameTestHelper t) {
-        int y=201;
+    @GameTest(maxTicks=900) public void salvarNaPassarelaECancelar(GameTestHelper t) { salvarPassarela(t,false); }
+    @GameTest(maxTicks=900) public void gramaNaPassarelaSalva(GameTestHelper t) { salvarPassarela(t,true); }
+    private void salvarPassarela(GameTestHelper t,boolean grama) {
+        int y=grama?183:201;
         t.setBlock(1,y,3,Blocks.BEDROCK);
         var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
         Bot.prepararCorpo(mob);
@@ -175,7 +177,7 @@ public class AlcanceTest {
         bolsa.raio=32;
         bolsa.cavar=false;
         bolsa.setItem(0,new ItemStack(Items.IRON_PICKAXE));
-        bolsa.setItem(1,new ItemStack(Items.COBBLESTONE,12));
+        bolsa.setItem(1,new ItemStack(grama?Items.DIRT:Items.COBBLESTONE,12));
         var pedido=Pedido.ler(bolsa,"DIAMANTE:1,FERRO:1");
         boolean[] salvou={false};
         t.onEachTick(()->{
@@ -183,6 +185,13 @@ public class AlcanceTest {
             String msg=pedido.descricao()+" "+pedido.bloqueio()+" "+bolsa.pilar.erro()+" "+mob.position()+" tick="+t.getTick();
             t.assertTrue(estado!=Trabalho.Estado.PAUSADO && !mob.isNoGravity() && t.getTick()<880,msg);
             if (!salvou[0] && mob.onGround() && mob.getBlockX()>=base.getX()+2) {
+                if (grama) {
+                    var p=mob.blockPosition().below();
+                    t.assertTrue(n.getBlockState(p).is(Blocks.DIRT) && bolsa.ponte(p),msg);
+                    n.setBlockAndUpdate(p,Blocks.GRASS_BLOCK.defaultBlockState());
+                    n.setBlockAndUpdate(base,Blocks.MYCELIUM.defaultBlockState());
+                    t.assertTrue(bolsa.pilar.integro(),msg);
+                }
                 var dados=b.salvar();
                 t.assertTrue(dados.contains("passarelaLado"),"Não salvou os apoios • "+msg);
                 pedido.cancelar();
@@ -192,7 +201,7 @@ public class AlcanceTest {
             if (salvou[0] && !bolsa.pilar.ativo()) {
                 t.assertTrue(n.getBlockState(topo.east(7)).is(Blocks.IRON_ORE) && bolsa.countItem(Items.DIAMOND)==1
                     && mob.blockPosition().equals(base) && Ponte.blocos(bolsa)==12,msg);
-                System.out.println("PILAR_OK passarela salva e cancelada • "+msg);
+                System.out.println("APOIO_OK passarela salva grama="+grama+" • "+msg);
                 b.remover();
                 t.succeed();
             }
@@ -354,6 +363,60 @@ public class AlcanceTest {
             b.remover();
             n.removeBlock(alvo,false);
             n.removeBlock(obstaculo,false);
+            n.removeBlock(base.below(),false);
+            t.succeed();
+        });
+    }
+
+    @GameTest(maxTicks=400) public void terraMudaDurantePilar(GameTestHelper t) { transforma(t,false); }
+    @GameTest(maxTicks=400) public void naoDesmontaVidroAlheio(GameTestHelper t) { transforma(t,true); }
+
+    private void transforma(GameTestHelper t,boolean troca) {
+        int y=troca?120:152;
+        t.setBlock(1,y,3,Blocks.BEDROCK);
+        var mob=t.spawn(EntityTypes.EVOKER,1,y+1,3);
+        Bot.prepararCorpo(mob);
+        var b=new Bot(mob);
+        b.vooHabilitado(false);
+        b.setSeguindo(false);
+        var n=t.getLevel();
+        var base=mob.blockPosition();
+        var alvo=base.above(8);
+        n.setBlockAndUpdate(alvo,Blocks.IRON_ORE.defaultBlockState());
+        var bolsa=b.bolsa;
+        bolsa.setItem(1,new ItemStack(Items.DIRT,3));
+        bolsa.pilar.iniciar(base,alvo,3);
+        boolean[] etapas={false,false,false};
+        float vida=mob.getHealth();
+        t.onEachTick(()->{
+            if (!etapas[0] && n.getBlockState(base).is(Blocks.DIRT)) {
+                n.setBlockAndUpdate(base,Blocks.GRASS_BLOCK.defaultBlockState());
+                etapas[0]=true;
+            }
+            if (etapas[1] && !etapas[2] && mob.onGround() && mob.blockPosition().equals(base.above(2))) {
+                n.setBlockAndUpdate(base,Blocks.PODZOL.defaultBlockState());
+                n.setBlockAndUpdate(base.above(),(troca?Blocks.GLASS:Blocks.GRASS_BLOCK).defaultBlockState());
+                etapas[2]=true;
+            }
+            var r=bolsa.pilar.tick(alvo);
+            String msg=bolsa.pilar.status()+" "+bolsa.pilar.erro()+" "+mob.position();
+            t.assertTrue(mob.getHealth()==vida && !mob.isNoGravity(),msg);
+            if (r==Trabalho.Estado.PAUSADO) {
+                t.assertTrue(troca && etapas[2] && n.getBlockState(base.above()).is(Blocks.GLASS)
+                    && bolsa.countItem(Items.DIRT)==1,msg);
+                n.removeBlock(base.above(),false);
+                n.removeBlock(base,false);
+            } else if (r==null && bolsa.pilar.ativo()) {
+                t.assertTrue(etapas[0] && bolsa.pilar.integro(),msg);
+                etapas[1]=true;
+                bolsa.pilar.interromper();
+                return;
+            } else if (bolsa.pilar.ativo()) return;
+            else t.assertTrue(!troca && etapas[2] && mob.blockPosition().equals(base) && bolsa.countItem(Items.DIRT)==3
+                && n.getBlockState(base).isAir() && !bolsa.ponte(base),msg);
+            System.out.println("APOIO_OK subida e descida vidro="+troca+" "+msg);
+            b.remover();
+            n.removeBlock(alvo,false);
             n.removeBlock(base.below(),false);
             t.succeed();
         });

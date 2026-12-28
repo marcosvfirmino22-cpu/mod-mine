@@ -1018,7 +1018,7 @@ final class Escavar implements Trabalho {
         }
         if (Caminho.pisoDeJogador(mundo,alvo))
             return adiar("Piso ocupado em " + alvo.toShortString() + ". Libere esse bloco.");
-        boolean barreira=bolsa.barreiras.get(alvo)==atual.getBlock();
+        boolean barreira=Mochila.mesmoMaterial(mundo,alvo,bolsa.barreiras.get(alvo));
         var riscos=new ArrayList<BlockPos>();
         for (Direction dir : Direction.values()) {
             var lado=alvo.relative(dir);
